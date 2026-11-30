@@ -108,7 +108,8 @@ public sealed partial class ConversationEngineTests
             agents,
             agentChoice,
             projects,
-            callMode = new CallMode());
+            callMode = new CallMode(),
+            subjectTasks: new FakeSubjectTasks());
         var callListener = new CallListener(callMode, Bus);
         published = [];
         subscriptions =
@@ -406,5 +407,12 @@ public sealed partial class ConversationEngineTests
 
             await Task.Delay(10);
         }
+    }
+
+    /// <summary>The subject « pilote-reseau » has one numbered task: T3.</summary>
+    private sealed class FakeSubjectTasks : Kazo.Jarvis.Kernel.Conversation.ISubjectTasks
+    {
+        public Kazo.Jarvis.Kernel.Conversation.ThreadAddress? Find(Kazo.Jarvis.Kernel.Conversation.ThreadAddress thread, int number) =>
+            number == 3 ? thread with { Task = "task-7", TaskLabel = "T3", TaskTitle = "Écrire le pilote" } : null;
     }
 }

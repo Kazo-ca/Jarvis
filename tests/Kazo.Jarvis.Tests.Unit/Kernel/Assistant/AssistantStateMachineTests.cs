@@ -29,6 +29,24 @@ public sealed class AssistantStateMachineTests
         Assert.That(transition.Effects, Is.EqualTo(new IEvent[] { new TurnStarted(Turn1, TurnInput.Voice, null) }));
     }
 
+    // ADR 0026, section 4: the microphone of a thread starts a spoken turn that belongs to that thread.
+    [TestCase(AssistantPhase.Idle)]
+    [TestCase(AssistantPhase.Speaking)]
+    public void An_activation_from_a_thread_starts_a_spoken_turn_in_that_thread(AssistantPhase phase)
+    {
+        var thread = new Kazo.Jarvis.Kernel.Conversation.ThreadAddress("kazo-os", "branch:pilote-reseau") { Agent = "web" };
+
+        var transition = Apply(In(phase), new ActivationRequested(ActivationSource.Click) { Thread = thread });
+
+        var started = transition.Effects.OfType<TurnStarted>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(transition.State.Phase, Is.EqualTo(AssistantPhase.Listening));
+            Assert.That(started.Input, Is.EqualTo(TurnInput.Voice));
+            Assert.That(started.Thread, Is.EqualTo(thread));
+        });
+    }
+
     [Test]
     public void Turns_are_numbered_one_after_the_other()
     {

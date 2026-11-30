@@ -279,8 +279,19 @@
                 else
                 {
                     <form class="pv-input" @onsubmit="() => SendAsync(project, subject)">
+                        @if (Agents() is { Count: > 0 } agents)
+                        {
+                            <select class="pv-input-agent" data-thread-agent aria-label="@T["Agent_Label"]" value="@(State.Agent ?? string.Empty)" @onchange="e => State.Choose(e.Value?.ToString())">
+                                <option value="">@T["Agent_OfThread"]</option>
+                                @foreach (var agent in agents)
+                                {
+                                    <option value="@agent.Id" @key="agent.Id">@agent.Name</option>
+                                }
+                            </select>
+                        }
                         <input type="text" class="pv-input-text" data-thread-text maxlength="4000" autocomplete="off"
                                placeholder="@T["Write_Hint"]" aria-label="@T["Write_Label"]" @bind="draft" @bind:event="oninput" />
+                        <button type="button" class="pv-input-send" data-thread-speak title="@T["Speak_Hint"]" @onclick="() => SpeakAsync(project, subject)">@T["Speak"]</button>
                         <button type="submit" class="pv-input-send" data-thread-send disabled="@string.IsNullOrWhiteSpace(draft)">@T["Send"]</button>
                     </form>
                     @if (problem is not null)
@@ -653,7 +664,7 @@
         }
 
         // The state machine takes a text only at rest: while Jarvis is busy the message waits and is sent after.
-        var address = new Kazo.Jarvis.Kernel.Conversation.ThreadAddress(project.Id, subject.Key, step?.Task.Id, step?.Label, step?.Task.Title);
+        var address = new Kazo.Jarvis.Kernel.Conversation.ThreadAddress(project.Id, subject.Key, step?.Task.Id, step?.Label, step?.Task.Title) { Agent = State.Agent };
         if (await Kept.SendAsync(address, text) == KeptOutcome.Full)
         {
             problem = T["Write_Full", KeptMessages.Most];
@@ -663,6 +674,21 @@
         problem = null;
         draft = string.Empty;
     }
+
+    // Speaking in the thread (ADR 0026, sections 4 and 7): the same activation as a click on the orb, with the
+    // thread. It starts listening, cancels it, or interrupts Jarvis, as the orb does; « pour la tâche 3, … » then
+    // answers a task.
+    private async Task SpeakAsync(ProjectBoard project, SubjectBoard subject)
+    {
+        problem = null;
+        var address = new Kazo.Jarvis.Kernel.Conversation.ThreadAddress(project.Id, subject.Key) { Agent = State.Agent };
+        await Bus.PublishAsync<Kazo.Jarvis.Kernel.Messages.Assistant.AssistantInput>(
+            new Kazo.Jarvis.Kernel.Messages.Assistant.ActivationRequested(Kazo.Jarvis.Kernel.Messages.Assistant.ActivationSource.Click) { Thread = address });
+    }
+
+    // Who may answer in a thread: the agents of the catalog, when the host has them.
+    private IReadOnlyList<Kazo.Jarvis.Kernel.Agents.AgentDefinition> Agents() =>
+        Services.GetService<Kazo.Jarvis.Kernel.Agents.IAgentCatalog>()?.Agents ?? [];
 
     // A new project is made on the page of the projects (ADR 0025): the view only leads there.
     private async Task NewProjectAsync() => await Bus.PublishAsync(new SettingsWindowRequested(IProjectCatalog.SettingsPageKey));

@@ -69,6 +69,24 @@ Work item `stage2/26-subject-thread-writing` (ADR 0026, section 4).
   announcement that takes the rest before it does not lose it. At most 20 messages wait. The list lives in
   memory: a message that still waits when Jarvis closes is lost.
 
+## Speaking in a thread and choosing the agent
+
+Work item `stage2/32-speak-in-thread` (ADR 0026, sections 4 and 7; Benoit's request of 30 November 2026).
+
+- **"Speak".** Next to "Send", a button starts listening for this thread: `ActivationRequested` carries the
+  address of the thread (`Thread`), the state machine puts it on `TurnStarted`, and the conversation files the
+  spoken turn in this thread, with its answer. Saying "Hey Jarvis" or clicking the orb stays a turn with no
+  thread.
+- **"Pour la tâche 3, …"** said in a thread is worth `T3>` written (`SpokenTask.Parse`, slice
+  `Conversation/Dialogue`): "pour la tâche 3", "à la tâche trois", "for task 3", "to task three"; the number
+  in digits or in words from one to ten. The prefix is removed, the message carries the tag `T3`. The
+  conversation asks `ISubjectTasks` (kernel) for the task, held by the view (`SubjectTasks`): the same numbers
+  as the band. A task the subject does not have: the whole sentence goes to the subject.
+- **Choosing the agent.** A list before the input: "Agent of the thread" (default) or an agent of the
+  catalog. The identifier goes in the address (`ThreadAddress.Agent`); the agent chosen answers in place of
+  the agent of the project or of Jarvis, for what is written as for what is said. An agent that no longer
+  exists changes nothing. The name of the agent that answered is shown before the answer.
+
 ## Answering the session of a task (`T3>`)
 
 Work item `stage2/27-answer-task-session` (ADR 0026, section 4; Benoit's answers of 23 November 2026). When
@@ -197,13 +215,14 @@ To be confirmed by Benoit:
    two numbers may differ.
 6. "+" and the card of a folder with no project open the "Projects" page of the settings.
 7. "Find" searches the tasks of the open project only; no Ctrl+K.
-8. The agent shown is always "Project" (ADR 0025: one project agent).
+8. (Replaced in work item 32: the agent is chosen in the thread.) The agent shown was always "Project"
+   (ADR 0025: one project agent).
 9. A message written in a thread is an ordinary turn of the conversation, tagged: there is no separate
    conversation per subject, and the conversation memory sees it like the others.
 10. (Decided on 30 November 2026: the answer is kept and handed over at the end.) The end of the session is
     announced, then the session resumes with the answer: two end announcements for the same task. A resume
     that fails is told only in the log of the task.
-11. No choice of the agent in the thread, and nothing by voice ("pour la tâche 3").
+11. (Built in work item 32.) No choice of the agent in the thread, and nothing by voice ("pour la tâche 3").
 12. (Decided on 30 November 2026: a settings page.) The thresholds have their own "Projects view" page and
     not a block in the "Projects" page: that page belongs to another slice (`Projects/Catalog`).
 13. "Later" means 7 days. "Change the folder" leads to the "Projects" page instead of a field in the card.
@@ -221,10 +240,16 @@ To be confirmed by Benoit:
 20. The files of a task are a list of paths: no link to open them, no preview.
 21. As long as the board keeps no task, the logs left are not erased (an empty board may be a board not read
     yet).
+22. The agent chosen holds for every thread as long as Jarvis runs; it is forgotten when Jarvis stops.
+23. The "Speak" button while Jarvis listens, thinks or speaks does what a click on the orb does (it cancels
+    the listening or cuts the answer): what is said is not kept like a written message.
+24. "Pour la tâche 3" is understood only at the start of the sentence, and only for a turn started by the
+    "Speak" button of a thread: said after "Hey Jarvis", it is an ordinary sentence.
+25. A number heard wrong (a task the subject does not have) is not refused aloud: the whole sentence goes to
+    the subject.
 
 ## Not built yet
 
-- Speaking in the thread of a subject, "pour la tâche 3" (section 4); the choice of the agent.
 - The log of a session started by hand, and the files created by a command (section 5).
 - The thread of the project as a conversation with the agent of the project (section 2).
 - The archives; renaming or removing a subject (section 11).
@@ -234,6 +259,8 @@ To be confirmed by Benoit:
 - Nothing ran on Windows: the maximized window, the real double click and its delay.
 - No real Claude Code session: the tasks come from the simulated sessions of the Web host. In particular,
   `claude --resume` with a message was never run for real from Jarvis.
+- "Pour la tâche 3" was never said in a real microphone: what Whisper writes for this sentence (accents,
+  punctuation, number in words) is known only from the tests on text.
 
 ## Tests
 
@@ -256,6 +283,10 @@ To be confirmed by Benoit:
   and the Playwright scenario of the message written while Jarvis listens; `ProjectsViewOptionsTests` and the
   scenario of the thresholds page; `ClaudeTaskRunnerTests` (answer kept then handed over, session stopped,
   limit of 10) and the Playwright scenario of an answer kept for a session that is stopped.
+- Speaking and choosing the agent: `SpokenTaskTests` (the sentences understood or not), `SubjectTasksTests`
+  (the number of the band), `AssistantStateMachineTests` (the activation carries the thread),
+  `ConversationEngineAgentsTests` (spoken turn filed in the thread, task named, agent chosen) and the
+  Playwright scenario "what is said from a thread".
 - Log: `TaskLogTests` (order, restart, cut, mask, limit, erased with the task), `ToolNoteTests` (what is kept
   of each tool), `ClaudeTaskRunnerTests` (the lines a session writes); the Playwright scenario of the new
   subject opens the thread of the task (file `NOTES.md`, log unfolded then folded, content never shown) and the

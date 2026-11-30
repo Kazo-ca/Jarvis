@@ -68,6 +68,23 @@ Chantier `stage2/26-subject-thread-writing` (ADR 0026, section 4).
   annonce qui prend le repos avant lui ne le perd pas. Au plus 20 messages attendent. La liste vit en
   mémoire : un message encore en attente quand Jarvis se ferme est perdu.
 
+## Parler dans un fil et choisir l'agent
+
+Chantier `stage2/32-speak-in-thread` (ADR 0026, sections 4 et 7 ; demande de Benoit du 30 novembre 2026).
+
+- **« Parler ».** À côté de « Envoyer », un bouton lance l'écoute pour ce fil : `ActivationRequested` porte
+  l'adresse du fil (`Thread`), la machine à états la met sur `TurnStarted`, et la conversation range le tour
+  parlé dans ce fil, avec sa réponse. Dire « Hey Jarvis » ou cliquer l'orbe reste un tour sans fil.
+- **« Pour la tâche 3, … »** dit dans un fil vaut `T3>` écrit (`SpokenTask.Parse`, tranche
+  `Conversation/Dialogue`) : « pour la tâche 3 », « à la tâche trois », "for task 3", "to task three" ; le
+  numéro en chiffres ou en lettres de un à dix. Le préfixe est retiré, le message porte l'étiquette `T3`. La
+  conversation demande la tâche à `ISubjectTasks` (noyau), tenu par la vue (`SubjectTasks`) : mêmes numéros
+  que la bande. Une tâche que le sujet n'a pas : la phrase entière va au sujet.
+- **Choisir l'agent.** Une liste devant la saisie : « Agent du fil » (défaut) ou un agent du catalogue.
+  L'identité va dans l'adresse (`ThreadAddress.Agent`) ; l'agent choisi répond à la place de l'agent du
+  projet ou de Jarvis, pour ce qui est écrit comme pour ce qui est dit. Un agent qui n'existe plus ne change
+  rien. Le nom de l'agent qui a répondu est montré devant la réponse.
+
 ## Répondre à la session d'une tâche (`T3>`)
 
 Chantier `stage2/27-answer-task-session` (ADR 0026, section 4 ; réponses de Benoit du 23 novembre 2026).
@@ -198,13 +215,14 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
    deux nombres peuvent différer.
 6. « + » et la carte d'un dossier sans projet ouvrent la page « Projets » des réglages.
 7. « Retrouver » cherche dans les tâches du projet ouvert seulement ; pas de Ctrl+K.
-8. L'agent affiché est toujours « Projet » (ADR 0025 : un seul agent de projet).
+8. (Remplacé au chantier 32 : l'agent se choisit dans le fil.) L'agent affiché était toujours « Projet ».
+   (ADR 0025 : un seul agent de projet).
 9. Un message écrit dans un fil est un tour ordinaire de la conversation, étiqueté : il n'y a pas une
    conversation séparée par sujet, et la mémoire de conversation le voit comme les autres.
 10. (Décidé le 30 novembre 2026 : la réponse est gardée et remise à la fin.) La fin de la session est
     annoncée, puis la session reprend avec la réponse : deux annonces de fin pour la même tâche. Une reprise
     qui échoue n'est dite que dans le journal de la tâche.
-11. Pas de choix de l'agent dans le fil, et rien à la voix (« pour la tâche 3 »).
+11. (Construit au chantier 32.) Pas de choix de l'agent dans le fil, et rien à la voix (« pour la tâche 3 »).
 12. (Décidé le 30 novembre 2026 : une page de réglages.) Les seuils ont leur propre page « Vue des projets »
     et non un bloc dans la page « Projets » : cette page appartient à une autre tranche (`Projects/Catalog`).
 13. « Plus tard » vaut 7 jours. « Changer le dossier » mène à la page « Projets » au lieu d'un champ dans la
@@ -224,10 +242,16 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
 20. Les fichiers d'une tâche sont une liste de chemins : pas de lien pour les ouvrir, pas d'aperçu.
 21. Tant que le tableau ne garde aucune tâche, les journaux restants ne sont pas effacés (un tableau vide peut
     être un tableau pas encore lu).
+22. L'agent choisi vaut pour tous les fils tant que Jarvis tourne ; il est oublié à l'arrêt.
+23. Le bouton « Parler » pendant que Jarvis écoute, réfléchit ou parle fait ce que fait un clic sur l'orbe
+    (il annule l'écoute ou coupe la réponse) : ce qui est dit n'est pas gardé comme un message écrit.
+24. « Pour la tâche 3 » n'est compris qu'au début de la phrase, et seulement pour un tour lancé par le bouton
+    « Parler » d'un fil : dit après « Hey Jarvis », c'est une phrase ordinaire.
+25. Un numéro mal entendu (une tâche que le sujet n'a pas) n'est pas refusé à voix haute : la phrase entière
+    va au sujet.
 
 ## Pas encore construit
 
-- Parler dans le fil d'un sujet, « pour la tâche 3 » (section 4) ; le choix de l'agent.
 - Le journal d'une session lancée à la main, et les fichiers créés par une commande (section 5).
 - Le fil du projet comme conversation avec l'agent du projet (section 2).
 - Les archives ; renommer ou supprimer un sujet (section 11).
@@ -237,6 +261,8 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
 - Rien n'a tourné sur Windows : la fenêtre agrandie, le double-clic réel et son délai.
 - Aucune session Claude Code réelle : les tâches viennent des sessions simulées de l'hôte Web. En particulier,
   `claude --resume` avec un message n'a jamais été lancé pour de vrai depuis Jarvis.
+- « Pour la tâche 3 » n'a jamais été dit dans un vrai micro : ce que Whisper écrit pour cette phrase (accents,
+  ponctuation, numéro en lettres) n'est connu que par les essais sur du texte.
 
 ## Tests
 
@@ -258,6 +284,10 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
   le scénario Playwright du message écrit pendant que Jarvis écoute ; `ProjectsViewOptionsTests` et le scénario
   de la page des seuils ; `ClaudeTaskRunnerTests` (réponse gardée puis remise, session arrêtée, limite de 10)
   et le scénario Playwright d'une réponse gardée pour une session qu'on arrête.
+- Parler et choisir l'agent : `SpokenTaskTests` (les phrases comprises ou non), `SubjectTasksTests` (le numéro
+  de la bande), `AssistantStateMachineTests` (l'activation porte le fil), `ConversationEngineAgentsTests` (tour
+  parlé rangé dans le fil, tâche nommée, agent choisi) et le scénario Playwright « ce qui est dit depuis un
+  fil ».
 - Journal : `TaskLogTests` (ordre, redémarrage, coupe, masque, limite, effacement avec la tâche),
   `ToolNoteTests` (ce qu'on garde de chaque outil), `ClaudeTaskRunnerTests` (les lignes écrites par une
   session) ; le scénario Playwright du nouveau sujet ouvre le fil de la tâche (fichier `NOTES.md`, journal
