@@ -270,4 +270,52 @@
   <data name="Speak_Hint" xml:space="preserve">
     <value>Parler dans ce fil. « Pour la tâche 3, … » répond à la tâche T3.</value>
   </data>
+  <data name="ProjectThread_Open" xml:space="preserve">
+    <value>Ouvrir</value>
+  </data>
+  <data name="ProjectThread_Name" xml:space="preserve">
+    <value>Fil du projet</value>
+  </data>
+  <data name="ProjectThread_Hint" xml:space="preserve">
+    <value>Écrire à l'agent du projet…</value>
+  </data>
+  <data name="ProjectThread_Note" xml:space="preserve">
+    <value>Ce qui avance dans les sujets se voit ici ; un clic sur un sujet l'ouvre.</value>
+  </data>
+  <data name="ProjectThread_Empty" xml:space="preserve">
+    <value>Rien ne s'est encore passé dans ce projet.</value>
+  </data>
+  <data name="Subject_Rename" xml:space="preserve">
+    <value>Renommer</value>
+  </data>
+  <data name="Subject_Rename_Name" xml:space="preserve">
+    <value>Nom du sujet (vide : son propre nom)</value>
+  </data>
+  <data name="Subject_Rename_Save" xml:space="preserve">
+    <value>Enregistrer</value>
+  </data>
+  <data name="Subject_Cancel" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="Subject_Archive" xml:space="preserve">
+    <value>Archiver</value>
+  </data>
+  <data name="Subject_Restore" xml:space="preserve">
+    <value>Restaurer</value>
+  </data>
+  <data name="Subject_Remove" xml:space="preserve">
+    <value>Supprimer</value>
+  </data>
+  <data name="Subject_Remove_Confirm" xml:space="preserve">
+    <value>Supprimer ce sujet pour de bon</value>
+  </data>
+  <data name="Subject_Archived" xml:space="preserve">
+    <value>Dans les archives</value>
+  </data>
+  <data name="Subject_Failed" xml:space="preserve">
+    <value>Le changement n'a pas pu être enregistré.</value>
+  </data>
+  <data name="Archives" xml:space="preserve">
+    <value>Archives · {0}</value>
+  </data>
 </root>

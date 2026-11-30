@@ -99,7 +99,8 @@
     }
     else
     {
-        var subject = SubjectOf(project);
+        var whole = State.Subject == ProjectsOverview.ThreadKey;
+        var subject = whole ? new SubjectBoard(ProjectsOverview.ThreadKey, T["ProjectThread_Name"], []) : SubjectOf(project);
         var opened = subject?.Steps.FirstOrDefault(step => step.Task.Id == State.Task);
         <aside class="pv-panel" data-project-panel="@project.Id">
             <header class="pv-panel-head">
@@ -111,7 +112,7 @@
                 }
             </header>
             <div class="pv-project-thread" data-project-thread>
-                <p class="pv-label">@T["ProjectThread"]</p>
+                <p class="pv-label">@T["ProjectThread"] <button type="button" class="pv-link" data-project-thread-open aria-current="@(whole ? "true" : null)" @onclick="() => State.Show(project.Id, ProjectsOverview.ThreadKey)">@T["ProjectThread_Open"]</button></p>
                 @if (project.Last is { } last)
                 {
                     <p class="pv-project-last">@Clock(last.Line.At) · @NameOf(last.Subject) : @Sentence(last.Line)</p>
@@ -150,8 +151,8 @@
                     </div>
                 }
             }
-            <p class="pv-label">@T["ActiveSubjects", project.Subjects.Count(item => !item.Ended)]</p>
-            @foreach (var item in project.Subjects.Where(item => !item.Ended))
+            <p class="pv-label">@T["ActiveSubjects", project.Subjects.Count(item => !item.Ended && !item.Archived)]</p>
+            @foreach (var item in project.Subjects.Where(item => !item.Ended && !item.Archived))
             {
                 @SubjectRow(project, item, subject)
             }
@@ -183,6 +184,22 @@
                     @SubjectRow(project, item, subject)
                 }
             }
+            @* The archives (ADR 0026, section 11): what the user put there, and what ended more than a week ago. *@
+            @if (Archives(project) is { Count: > 0 } archives)
+            {
+                <p class="pv-label">
+                    <button type="button" class="pv-link pv-archives-toggle" data-archives-toggle aria-expanded="@Flag(archivesOpen)" @onclick="() => archivesOpen = !archivesOpen">@T["Archives", archives.Count]</button>
+                </p>
+                @if (archivesOpen || archives.Any(item => ReferenceEquals(item, subject)))
+                {
+                    <div data-archives>
+                        @foreach (var item in archives)
+                        {
+                            @SubjectRow(project, item, subject)
+                        }
+                    </div>
+                }
+            }
         </aside>
 
         <section class="pv-centre" data-subject-thread="@subject?.Key">
@@ -195,8 +212,53 @@
                 <header class="pv-centre-head">
                     <p class="pv-crumb"><b>@NameOf(project)</b> › @NameOf(subject)</p>
                     <h2 class="pv-centre-title" data-subject-title>@NameOf(subject)</h2>
+                    @if (!whole && settings is not null && subject.Name is not null)
+                    {
+                        @* Rename, archive, remove (ADR 0026, section 11). Only a subject the user made that has no task can be removed. *@
+                        <p class="pv-subject-actions" data-subject-actions>
+                            @if (subject.Archived)
+                            {
+                                <span class="pv-note" data-subject-archived>@T["Subject_Archived"]</span>
+                                <button type="button" class="pv-link" data-subject-restore @onclick="() => ArchiveAsync(project, subject, false)">@T["Subject_Restore"]</button>
+                            }
+                            else if (subject.Active == 0)
+                            {
+                                <button type="button" class="pv-link" data-subject-archive @onclick="() => ArchiveAsync(project, subject, true)">@T["Subject_Archive"]</button>
+                            }
+                            <button type="button" class="pv-link" data-subject-rename @onclick="() => OpenRename(project, subject)">@T["Subject_Rename"]</button>
+                            @if (subject.MadeAt is not null && subject.Steps.Count == 0)
+                            {
+                                @if (removing == (project.Id, subject.Key))
+                                {
+                                    <button type="button" class="pv-link pv-danger" data-subject-remove-confirm @onclick="() => RemoveAsync(project, subject)">@T["Subject_Remove_Confirm"]</button>
+                                    <button type="button" class="pv-link" data-subject-remove-cancel @onclick="() => removing = null">@T["Subject_Cancel"]</button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="pv-link" data-subject-remove @onclick="() => removing = (project.Id, subject.Key)">@T["Subject_Remove"]</button>
+                                }
+                            }
+                        </p>
+                        @if (renaming == (project.Id, subject.Key))
+                        {
+                            <form class="pv-input pv-subject-new" @onsubmit="() => RenameAsync(project, subject)">
+                                <input type="text" class="pv-input-text" data-subject-rename-name maxlength="@ProjectsViewOptions.MostNameCharacters" autocomplete="off"
+                                       placeholder="@T["Subject_Rename_Name"]" aria-label="@T["Subject_Rename_Name"]" @bind="renameName" @bind:event="oninput" />
+                                <button type="submit" class="pv-input-send" data-subject-rename-save>@T["Subject_Rename_Save"]</button>
+                                <button type="button" class="pv-offer-button" data-subject-rename-cancel @onclick="() => renaming = null">@T["Subject_Cancel"]</button>
+                            </form>
+                        }
+                        @if (subjectProblem)
+                        {
+                            <p class="pv-note pv-problem" role="alert" data-subject-problem>@T["Subject_Failed"]</p>
+                        }
+                    }
                 </header>
-                <div class="pv-steps" data-steps>
+                @if (whole)
+                {
+                    <p class="pv-note" data-project-thread-note>@T["ProjectThread_Note"]</p>
+                }
+                <div class="pv-steps" data-steps hidden="@whole">
                     <p class="pv-label">@T["SubjectTasks"]
                         @if (subject.Steps.Count > MostSteps)
                         {
@@ -232,11 +294,17 @@
                     {
                         @if (entry.Line is { } line)
                         {
+                            var of = entry.Of ?? subject;
                             <li class="pv-line" data-thread-line="@line.Kind" data-thread-step="@line.Step.Label">
                                 <span class="pv-time">@Clock(line.At)</span>
                                 <span class="pv-who">@(line.Kind == ThreadLineKind.Opened ? "*" : Worker(line.Step.Task))</span>
                                 <span class="pv-text">
-                                    <button type="button" class="pv-tag" data-thread-tag data-step-kind="@line.Step.Kind" @onclick="() => State.Open(line.Step.Task.Id)">@line.Step.Label</button>
+                                    @if (whole)
+                                    {
+                                        @* A word when a subject moves, with a link to the subject (ADR 0026, section 2). *@
+                                        <button type="button" class="pv-link pv-line-subject" data-thread-subject="@of.Key" @onclick="() => State.Show(project.Id, of.Key)">@NameOf(of)</button>
+                                    }
+                                    <button type="button" class="pv-tag" data-thread-tag data-step-kind="@line.Step.Kind" @onclick="() => State.Show(project.Id, of.Key, line.Step.Task.Id)">@line.Step.Label</button>
                                     @Sentence(line)
                                 </span>
                             </li>
@@ -290,7 +358,7 @@
                             </select>
                         }
                         <input type="text" class="pv-input-text" data-thread-text maxlength="4000" autocomplete="off"
-                               placeholder="@T["Write_Hint"]" aria-label="@T["Write_Label"]" @bind="draft" @bind:event="oninput" />
+                               placeholder="@T[whole ? "ProjectThread_Hint" : "Write_Hint"]" aria-label="@T["Write_Label"]" @bind="draft" @bind:event="oninput" />
                         <button type="button" class="pv-input-send" data-thread-speak title="@T["Speak_Hint"]" @onclick="() => SpeakAsync(project, subject)">@T["Speak"]</button>
                         <button type="submit" class="pv-input-send" data-thread-send disabled="@string.IsNullOrWhiteSpace(draft)">@T["Send"]</button>
                     </form>
@@ -418,6 +486,11 @@
     private string? problem;
     private ProjectsOverview overview = new([new ProjectBoard(ProjectsOverview.GeneralId, string.Empty, null, [])], []);
     private bool allSteps;
+    private bool archivesOpen;
+    private (string Project, string Subject)? renaming;
+    private string renameName = string.Empty;
+    private (string Project, string Subject)? removing;
+    private bool subjectProblem;
     private ITaskLog? taskLog;
     private string? logTask;
     private IReadOnlyList<TaskLogEntry> log = [];
@@ -558,7 +631,7 @@
         _ => line.Text,
     };
 
-    private void Read() => overview = ProjectsOverview.From(Board.Tasks, catalog, options.Subjects);
+    private void Read() => overview = ProjectsOverview.From(Board.Tasks, catalog, options.Subjects, options.Marks);
 
     private async Task LoadThreadsAsync(Kazo.Jarvis.Kernel.Conversation.ISubjectThreads source)
     {
@@ -631,10 +704,56 @@
     }
 
     // The thread of a subject: what the board knows and what was written, oldest first.
-    private IEnumerable<(DateTimeOffset At, ThreadLine? Line, Kazo.Jarvis.Kernel.Conversation.ThreadMessage? Message)> Entries(ProjectBoard project, SubjectBoard subject) =>
-        subject.Lines.Select(line => (line.At, (ThreadLine?)line, (Kazo.Jarvis.Kernel.Conversation.ThreadMessage?)null))
-            .Concat(Messages(project, subject).Select(message => (message.At, (ThreadLine?)null, (Kazo.Jarvis.Kernel.Conversation.ThreadMessage?)message)))
+    // The thread of the project (section 2) shows what moves in every subject, and what was written to the project.
+    private IEnumerable<(DateTimeOffset At, ThreadLine? Line, Kazo.Jarvis.Kernel.Conversation.ThreadMessage? Message, SubjectBoard? Of)> Entries(ProjectBoard project, SubjectBoard subject) =>
+        (subject.Key == ProjectsOverview.ThreadKey ? project.Subjects : [subject])
+            .SelectMany(of => of.Lines.Select(line => (line.At, (ThreadLine?)line, (Kazo.Jarvis.Kernel.Conversation.ThreadMessage?)null, (SubjectBoard?)of)))
+            .Concat(Messages(project, subject).Select(message => (message.At, (ThreadLine?)null, (Kazo.Jarvis.Kernel.Conversation.ThreadMessage?)message, (SubjectBoard?)null)))
             .OrderBy(entry => entry.Item1);
+
+    private void OpenRename(ProjectBoard project, SubjectBoard subject) =>
+        (renaming, renameName, subjectProblem) = ((project.Id, subject.Key), subject.Name ?? string.Empty, false);
+
+    private async Task RenameAsync(ProjectBoard project, SubjectBoard subject)
+    {
+        if (await MarkAsync(SubjectMarks.Rename(options, project.Id, subject.Key, renameName)))
+        {
+            renaming = null;
+        }
+    }
+
+    private Task ArchiveAsync(ProjectBoard project, SubjectBoard subject, bool archived) =>
+        MarkAsync(SubjectMarks.Archive(options, project.Id, subject.Key, archived));
+
+    // Only the subject goes: what was written in its thread stays in the conversation.
+    private async Task RemoveAsync(ProjectBoard project, SubjectBoard subject)
+    {
+        if (await MarkAsync(SubjectMarks.Remove(options, project.Id, subject.Key)))
+        {
+            removing = null;
+            State.Show(project.Id);
+        }
+    }
+
+    private async Task<bool> MarkAsync(ProjectsViewOptions? changed)
+    {
+        var result = changed is null ? null : await settings!.WriteAsync(ProjectsViewOptions.Section, changed);
+        subjectProblem = result?.Outcome != Kazo.Jarvis.Kernel.Settings.SettingsWriteOutcome.Saved;
+        if (subjectProblem)
+        {
+            return false;
+        }
+
+        options = settings!.Read(ProjectsViewOptions.Section);
+        Read();
+        return true;
+    }
+
+    private List<SubjectBoard> Archives(ProjectBoard project)
+    {
+        var since = Time.GetUtcNow() - Recent;
+        return [.. project.Subjects.Where(subject => subject.Archived || (subject.Ended && subject.UpdatedAt < since))];
+    }
 
     private RenderFragment? Tag(Kazo.Jarvis.Kernel.Conversation.ThreadMessage message) => message.Address.Task is not { } task
         ? null
@@ -699,7 +818,7 @@
     private List<SubjectBoard> Finished(ProjectBoard project)
     {
         var since = Time.GetUtcNow() - Recent;
-        return [.. project.Subjects.Where(subject => subject.Ended && subject.UpdatedAt >= since)];
+        return [.. project.Subjects.Where(subject => subject.Ended && !subject.Archived && subject.UpdatedAt >= since)];
     }
 
     private IEnumerable<TaskStep> Shown(SubjectBoard subject)

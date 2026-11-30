@@ -561,3 +561,29 @@
     color: inherit;
     font: inherit;
 }
+
+.pv-subject-actions {
+    margin: 0.3rem 0 0;
+    font-size: 0.85rem;
+}
+
+.pv-subject-actions .pv-link:first-child {
+    margin-left: 0;
+}
+
+.pv-danger {
+    color: var(--jarvis-amber);
+}
+
+.pv-archives-toggle,
+.pv-line-subject {
+    margin-left: 0;
+}
+
+.pv-line-subject {
+    margin-right: 0.4rem;
+}
+
+.pv-steps[hidden] {
+    display: none;
+}

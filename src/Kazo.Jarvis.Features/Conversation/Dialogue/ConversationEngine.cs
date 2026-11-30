@@ -787,7 +787,9 @@ public sealed partial class ConversationEngine :
 
         const string Branch = "branch:";
         var subject = thread.Subject.StartsWith(Branch, StringComparison.Ordinal) ? thread.Subject[Branch.Length..] : thread.Subject;
-        var told = thread.Task is null
+        var told = thread.Subject == Kazo.Jarvis.Kernel.Conversation.ThreadAddress.ProjectThread
+            ? SystemPrompt.Text("Thread_Project", run.Language)
+            : thread.Task is null
             ? SystemPrompt.Text("Thread_Subject", run.Language, subject)
             : SystemPrompt.Text("Thread_Task", run.Language, subject, thread.TaskLabel ?? thread.Task, thread.TaskTitle ?? string.Empty);
         return string.IsNullOrWhiteSpace(block) ? told : block + "\n\n" + told;

@@ -419,6 +419,76 @@ public sealed class ProjectsViewTests : PageTest
         await Expect(answers.Last).ToHaveAttributeAsync("data-thread-pending", "false", new() { Timeout = 20_000 });
     }
 
+    // Work item stage2/33-project-thread-and-archives: the thread of the project (ADR 0026, section 2).
+    [Test]
+    public async Task The_thread_of_the_project_tells_what_moves_in_its_subjects_and_is_a_conversation_of_its_own()
+    {
+        await PressAsync("#hand-session-work");
+        await Orb.DblClickAsync();
+        await View.Locator($"[data-rail='{General}']").ClickAsync();
+        await View.Locator("[data-project-thread-open]").ClickAsync();
+        var centre = View.Locator("[data-subject-thread='_project']");
+        await Expect(centre).ToHaveCountAsync(1);
+        await Expect(centre.Locator("[data-project-thread-note]")).ToBeVisibleAsync();
+        await Expect(centre.Locator("[data-steps]")).ToBeHiddenAsync();
+
+        // A word when a subject moves, with the name of the subject.
+        var moved = centre.Locator("[data-thread-line='Opened']").Filter(new() { HasTextString = HandTitle });
+        await Expect(moved.Locator("[data-thread-subject='kazo-bar']")).ToHaveCountAsync(1);
+
+        // Written there, a message is answered there and does not show in the thread of a subject.
+        var requests = View.Locator("[data-thread-message='request']");
+        var before = await requests.CountAsync();
+        await View.Locator("[data-thread-text]").FillAsync("où en est le projet ?");
+        await View.Locator("[data-thread-send]").ClickAsync();
+        await Expect(requests).ToHaveCountAsync(before + 1);
+        await Expect(View.Locator("[data-thread-message='answer']").Last).ToHaveAttributeAsync("data-thread-pending", "false", new() { Timeout = 20_000 });
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Idle", new() { Timeout = 20_000 });
+
+        // The link opens the subject.
+        await moved.Locator("[data-thread-subject='kazo-bar']").First.ClickAsync();
+        await Expect(View.Locator("[data-subject-thread='kazo-bar']")).ToHaveCountAsync(1);
+        await Expect(View.Locator("[data-thread]")).Not.ToContainTextAsync("où en est le projet ?");
+    }
+
+    // Renaming, archiving and removing a subject (ADR 0026, section 11).
+    [Test]
+    public async Task A_subject_is_renamed_put_in_the_archives_taken_back_and_removed_when_it_has_no_task()
+    {
+        await Orb.DblClickAsync();
+        await View.Locator($"[data-rail='{General}']").ClickAsync();
+        var name = "Courriels " + Guid.NewGuid().ToString("N")[..6];
+        await View.Locator("[data-subject-new]").ClickAsync();
+        await View.Locator("[data-subject-new-name]").FillAsync(name);
+        await View.Locator("[data-subject-new-create]").ClickAsync();
+        var title = View.Locator("[data-subject-title]");
+        await Expect(title).ToHaveTextAsync(name);
+        var key = await View.Locator(".pv-centre").GetAttributeAsync("data-subject-thread");
+        var row = View.Locator($"[data-subject='{key}']");
+
+        // Renamed: the title and the row follow; the key of the subject does not change.
+        await View.Locator("[data-subject-rename]").ClickAsync();
+        await View.Locator("[data-subject-rename-name]").FillAsync(name + " bis");
+        await View.Locator("[data-subject-rename-save]").ClickAsync();
+        await Expect(title).ToHaveTextAsync(name + " bis");
+        await Expect(row).ToContainTextAsync(name + " bis");
+        await Expect(View.Locator("[data-subject-rename-name]")).ToHaveCountAsync(0);
+
+        // In the archives: it leaves the active subjects and is found under « Archives ».
+        await View.Locator("[data-subject-archive]").ClickAsync();
+        await Expect(View.Locator("[data-subject-archived]")).ToHaveCountAsync(1);
+        await Expect(View.Locator("[data-archives]").Locator($"[data-subject='{key}']")).ToHaveCountAsync(1);
+        await View.Locator("[data-subject-restore]").ClickAsync();
+        await Expect(View.Locator("[data-archives]")).ToHaveCountAsync(0);
+        await Expect(row).ToHaveCountAsync(1);
+
+        // Removed, after a second click: a subject that has no task only.
+        await View.Locator("[data-subject-remove]").ClickAsync();
+        await Expect(row).ToHaveCountAsync(1);
+        await View.Locator("[data-subject-remove-confirm]").ClickAsync();
+        await Expect(row).ToHaveCountAsync(0);
+    }
+
     // A message written while Jarvis speaks (the end of a session is announced) waits and is sent by itself.
     private async Task WriteAsync(string message)
     {

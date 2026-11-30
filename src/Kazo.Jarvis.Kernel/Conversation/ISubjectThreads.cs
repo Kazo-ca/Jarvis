@@ -12,6 +12,9 @@ namespace Kazo.Jarvis.Kernel.Conversation;
 /// <param name="TaskTitle">The title of that task, told to the agent that answers.</param>
 public sealed record ThreadAddress(string Project, string Subject, string? Task = null, string? TaskLabel = null, string? TaskTitle = null)
 {
+    /// <summary>The subject key of the thread of a project itself, with the agent of the project (ADR 0026, section 2).</summary>
+    public const string ProjectThread = "_project";
+
     /// <summary>
     /// The agent the user chose in the thread to answer (ADR 0026, section 7; ADR 0025, section 4);
     /// <see langword="null"/> for the agent of the thread: « Projet » in a project, Jarvis in the built-in one.
