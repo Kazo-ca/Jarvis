@@ -20,10 +20,10 @@ public interface IProjectCatalog
     /// <summary>The name of the file of the memory of a project, at the root of its folder.</summary>
     const string MemoryFileName = "JARVIS.md";
 
-    /// <summary>Raised when the projects change, on any thread.</summary>
     /// <summary>The key of the settings page where the user creates the projects and assigns the folders.</summary>
     const string SettingsPageKey = "Projects.Catalog";
 
+    /// <summary>Raised when the projects change, on any thread.</summary>
     event Action? Changed;
 
     /// <summary>The projects, in the order the user created them.</summary>
@@ -39,6 +39,11 @@ public interface IProjectCatalog
     /// <returns>The project, or <see langword="null"/> when the request names none.</returns>
     ProjectDefinition? NamedIn(string? request);
 
+    /// <summary>The project that holds a folder, as its main folder or one of its other folders.</summary>
+    /// <param name="folder">A local path.</param>
+    /// <returns>The project, or <see langword="null"/>.</returns>
+    ProjectDefinition? OwnerOf(string? folder) => null;
+
     /// <summary>
     /// Whether a folder where a session works belongs to no project (ADR 0025, section 6): the user is then asked
     /// to assign it to a project or to create one, on the page <see cref="SettingsPageKey"/>.
@@ -46,6 +51,16 @@ public interface IProjectCatalog
     /// <param name="folder">A local path.</param>
     /// <returns><see langword="true"/> when the folder is known and no project holds it.</returns>
     bool IsWithoutProject(string? folder) => false;
+
+    /// <summary>
+    /// Creates a project at the request of the user (ADR 0026, section 6: the offer of the projects view). Jarvis
+    /// never calls it by itself.
+    /// </summary>
+    /// <param name="name">Its name.</param>
+    /// <param name="folder">Its local folder.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Whether the project exists now; <see langword="false"/> when the name or the folder is refused.</returns>
+    ValueTask<bool> CreateAsync(string name, string folder, CancellationToken cancellationToken = default) => ValueTask.FromResult(false);
 
     /// <summary>
     /// The path of the memory file of the project that holds a folder, so that a session started in that folder

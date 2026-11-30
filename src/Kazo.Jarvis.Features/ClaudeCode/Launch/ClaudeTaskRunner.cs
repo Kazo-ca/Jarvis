@@ -48,6 +48,7 @@ public sealed partial class ClaudeTaskRunner : IClaudeTasks, IClaudeApprovals, I
     private readonly IAllowedFolders? folders;
     private readonly ISpendCap? spend;
     private readonly IProjectCatalog? projects;
+    private readonly ITaskLog? log;
     private readonly ILogger<ClaudeTaskRunner> logger;
     private readonly Lock gate = new();
     private readonly Dictionary<string, Session> sessions = new(StringComparer.Ordinal);
@@ -66,6 +67,8 @@ public sealed partial class ClaudeTaskRunner : IClaudeTasks, IClaudeApprovals, I
     /// <param name="folders">The allowed folders, when the host has files.</param>
     /// <param name="spend">The spending cap, when a spending slice is there.</param>
     /// <param name="logger">The log. Never what a session wrote.</param>
+    /// <param name="projects">The projects, when the host has them.</param>
+    /// <param name="log">The log of the tasks, when the host keeps one (ADR 0026, section 5).</param>
     public ClaudeTaskRunner(
         ITaskBoard board,
         IPermissionDecision decisions,
@@ -76,7 +79,8 @@ public sealed partial class ClaudeTaskRunner : IClaudeTasks, IClaudeApprovals, I
         IAllowedFolders? folders = null,
         ISpendCap? spend = null,
         ILogger<ClaudeTaskRunner>? logger = null,
-        IProjectCatalog? projects = null)
+        IProjectCatalog? projects = null,
+        ITaskLog? log = null)
     {
         ArgumentNullException.ThrowIfNull(board);
         ArgumentNullException.ThrowIfNull(decisions);
@@ -92,6 +96,7 @@ public sealed partial class ClaudeTaskRunner : IClaudeTasks, IClaudeApprovals, I
         this.folders = folders;
         this.spend = spend;
         this.projects = projects;
+        this.log = log;
         this.logger = logger ?? NullLogger<ClaudeTaskRunner>.Instance;
     }
 
@@ -246,7 +251,7 @@ public sealed partial class ClaudeTaskRunner : IClaudeTasks, IClaudeApprovals, I
 
             // 5. The task exists before the launch (ADR 0013, section 7).
             task = await board.CreateAsync(
-                new NewWorkTask(Title(request.Request), TaskKeys.Project(null, folder), TaskKeys.Inbox, new TaskOperator(TaskOperator.ClaudeCode), TaskSource.Harness, folder),
+                new NewWorkTask(Title(request.Request), TaskKeys.Project(null, folder), string.IsNullOrWhiteSpace(request.Topic) ? TaskKeys.Inbox : request.Topic, new TaskOperator(TaskOperator.ClaudeCode), TaskSource.Harness, folder),
                 CancellationToken.None).ConfigureAwait(false);
             var context = request.Context is null ? null : await request.Context(cancellationToken).ConfigureAwait(false);
             var launch = new ClaudeLaunch(task.Id, folder, FirstMessage(request.Request, context, language, projects?.MemoryFileOf(folder)))
@@ -303,6 +308,141 @@ public sealed partial class ClaudeTaskRunner : IClaudeTasks, IClaudeApprovals, I
             // Interrupted between the creation of the task and the start: nothing runs.
             await board.ChangeAsync(task.Id, new TaskChange(WorkTaskStatus.Abandoned, Text("Abandoned", language)), CancellationToken.None).ConfigureAwait(false);
             throw;
+        }
+        finally
+        {
+            lock (gate)
+            {
+                starting--;
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<ClaudeTaskOpening?> ContinueAsync(string taskId, string message, AssistantLanguage language, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(taskId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(message);
+        if (board.Find(taskId) is not { } task || task.Operator.Account != TaskOperator.ClaudeCode)
+        {
+            return null;
+        }
+
+        // A session started by hand belongs to its terminal: Jarvis follows it, it does not write to it.
+        if (task.Source != TaskSource.Harness)
+        {
+            return Refused("Continue_NotOurs", language);
+        }
+
+        if (claude is null)
+        {
+            return Refused("NoClaudeCode", language);
+        }
+
+        if (task.Operator.Session is not { Length: > 0 } sessionId || task.Folder is not { } worked)
+        {
+            return Refused("Continue_NoSession", language);
+        }
+
+        if (Folders.FirstOrDefault(root => SameFolder(root, worked)) is not { } folder)
+        {
+            return Refused("FolderNotAllowed", language, FolderChoice.NameOf(worked));
+        }
+
+        var name = FolderChoice.NameOf(folder);
+        var options = settings.Read(ClaudeLaunchOptions.Section);
+        Session? kept = null;
+        lock (gate)
+        {
+            // One run per session: a session that still works reads no message (headless mode). The message is
+            // kept and handed to it when its work is over (Benoit, 2026-11-30).
+            if (sessions.TryGetValue(taskId, out var working))
+            {
+                if (!working.Keep(message.Trim()))
+                {
+                    return Refused("Continue_KeptFull", language, Session.MostKept);
+                }
+
+                kept = working;
+            }
+            else if (opening.ContainsKey(taskId))
+            {
+                return Refused("Continue_Busy", language);
+            }
+            else if (closing || sessions.Count + starting >= options.MostSessions)
+            {
+                return Refused("TooMany", language, sessions.Count + starting);
+            }
+            else
+            {
+                starting++;
+            }
+        }
+
+        if (kept is not null)
+        {
+            await NoteAsync(kept, TaskLogKind.Kept, message).ConfigureAwait(false);
+            return new ClaudeTaskOpening(false, Text("Continue_Kept", language, name), task.Id) { Kept = true };
+        }
+
+        try
+        {
+            var install = await claude.FindAsync(cancellationToken).ConfigureAwait(false);
+            if (!install.Found)
+            {
+                return Refused("NotInstalled", language);
+            }
+
+            var budget = spend?.SessionBudget(options.SessionBudgetUsd) ?? options.SessionBudgetUsd;
+            if (budget <= 0)
+            {
+                return Refused("CapReached", language);
+            }
+
+            var launch = new ClaudeLaunch(task.Id, folder, message.Trim())
+            {
+                Trusted = options.IsTrusted(folder),
+                BudgetUsd = budget,
+                Model = options.Model,
+                ResumeSession = sessionId,
+            };
+            var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            lock (gate)
+            {
+                opening[task.Id] = opened;
+            }
+
+            Session session;
+            try
+            {
+                var run = await claude.StartAsync(launch, cancellationToken).ConfigureAwait(false);
+                session = new Session(task.Id, folder, name, language, run, time.GetUtcNow());
+                lock (gate)
+                {
+                    sessions[task.Id] = session;
+                }
+            }
+            finally
+            {
+                lock (gate)
+                {
+                    opening.Remove(task.Id);
+                }
+
+                opened.TrySetResult();
+            }
+
+            // The task comes back only once its session runs again: a launch that fails leaves it as it ended.
+            await board.ChangeAsync(task.Id, new TaskChange(WorkTaskStatus.Working) { Reopen = true }, CancellationToken.None).ConfigureAwait(false);
+            LogStarted(task.Id, launch.Trusted);
+            session.Following = Task.Run(() => FollowAsync(session));
+            Changed?.Invoke();
+            return new ClaudeTaskOpening(true, Text("Continued", language, name), task.Id);
+        }
+        catch (ClaudeCodeException exception)
+        {
+            LogStartFailed(exception, task.Id);
+            return Refused("StartFailed", language);
         }
         finally
         {
@@ -540,22 +680,48 @@ public sealed partial class ClaudeTaskRunner : IClaudeTasks, IClaudeApprovals, I
                 {
                     case ClaudeStarted started:
                         await StatusAsync(session, waits: 0, started.SessionId).ConfigureAwait(false);
+                        await NoteAsync(session, TaskLogKind.Started, started.Model ?? string.Empty).ConfigureAwait(false);
                         break;
 
-                    case ClaudeToolUse use when SessionRules.WritesOrRuns(use.Name):
-                        session.Uses[use.ToolUseId] = use.Name;
+                    case ClaudeToolUse use:
+                        if (SessionRules.WritesOrRuns(use.Name))
+                        {
+                            session.Uses[use.ToolUseId] = use.Name;
+                        }
+
+                        var (about, path) = ToolNote.Of(use.Name, use.Input);
+                        session.Named[use.ToolUseId] = (use.Name, path);
+                        await NoteAsync(session, TaskLogKind.Tool, about).ConfigureAwait(false);
                         break;
 
-                    case ClaudeToolResult { IsError: false } done when session.Uses.Remove(done.ToolUseId, out var tool) && !session.WasAsked(done.ToolUseId, tool):
-                        // A write or a command ran and « approve » never saw it: the permissions do not arrive, so
-                        // the session is stopped rather than left writing (ADR 0021, section 1).
-                        LogUnasked(session.TaskId, tool);
-                        session.End(ClaudeTaskEnd.Blocked, Text("Blocked_Watchdog", session.Language, tool));
-                        await session.Run.StopAsync().ConfigureAwait(false);
+                    case ClaudeToolResult ran:
+                        if (session.Named.Remove(ran.ToolUseId, out var named))
+                        {
+                            // A file is listed once its write is done: a refused write wrote nothing.
+                            if (ran.IsError)
+                            {
+                                await NoteAsync(session, TaskLogKind.ToolFailed, named.Name).ConfigureAwait(false);
+                            }
+                            else if (named.Path is not null)
+                            {
+                                await NoteAsync(session, TaskLogKind.File, named.Name, named.Path).ConfigureAwait(false);
+                            }
+                        }
+
+                        if (!ran.IsError && session.Uses.Remove(ran.ToolUseId, out var tool) && !session.WasAsked(ran.ToolUseId, tool))
+                        {
+                            // A write or a command ran and « approve » never saw it: the permissions do not arrive, so
+                            // the session is stopped rather than left writing (ADR 0021, section 1).
+                            LogUnasked(session.TaskId, tool);
+                            session.End(ClaudeTaskEnd.Blocked, Text("Blocked_Watchdog", session.Language, tool));
+                            await session.Run.StopAsync().ConfigureAwait(false);
+                        }
+
                         break;
 
                     case ClaudeTurnEnded turn:
                         (last, cost, result, failed) = (turn.Text ?? last, turn.CostUsd ?? cost, true, turn.IsError);
+                        await NoteAsync(session, TaskLogKind.Said, turn.Text ?? string.Empty).ConfigureAwait(false);
                         if (!session.Ended)
                         {
                             await board.ChangeAsync(session.TaskId, new TaskChange(WorkTaskStatus.Idle, Cut(turn.Text)), CancellationToken.None).ConfigureAwait(false);
@@ -596,6 +762,7 @@ public sealed partial class ClaudeTaskRunner : IClaudeTasks, IClaudeApprovals, I
                 _ => WorkTaskStatus.Blocked,
             };
             await board.ChangeAsync(session.TaskId, new TaskChange(status, Cut(summary)), CancellationToken.None).ConfigureAwait(false);
+            await NoteAsync(session, TaskLogKind.Ended, end.ToString()).ConfigureAwait(false);
             await bus.PublishAsync(new ClaudeTaskEnded(session.TaskId, session.Folder, end, Cut(summary), cost, session.Language, time.GetUtcNow()), CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception exception)
@@ -605,6 +772,50 @@ public sealed partial class ClaudeTaskRunner : IClaudeTasks, IClaudeApprovals, I
 
         await session.Run.DisposeAsync().ConfigureAwait(false);
         Changed?.Invoke();
+        await HandOverAsync(session, end).ConfigureAwait(false);
+    }
+
+    // The answers kept while the session worked go to it now that its work is over: it is resumed with them, in
+    // the order they were written. A session that was stopped or blocked is not started again behind the user's
+    // back: its log says the answers were not handed over.
+    private async Task HandOverAsync(Session session, ClaudeTaskEnd end)
+    {
+        if (session.TakeKept() is not { Count: > 0 } answers)
+        {
+            return;
+        }
+
+        try
+        {
+            string? why;
+            if (end != ClaudeTaskEnd.Done)
+            {
+                why = Text("Continue_NotDone", session.Language);
+            }
+            else
+            {
+                var resumed = await ContinueAsync(session.TaskId, string.Join("\n\n", answers), session.Language, CancellationToken.None).ConfigureAwait(false);
+                why = resumed is { Started: true } ? null : resumed?.Said ?? Text("Continue_NoSession", session.Language);
+            }
+
+            if (why is not null)
+            {
+                await NoteAsync(session, TaskLogKind.NotHandedOver, why).ConfigureAwait(false);
+            }
+        }
+        catch (Exception exception)
+        {
+            LogFollowFailed(exception, session.TaskId);
+        }
+    }
+
+    // The log of the task (ADR 0026, section 5). It never holds the work: a line that cannot be kept is dropped.
+    private async ValueTask NoteAsync(Session session, TaskLogKind kind, string text, string? path = null)
+    {
+        if (log is not null)
+        {
+            await log.AppendAsync(new TaskLogEntry(session.TaskId, time.GetUtcNow(), kind, text, path), CancellationToken.None).ConfigureAwait(false);
+        }
     }
 
     private static string? Cut(string? text) =>
@@ -659,7 +870,41 @@ public sealed partial class ClaudeTaskRunner : IClaudeTasks, IClaudeApprovals, I
         /// <summary>The write and command tools seen in the stream, not yet run. Touched by the following loop only.</summary>
         public Dictionary<string, string> Uses { get; } = new(StringComparer.Ordinal);
 
+        /// <summary>Every tool in use, with the file it writes: the log names it when it ran or failed.</summary>
+        public Dictionary<string, (string Name, string? Path)> Named { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>The most answers kept for a session that works.</summary>
+        public const int MostKept = 10;
+
+        private readonly List<string> kept = [];
+
         public Task? Following { get; set; }
+
+        /// <summary>Keeps an answer of the user for the end of the work; <see langword="false"/> when too many wait.</summary>
+        public bool Keep(string answer)
+        {
+            lock (gate)
+            {
+                if (kept.Count >= MostKept)
+                {
+                    return false;
+                }
+
+                kept.Add(answer);
+                return true;
+            }
+        }
+
+        /// <summary>The answers kept, taken once.</summary>
+        public List<string> TakeKept()
+        {
+            lock (gate)
+            {
+                List<string> taken = [.. kept];
+                kept.Clear();
+                return taken;
+            }
+        }
 
         /// <summary>One change of status at a time.</summary>
         public SemaphoreSlim Status { get; } = new(1, 1);

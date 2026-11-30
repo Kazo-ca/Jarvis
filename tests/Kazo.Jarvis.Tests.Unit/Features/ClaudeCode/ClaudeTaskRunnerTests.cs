@@ -504,6 +504,44 @@ public sealed class ClaudeTaskRunnerTests
     }
 
     [Test]
+    public async Task The_log_of_the_task_tells_the_tools_the_files_written_what_was_said_and_the_end()
+    {
+        var log = new FakeLog();
+        await using var logged = new ClaudeTaskRunner(board, decisions, settings, provider.GetRequiredService<IMessageBus>(), time, claude, folders, budget, log: log);
+        claude.Board = board;
+        var opening = await logged.StartAsync(Request("corrige le menu"), Say);
+        var run = claude.Runs.Single();
+        var file = Path.Combine(Bar, "a.md");
+        var input = JsonSerializer.SerializeToElement(new { file_path = file, content = "Le contenu." });
+
+        run.Emit(new ClaudeStarted("s-1", "claude-sonnet-5-5"));
+        run.Emit(new ClaudeToolUse("tu-1", "Read", input), new ClaudeToolResult("tu-1", false));
+        await logged.AskAsync(new ClaudeApprovalRequest(opening.TaskId, "Write", input, "tu-2"));
+        run.Emit(new ClaudeToolUse("tu-2", "Write", input), new ClaudeToolResult("tu-2", false));
+        run.Emit(new ClaudeToolUse("tu-3", "Edit", input), new ClaudeToolResult("tu-3", true));
+        run.Emit(new ClaudeTurnEnded("Le menu est corrigé.", 0.25m, false, 1));
+        run.Exit(0);
+        await EndedAsync(1);
+        await UntilAsync(() => log.Lines.Any(line => line.Kind == TaskLogKind.Ended));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(log.Lines.Select(line => line.TaskId).Distinct(), Is.EqualTo(new[] { opening.TaskId }));
+            Assert.That(log.Lines.Select(line => (line.Kind, line.Text, line.Path)), Is.EqualTo(new[]
+            {
+                (TaskLogKind.Started, "claude-sonnet-5-5", (string?)null),
+                (TaskLogKind.Tool, "Read " + file, null),
+                (TaskLogKind.Tool, "Write " + file, null),
+                (TaskLogKind.File, "Write", file),
+                (TaskLogKind.Tool, "Edit " + file, null),
+                (TaskLogKind.ToolFailed, "Edit", null),
+                (TaskLogKind.Said, "Le menu est corrigé.", null),
+                (TaskLogKind.Ended, "Done", null),
+            }), "A read writes no file, and a write that failed or was refused neither. The content is never kept.");
+        });
+    }
+
+    [Test]
     public async Task Closing_Jarvis_stops_every_session_and_a_task_left_by_a_crash_is_blocked_at_the_next_start()
     {
         var opening = await StartAsync("corrige le menu");
@@ -522,6 +560,170 @@ public sealed class ClaudeTaskRunnerTests
             Assert.That(refused.Started, Is.False);
             Assert.That(board.Find(orphan.Id)!.Status, Is.EqualTo(WorkTaskStatus.Blocked));
             Assert.That(board.Find(byHand.Id)!.Status, Is.EqualTo(WorkTaskStatus.Working), "A session started by hand is not Jarvis' to end.");
+        });
+    }
+
+    [Test]
+    public async Task A_work_asked_in_the_thread_of_a_subject_is_a_task_of_that_subject()
+    {
+        var inSubject = await runner.StartAsync(new ClaudeTaskRequest("corrige le menu", AssistantLanguage.French) { Topic = "subject:menu" }, Say);
+        var without = await StartAsync("corrige le pied de page");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(board.Find(inSubject.TaskId!)!.Topic, Is.EqualTo("subject:menu"));
+            Assert.That(board.Find(without.TaskId!)!.Topic, Is.EqualTo(TaskKeys.Inbox));
+        });
+    }
+
+    // ----- An answer of the user resumes the session of a task (ADR 0026, section 4) -----
+
+    private async Task<(ClaudeTaskOpening Opening, FakeRun Run)> DoneSessionAsync()
+    {
+        var opening = await StartAsync("corrige le menu");
+        var run = claude.Runs.Single();
+        run.Emit(new ClaudeStarted("s-1", "claude-sonnet-5-5"));
+        await UntilAsync(() => board.Find(opening.TaskId!)!.Operator.Session == "s-1");
+        run.Emit(new ClaudeTurnEnded("Deux façons de faire : laquelle ?", 0.10m, false, 0));
+        run.Exit(0);
+        await EndedAsync(1);
+        return (opening, run);
+    }
+
+    [Test]
+    public async Task An_answer_resumes_the_session_that_is_over_with_the_message_and_the_task_goes_back_to_work()
+    {
+        var (opening, _) = await DoneSessionAsync();
+        var done = board.Find(opening.TaskId!)!.Status;
+
+        var continued = await runner.ContinueAsync(opening.TaskId!, " la première ", AssistantLanguage.French);
+
+        var launch = claude.Launches[1];
+        var again = board.Find(opening.TaskId!)!;
+        claude.Runs[1].Emit(new ClaudeTurnEnded("C'est fait.", 0.20m, false, 0));
+        claude.Runs[1].Exit(0);
+        await EndedAsync(2);
+        var after = board.Find(opening.TaskId!)!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(done, Is.EqualTo(WorkTaskStatus.Done));
+            Assert.That(continued, Is.EqualTo(new ClaudeTaskOpening(true, "Je transmets votre réponse à la session Claude Code de kazo-bar, qui reprend. Vous serez prévenu à la fin.", opening.TaskId)));
+            Assert.That((launch.TaskId, launch.Folder, launch.FirstMessage, launch.ResumeSession), Is.EqualTo((opening.TaskId, Bar, "la première", "s-1")));
+            Assert.That(again.Status, Is.EqualTo(WorkTaskStatus.Working));
+            Assert.That(board.Tasks, Has.Count.EqualTo(1), "The same task, not a new one.");
+            Assert.That((after.Status, after.Summary), Is.EqualTo((WorkTaskStatus.Done, "C'est fait.")));
+        });
+    }
+
+    [Test]
+    public async Task An_answer_to_a_session_that_still_works_is_kept_and_handed_over_when_its_work_is_done()
+    {
+        var log = new FakeLog();
+        await using var logged = new ClaudeTaskRunner(board, decisions, settings, provider.GetRequiredService<IMessageBus>(), time, claude, folders, budget, log: log);
+        claude.Board = board;
+        var opening = await logged.StartAsync(Request("corrige le menu"), Say);
+        claude.Runs.Single().Emit(new ClaudeStarted("s-1", "claude-sonnet-5-5"));
+        await UntilAsync(() => board.Find(opening.TaskId!)!.Operator.Session == "s-1");
+
+        var first = await logged.ContinueAsync(opening.TaskId!, "la première", AssistantLanguage.French);
+        var second = await logged.ContinueAsync(opening.TaskId!, " en deux espaces ", AssistantLanguage.French);
+        var launchesWhileWorking = claude.Launches.Count;
+        claude.Runs[0].Emit(new ClaudeTurnEnded("Deux façons de faire : laquelle ?", 0.10m, false, 0));
+        claude.Runs[0].Exit(0);
+        await UntilAsync(() => claude.Launches.Count == 2);
+
+        var resumed = claude.Launches[1];
+        Assert.Multiple(() =>
+        {
+            Assert.That((first!.Started, first.Kept, first.TaskId), Is.EqualTo((false, true, opening.TaskId)));
+            Assert.That(first.Said, Is.EqualTo("La session Claude Code de kazo-bar travaille encore. Je garde votre réponse et je la lui remets dès qu'elle a fini."));
+            Assert.That(second!.Kept, Is.True);
+            Assert.That(launchesWhileWorking, Is.EqualTo(1), "Nothing starts while the session works.");
+            Assert.That((resumed.TaskId, resumed.ResumeSession, resumed.FirstMessage), Is.EqualTo((opening.TaskId, "s-1", "la première\n\nen deux espaces")));
+            Assert.That(log.Lines.Where(line => line.Kind == TaskLogKind.Kept).Select(line => line.Text.Trim()), Is.EqualTo(new[] { "la première", "en deux espaces" }));
+            Assert.That(log.Lines.Any(line => line.Kind == TaskLogKind.NotHandedOver), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task Answers_kept_for_a_session_that_is_stopped_are_not_handed_over_and_the_log_says_so()
+    {
+        var log = new FakeLog();
+        await using var logged = new ClaudeTaskRunner(board, decisions, settings, provider.GetRequiredService<IMessageBus>(), time, claude, folders, budget, log: log);
+        claude.Board = board;
+        var opening = await logged.StartAsync(Request("corrige le menu"), Say);
+        claude.Runs.Single().Emit(new ClaudeStarted("s-1", "claude-sonnet-5-5"));
+        await UntilAsync(() => board.Find(opening.TaskId!)!.Operator.Session == "s-1");
+        await logged.ContinueAsync(opening.TaskId!, "la première", AssistantLanguage.French);
+
+        await logged.StopAsync(opening.TaskId!);
+        await UntilAsync(() => log.Lines.Any(line => line.Kind == TaskLogKind.NotHandedOver));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(claude.Launches, Has.Count.EqualTo(1), "A session the user stopped is not started again.");
+            Assert.That(board.Find(opening.TaskId!)!.Status, Is.EqualTo(WorkTaskStatus.Abandoned));
+            Assert.That(log.Lines.Single(line => line.Kind == TaskLogKind.NotHandedOver).Text, Does.Contain("ne lui ont pas été remises"));
+        });
+    }
+
+    [Test]
+    public async Task No_more_than_ten_answers_are_kept_for_a_session()
+    {
+        var opening = await StartAsync("corrige le menu");
+        claude.Runs.Single().Emit(new ClaudeStarted("s-1", "claude-sonnet-5-5"));
+        await UntilAsync(() => board.Find(opening.TaskId!)!.Operator.Session == "s-1");
+        for (var index = 0; index < 10; index++)
+        {
+            await runner.ContinueAsync(opening.TaskId!, "réponse " + index, AssistantLanguage.French);
+        }
+
+        var tooMany = await runner.ContinueAsync(opening.TaskId!, "de trop", AssistantLanguage.French);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((tooMany!.Started, tooMany.Kept), Is.EqualTo((false, false)));
+            Assert.That(tooMany.Said, Does.StartWith("10 réponses attendent déjà"));
+        });
+    }
+
+    [Test]
+    public async Task A_session_started_by_hand_is_not_written_to_and_another_kind_of_task_is_not_a_session()
+    {
+        var byHand = await board.CreateAsync(new NewWorkTask("corrige le pied de page", TaskKeys.Project(null, Bar), TaskKeys.Inbox, new TaskOperator(TaskOperator.ClaudeCode, "s-hand"), TaskSource.Hook, Bar));
+        var other = await board.CreateAsync(new NewWorkTask("note", TaskKeys.Project(null, Bar), TaskKeys.Inbox, new TaskOperator("someone"), TaskSource.Mcp, Bar));
+
+        var refused = await runner.ContinueAsync(byHand.Id, "oui", AssistantLanguage.French);
+        var notASession = await runner.ContinueAsync(other.Id, "oui", AssistantLanguage.French);
+        var unknown = await runner.ContinueAsync("no-such-task", "oui", AssistantLanguage.French);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(refused!.Started, Is.False);
+            Assert.That(refused.Said, Does.Contain("lancée à la main"));
+            Assert.That(notASession, Is.Null);
+            Assert.That(unknown, Is.Null);
+            Assert.That(claude.Launches, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task A_resume_that_cannot_start_leaves_the_task_as_it_ended()
+    {
+        var (opening, _) = await DoneSessionAsync();
+        claude.StartFailure = new ClaudeCodeException("no");
+
+        var failed = await runner.ContinueAsync(opening.TaskId!, "la première", AssistantLanguage.French);
+        claude.StartFailure = null;
+        budget.Left = 0m;
+        var capped = await runner.ContinueAsync(opening.TaskId!, "la première", AssistantLanguage.French);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(failed!.Started, Is.False);
+            Assert.That(capped!.Said, Does.Contain("plafond"));
+            Assert.That(board.Find(opening.TaskId!)!.Status, Is.EqualTo(WorkTaskStatus.Done));
+            Assert.That(runner.Running, Is.Empty);
         });
     }
 
@@ -576,6 +778,38 @@ public sealed class ClaudeTaskRunnerTests
         {
             await Task.Delay(10, limit.Token);
         }
+    }
+
+    private sealed class FakeLog : ITaskLog
+    {
+        private readonly List<TaskLogEntry> lines = [];
+
+        public event Action<string>? Changed;
+
+        public IReadOnlyList<TaskLogEntry> Lines
+        {
+            get
+            {
+                lock (lines)
+                {
+                    return [.. lines];
+                }
+            }
+        }
+
+        public ValueTask AppendAsync(TaskLogEntry entry, CancellationToken cancellationToken = default)
+        {
+            lock (lines)
+            {
+                lines.Add(entry);
+            }
+
+            Changed?.Invoke(entry.TaskId);
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask<IReadOnlyList<TaskLogEntry>> ReadAsync(string taskId, CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult(Lines);
     }
 
     private sealed class FakeBudget : ISpendCap

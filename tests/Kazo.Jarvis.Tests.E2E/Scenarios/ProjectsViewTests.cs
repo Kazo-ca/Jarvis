@@ -1,0 +1,441 @@
+using Microsoft.Playwright;
+using Microsoft.Playwright.NUnit;
+
+namespace Kazo.Jarvis.Tests.E2E.Scenarios;
+
+/// <summary>
+/// The projects view on the Web host (work item stage2/24-projects-view; ADR 0026; ADR 0027): a double click on the
+/// orb opens it; a session that belongs to no project shows in « Général » with its task, its sub-tasks and its
+/// thread; a task that waits is listed in « À traiter »; once its folder has a project, the session moves there.
+/// </summary>
+[TestFixture]
+public sealed class ProjectsViewTests : PageTest
+{
+    private const string Folder = "/home/demo/projets/kazo-bar";
+    private const string HandTitle = "corrige le pied de page";
+    private const string General = "_general";
+
+    private ILocator Root => Page.Locator("#jarvis-root");
+
+    private ILocator Orb => Page.Locator(".orb-frame .orb");
+
+    private ILocator View => Page.Locator("[data-dialog-key='Projects.View'] [data-projects-view]");
+
+    private ILocator Settings => Page.Locator("[data-dialog-key='Settings.Window']");
+
+    private ILocator HandStep => View.Locator("[data-step]").Filter(new() { HasTextString = HandTitle });
+
+    [SetUp]
+    public async Task OpenHome()
+    {
+        await Page.GotoAsync(WebHost.BaseAddress.ToString());
+        await Expect(Root).ToHaveAttributeAsync("data-interactive", "true");
+        await RestoreAsync();
+    }
+
+    [TearDown]
+    public Task Restore() => RestoreAsync();
+
+    [Test]
+    public async Task A_double_click_on_the_orb_opens_the_view_and_a_single_click_still_listens()
+    {
+        await Orb.DblClickAsync();
+        await Expect(View).ToHaveAttributeAsync("data-projects-rail", "_all");
+        await Expect(View.Locator($"[data-project-card='{General}']")).ToHaveCountAsync(1);
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Idle");
+
+        // The built-in project is always in the rail, and "+" leads to the page where a project is made.
+        await View.Locator("[data-rail-new]").ClickAsync();
+        await Expect(Settings.Locator("[data-settings-page='Projects.Catalog']")).ToHaveAttributeAsync("aria-current", "page");
+        await CloseDialogsAsync();
+
+        await Orb.ClickAsync();
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Listening");
+        await Orb.ClickAsync();
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Idle");
+    }
+
+    [Test]
+    public async Task A_session_of_no_project_shows_in_the_built_in_project_with_its_task_its_sub_tasks_and_its_thread()
+    {
+        await PressAsync("#hand-session-work");
+        await Orb.DblClickAsync();
+
+        // « Tous les projets »: the folder asks for its project, the card of « Général » names what runs.
+        await Expect(View.Locator($"[data-folder-card='{Folder}']")).ToHaveCountAsync(1);
+        // Sessions of other scenarios may still run in the host: only the one of this scenario is looked for.
+        await Expect(View.Locator($"[data-project-card='{General}'] [data-card-running]").Filter(new() { HasTextString = HandTitle })).ToHaveCountAsync(1);
+
+        await View.Locator($"[data-rail='{General}']").ClickAsync();
+        await Expect(View.Locator($"[data-project-panel='{General}']")).ToHaveCountAsync(1);
+        await View.Locator("[data-subject='kazo-bar']").ClickAsync();
+        await Expect(View.Locator("[data-subject-title]")).ToHaveTextAsync("kazo-bar");
+        await Expect(HandStep).ToHaveAttributeAsync("data-step-kind", "Active");
+        await Expect(HandStep).ToHaveAttributeAsync("data-step-amber", "false");
+        await Expect(View.Locator("[data-thread-line='Opened']").First).ToContainTextAsync(HandTitle);
+        await Expect(View.Locator("[data-projects-find]")).ToHaveCountAsync(1);
+
+        // Its sub-task is shown on the line of the task in progress, never as a task of the subject.
+        await PressAsync("#hand-session-subtask");
+        var label = await HandStep.GetAttributeAsync("data-step");
+        await Expect(View.Locator($"[data-step-subtasks='{label}']")).ToContainTextAsync("cherche les pieds de page");
+        await Expect(View.Locator("[data-step]").Filter(new() { HasTextString = "cherche les pieds de page" })).ToHaveCountAsync(0);
+
+        // The thread of the task opens on the right, in place of the search, and closes.
+        await HandStep.ClickAsync();
+        var thread = View.Locator("[data-task-thread]");
+        await Expect(thread.Locator("[data-task-status]")).ToContainTextAsync("Claude Code");
+        await Expect(thread.Locator("[data-task-subtasks]")).ToContainTextAsync("cherche les pieds de page");
+        // A session started by hand has no log: its hooks tell Jarvis its state, not its tools.
+        await Expect(thread.Locator("[data-task-log-none]")).ToHaveCountAsync(1);
+        await Expect(thread.Locator("[data-task-files]")).ToHaveCountAsync(0);
+        await Expect(View.Locator("[data-projects-find]")).ToHaveCountAsync(0);
+        await thread.Locator("[data-task-close]").ClickAsync();
+        await Expect(thread).ToHaveCountAsync(0);
+
+        // The search finds the task by a word of its title.
+        await View.Locator("#pv-find").FillAsync("pied de page");
+        await Expect(View.Locator("[data-find-hit]").First).ToContainTextAsync(HandTitle);
+        await View.Locator("#pv-find").FillAsync("zzz");
+        await Expect(View.Locator("[data-find-hit]")).ToHaveCountAsync(0);
+    }
+
+    [Test]
+    public async Task A_task_that_waits_is_amber_listed_in_what_to_handle_and_one_click_opens_its_thread()
+    {
+        await PressAsync("#hand-session-work");
+        await Orb.DblClickAsync();
+        var attention = View.Locator("[data-rail='_attention']");
+        await Expect(attention.Locator("[data-rail-badge]")).ToHaveCountAsync(0);
+
+        await PressAsync("#hand-session-wait");
+        await Expect(attention.Locator("[data-rail-badge]")).ToHaveTextAsync("1");
+        await Expect(View.Locator($"[data-rail='{General}'] [data-rail-badge]")).ToHaveTextAsync("1");
+
+        await attention.ClickAsync();
+        var item = View.Locator("[data-attention]").Filter(new() { HasTextString = HandTitle });
+        await Expect(item).ToHaveCountAsync(1);
+        await item.ClickAsync();
+        await Expect(View).ToHaveAttributeAsync("data-projects-rail", General);
+        await Expect(View.Locator("[data-task-thread]")).ToContainTextAsync(HandTitle);
+        await Expect(HandStep).ToHaveAttributeAsync("data-step-amber", "true");
+        await Expect(View.Locator("[data-thread-line='Waiting']")).ToHaveCountAsync(1);
+
+        // It no longer waits: nothing is left to handle.
+        await PressAsync("#hand-session-work");
+        await Expect(attention.Locator("[data-rail-badge]")).ToHaveCountAsync(0);
+        await attention.ClickAsync();
+        await Expect(View.Locator("[data-projects-nothing]")).ToHaveCountAsync(1);
+    }
+
+    [Test]
+    public async Task Once_its_folder_has_a_project_the_session_is_shown_in_that_project()
+    {
+        await PressAsync("#hand-session-work");
+        await Orb.DblClickAsync();
+        await View.Locator($"[data-folder-card='{Folder}']").ClickAsync();
+        var request = Settings.Locator($"[data-project-request='{Folder}']");
+        await request.Locator("[data-project-request-name]").FillAsync("Kazo Bar");
+        await request.Locator("[data-project-request-create]").ClickAsync();
+        await Expect(request).ToHaveCountAsync(0);
+        await Settings.Locator(".dialog-close").ClickAsync();
+
+        // The view followed the catalog without being opened again.
+        await Expect(View.Locator($"[data-folder-card='{Folder}']")).ToHaveCountAsync(0);
+        var rail = View.Locator("[data-rail='kazo-bar']");
+        await Expect(rail).ToHaveTextAsync("KB");
+        await rail.ClickAsync();
+        await Expect(View.Locator("[data-project-panel='kazo-bar'] [data-project-folder]")).ToHaveTextAsync(Folder);
+        await Expect(HandStep).ToHaveCountAsync(1);
+
+        // Closed and opened again, the view is where the user left it.
+        await CloseDialogsAsync();
+        await Orb.DblClickAsync();
+        await Expect(View).ToHaveAttributeAsync("data-projects-rail", "kazo-bar");
+    }
+
+    [Test]
+    public async Task A_message_written_in_the_thread_of_a_subject_is_answered_there_and_T1_names_a_task_of_a_session_started_by_hand()
+    {
+        await PressAsync("#hand-session-work");
+        await Orb.DblClickAsync();
+        await View.Locator($"[data-rail='{General}']").ClickAsync();
+        await View.Locator("[data-subject='kazo-bar']").ClickAsync();
+        var text = View.Locator("[data-thread-text]");
+        var send = View.Locator("[data-thread-send]");
+        var requests = View.Locator("[data-thread-message='request']");
+        var answers = View.Locator("[data-thread-message='answer']");
+        await Expect(send).ToBeDisabledAsync();
+        var before = await requests.CountAsync();
+
+        // Written to the subject: the request and its answer take their place in the thread.
+        await text.FillAsync("où en est le pied de page ?");
+        await Expect(send).ToBeEnabledAsync();
+        await send.ClickAsync();
+        await Expect(requests).ToHaveCountAsync(before + 1);
+        await Expect(requests.Last).ToContainTextAsync("où en est le pied de page ?");
+        await Expect(answers.Last).ToHaveAttributeAsync("data-thread-pending", "false", new() { Timeout = 20_000 });
+        await Expect(answers.Last).Not.ToBeEmptyAsync();
+        await Expect(text).ToHaveValueAsync(string.Empty);
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Idle", new() { Timeout = 20_000 });
+
+        // A task the subject does not have is refused, and what was written is kept.
+        await text.FillAsync("T99> non");
+        await send.ClickAsync();
+        await Expect(View.Locator("[data-thread-problem]")).ToContainTextAsync("T99");
+        await Expect(text).ToHaveValueAsync("T99> non");
+        await Expect(requests).ToHaveCountAsync(before + 1);
+
+        // « T1> … » answers the task: the message carries its tag, without the prefix, and shows in the thread of the task.
+        var label = await HandStep.GetAttributeAsync("data-step");
+        await text.FillAsync($"{label}> oui, on fait comme ça");
+        await send.ClickAsync();
+        await Expect(View.Locator("[data-thread-problem]")).ToHaveCountAsync(0);
+        await Expect(requests).ToHaveCountAsync(before + 2);
+        await Expect(requests.Last.Locator("[data-thread-tag]")).ToHaveTextAsync(label!);
+        await Expect(requests.Last).ToContainTextAsync("oui, on fait comme ça");
+        await Expect(requests.Last).Not.ToContainTextAsync(">");
+        await Expect(answers.Last).ToHaveAttributeAsync("data-thread-pending", "false", new() { Timeout = 20_000 });
+
+        // Its session was started by hand: Jarvis does not write to it, says so, and keeps the message.
+        await Expect(answers.Last).ToContainTextAsync("started by hand");
+        await requests.Last.Locator("[data-thread-tag]").ClickAsync();
+        await Expect(View.Locator("[data-task-thread] [data-task-messages]")).ToContainTextAsync("oui, on fait comme ça");
+    }
+
+    [Test]
+    public async Task A_subject_of_the_built_in_project_that_took_four_tasks_is_offered_as_a_project_and_its_thread_follows()
+    {
+        // Four sessions ended in the same folder, a fifth works there: the subject takes a lot of room.
+        for (var session = 0; session < 4; session++)
+        {
+            await PressAsync("#hand-session-work");
+            await PressAsync("#hand-session-end");
+        }
+
+        await PressAsync("#hand-session-work");
+        await Orb.DblClickAsync();
+        await View.Locator($"[data-rail='{General}']").ClickAsync();
+        var offer = View.Locator("[data-offer='kazo-bar']");
+        await Expect(offer.Locator("[data-offer-folder]")).ToContainTextAsync(Folder);
+        await Expect(offer.Locator("[data-offer-name]")).ToHaveValueAsync("kazo-bar");
+
+        // A message written in the thread of the subject before the project exists.
+        await View.Locator("[data-subject='kazo-bar']").ClickAsync();
+        await WriteAsync("note pour le futur projet");
+        var requests = View.Locator("[data-thread-message='request']");
+        await Expect(requests.Last).ToContainTextAsync("note pour le futur projet");
+        await Expect(View.Locator("[data-thread-message='answer']").Last).ToHaveAttributeAsync("data-thread-pending", "false", new() { Timeout = 20_000 });
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Idle", new() { Timeout = 20_000 });
+
+        // The user names the project and creates it: the view moves to it, with the tasks and what was written.
+        await offer.Locator("[data-offer-name]").FillAsync("Kazo Bar");
+        await offer.Locator("[data-offer-create]").ClickAsync();
+        await Expect(View).ToHaveAttributeAsync("data-projects-rail", "kazo-bar");
+        await Expect(View.Locator("[data-project-panel='kazo-bar'] [data-project-folder]")).ToHaveTextAsync(Folder);
+        await Expect(offer).ToHaveCountAsync(0);
+        await View.Locator("[data-project-panel='kazo-bar'] [data-subject]").First.ClickAsync();
+        await Expect(HandStep).ToHaveCountAsync(1);
+        await Expect(requests.Filter(new() { HasTextString = "note pour le futur projet" })).ToHaveCountAsync(1);
+
+        // Without the project the offer is back; put off, it leaves the panel.
+        await RestoreAsync();
+        await Orb.DblClickAsync();
+        await View.Locator($"[data-rail='{General}']").ClickAsync();
+        await Expect(offer).ToHaveCountAsync(1);
+        await offer.Locator("[data-offer-later]").ClickAsync();
+        await Expect(offer).ToHaveCountAsync(0);
+        await Expect(View.Locator("[data-subject='kazo-bar']")).ToHaveCountAsync(1);
+    }
+
+    [Test]
+    public async Task A_subject_the_user_makes_has_a_thread_at_once_and_a_work_asked_there_is_its_task()
+    {
+        // A project whose folder Claude Code may work in.
+        await PressAsync("#hand-session-work");
+        await Orb.DblClickAsync();
+        await View.Locator($"[data-folder-card='{Folder}']").ClickAsync();
+        var request = Settings.Locator($"[data-project-request='{Folder}']");
+        await request.Locator("[data-project-request-name]").FillAsync("Kazo Bar");
+        await request.Locator("[data-project-request-create]").ClickAsync();
+        var entry = Settings.Locator("[data-project='kazo-bar']");
+        await entry.Locator("[data-project-allow]").ClickAsync();
+        await entry.Locator("[data-project-allow-confirm]").ClickAsync();
+        await Expect(entry).ToHaveAttributeAsync("data-project-allowed", "true");
+        await Settings.Locator(".dialog-close").ClickAsync();
+        await View.Locator("[data-rail='kazo-bar']").ClickAsync();
+
+        // « + Nouveau sujet »: a name is enough, the subject opens with no task and a thread to write in.
+        var name = "Refonte du menu " + Guid.NewGuid().ToString("N")[..6];
+        await View.Locator("[data-subject-new]").ClickAsync();
+        await Expect(View.Locator("[data-subject-new-create]")).ToBeDisabledAsync();
+        await View.Locator("[data-subject-new-name]").FillAsync(name);
+        await View.Locator("[data-subject-new-create]").ClickAsync();
+        await Expect(View.Locator("[data-subject-title]")).ToHaveTextAsync(name);
+        await Expect(View.Locator("[data-steps-none]")).ToHaveCountAsync(1);
+        await Expect(View.Locator("[data-step]")).ToHaveCountAsync(0);
+        await Expect(View.Locator("[data-subject][aria-current='true']")).ToContainTextAsync(name);
+
+        await WriteAsync("que reste-t-il pour le menu ?");
+        await Expect(View.Locator("[data-thread-message='request']")).ToHaveTextAsync(new System.Text.RegularExpressions.Regex("que reste-t-il pour le menu"));
+        await Expect(View.Locator("[data-thread-message='answer']").Last).ToHaveAttributeAsync("data-thread-pending", "false", new() { Timeout = 20_000 });
+
+        // A work handed to Claude Code from this thread starts in the folder of the project and is a task of the subject.
+        await WriteAsync("Ask Claude Code to write the notes");
+        var step = View.Locator("[data-step]").Filter(new() { HasTextString = "write the notes" });
+        await Expect(step).ToHaveCountAsync(1, new() { Timeout = 15_000 });
+        await Expect(step).ToHaveAttributeAsync("data-step", "T1");
+        await Expect(View.Locator("[data-steps-none]")).ToHaveCountAsync(0);
+        var confirmation = Page.Locator("[data-dialog-key='Permissions.Confirmation']");
+        await Expect(confirmation.Locator("[data-confirmation-summary]")).ToContainTextAsync($"{Folder}/NOTES.md", new() { Timeout = 15_000 });
+        await confirmation.Locator("[data-confirmation-approve]").ClickAsync();
+        await Expect(step).ToHaveAttributeAsync("data-step-kind", "Done", new() { Timeout = 15_000 });
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Idle", new() { Timeout = 30_000 });
+
+        // The thread of the task lists the file the session wrote, from the folder of the task, and shows its
+        // full log on request: the tool, the file once written, what the session said and its end.
+        await step.ClickAsync();
+        var thread = View.Locator("[data-task-thread]");
+        await Expect(thread.Locator("[data-task-files] li")).ToHaveTextAsync(new[] { "NOTES.md" });
+        await Expect(thread.Locator("[data-task-log]")).ToHaveCountAsync(0);
+        await thread.Locator("[data-task-log-toggle]").ClickAsync();
+        var log = thread.Locator("[data-task-log]");
+        await Expect(log.Locator("[data-log-kind='Tool']")).ToContainTextAsync($"Write {Folder}/NOTES.md");
+        await Expect(log.Locator("[data-log-kind='File']")).ToHaveCountAsync(1);
+        await Expect(log.Locator("[data-log-kind='Said']")).ToContainTextAsync("NOTES.md");
+        await Expect(log.Locator("[data-log-kind='Ended']")).ToHaveCountAsync(1);
+        await Expect(log.Locator("li")).Not.ToContainTextAsync(new[] { "Écrit par la session simulée." });
+        await thread.Locator("[data-task-log-toggle]").ClickAsync();
+        await Expect(log).ToHaveCountAsync(0);
+
+        // The folder allowed for this scenario is taken back: the host keeps its settings.
+        await Page.ClickAsync("#open-settings");
+        await Settings.Locator("[data-settings-page='Tools.Files']").ClickAsync();
+        await Settings.Locator($"[data-allowed-folder='{Folder}'] [data-allowed-folder-remove]").ClickAsync();
+        await Expect(Settings.Locator($"[data-allowed-folder='{Folder}']")).ToHaveCountAsync(0);
+    }
+
+    [Test]
+    public async Task A_message_written_while_Jarvis_listens_waits_in_the_thread_and_is_sent_when_Jarvis_is_at_rest()
+    {
+        await PressAsync("#hand-session-work");
+        await Orb.DblClickAsync();
+        await View.Locator($"[data-rail='{General}']").ClickAsync();
+        await View.Locator("[data-subject='kazo-bar']").ClickAsync();
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Idle", new() { Timeout = 30_000 });
+        var text = View.Locator("[data-thread-text]");
+        var waiting = View.Locator("[data-thread-kept]");
+        var requests = View.Locator("[data-thread-message='request']");
+        var before = await requests.CountAsync();
+
+        // Jarvis listens: the message is taken, shown as waiting, and can be taken back.
+        await PressAsync("#simulate-hotkey");
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Listening");
+        await text.FillAsync("un message à retirer");
+        await View.Locator("[data-thread-send]").ClickAsync();
+        await Expect(text).ToHaveValueAsync(string.Empty);
+        await Expect(waiting).ToHaveCountAsync(1);
+        await Expect(View.Locator("[data-thread-problem]")).ToHaveCountAsync(0);
+        await waiting.Locator("[data-thread-kept-remove]").ClickAsync();
+        await Expect(waiting).ToHaveCountAsync(0);
+
+        // Another one waits; once Jarvis is at rest it is sent and answered, and nothing waits any more.
+        await text.FillAsync("gardé pendant que Jarvis écoute");
+        await View.Locator("[data-thread-send]").ClickAsync();
+        await Expect(waiting).ToContainTextAsync("gardé pendant que Jarvis écoute");
+        await Expect(requests).ToHaveCountAsync(before);
+        await PressAsync("#simulate-hotkey");
+        await Expect(waiting).ToHaveCountAsync(0, new() { Timeout = 20_000 });
+        await Expect(requests).ToHaveCountAsync(before + 1);
+        await Expect(requests.Last).ToContainTextAsync("gardé pendant que Jarvis écoute");
+        await Expect(View.Locator("[data-thread-message='answer']").Last).ToHaveAttributeAsync("data-thread-pending", "false", new() { Timeout = 20_000 });
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Idle", new() { Timeout = 30_000 });
+    }
+
+    [Test]
+    public async Task The_thresholds_of_the_offer_are_set_on_their_page_and_a_value_out_of_range_changes_nothing()
+    {
+        await Page.ClickAsync("#open-settings");
+        await Settings.Locator("[data-settings-page='Projects.View']").ClickAsync();
+        var tasks = Settings.Locator("[data-offer-tasks]");
+        await Expect(tasks).ToHaveValueAsync("4");
+        await Expect(Settings.Locator("[data-offer-messages]")).ToHaveValueAsync("30");
+        await Expect(Settings.Locator("[data-offer-days]")).ToHaveValueAsync("7");
+        await Expect(Settings.Locator("[data-offer-later-days]")).ToHaveValueAsync("7");
+
+        await tasks.FillAsync("6");
+        await tasks.BlurAsync();
+        await Expect(Settings.Locator("[data-offer-settings-problem]")).ToHaveCountAsync(0);
+
+        // Kept: the page shows it again when it is opened again.
+        await Settings.Locator("[data-settings-page='Settings.Language']").ClickAsync();
+        await Settings.Locator("[data-settings-page='Projects.View']").ClickAsync();
+        await Expect(tasks).ToHaveValueAsync("6");
+
+        await tasks.FillAsync("0");
+        await tasks.BlurAsync();
+        await Expect(Settings.Locator("[data-offer-settings-problem]")).ToHaveCountAsync(1);
+        await Settings.Locator("[data-settings-page='Settings.Language']").ClickAsync();
+        await Settings.Locator("[data-settings-page='Projects.View']").ClickAsync();
+        await Expect(tasks).ToHaveValueAsync("6");
+
+        // The host keeps its settings: the other scenarios count on four tasks.
+        await tasks.FillAsync("4");
+        await tasks.BlurAsync();
+        await Expect(Settings.Locator("[data-offer-settings-problem]")).ToHaveCountAsync(0);
+    }
+
+    // A message written while Jarvis speaks (the end of a session is announced) waits and is sent by itself.
+    private async Task WriteAsync(string message)
+    {
+        var text = View.Locator("[data-thread-text]");
+        await text.FillAsync(message);
+        await View.Locator("[data-thread-send]").ClickAsync();
+        await Expect(text).ToHaveValueAsync(string.Empty);
+        await Expect(View.Locator("[data-thread-kept]")).ToHaveCountAsync(0, new() { Timeout = 60_000 });
+    }
+
+    private Task PressAsync(string button) => Page.Locator(button).DispatchEventAsync("click");
+
+    private async Task RestoreAsync()
+    {
+        // The tasks, the projects and what the view shows live in the host, not in the page.
+        await CloseDialogsAsync();
+        await PressAsync("#hand-session-stop");
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Idle", new() { Timeout = 20_000 });
+        await Page.ClickAsync("#open-settings");
+        await Settings.Locator("[data-settings-page='Projects.Catalog']").ClickAsync();
+        await Expect(Settings.Locator("[data-project-add-name]")).ToBeVisibleAsync();
+        var projects = Settings.Locator("[data-project-remove]");
+        for (var left = await projects.CountAsync(); left > 0; left--)
+        {
+            await projects.First.ClickAsync();
+            await Expect(projects).ToHaveCountAsync(left - 1);
+        }
+
+        await CloseDialogsAsync();
+        if (await View.CountAsync() == 0)
+        {
+            await Orb.DblClickAsync();
+        }
+
+        await View.Locator("[data-rail='_all']").ClickAsync();
+        await CloseDialogsAsync();
+    }
+
+    private async Task CloseDialogsAsync()
+    {
+        if (await Settings.CountAsync() == 1)
+        {
+            // The settings window remembers its page; the next test starts on the first one.
+            await Settings.Locator("[data-settings-page='Settings.Language']").ClickAsync();
+        }
+
+        var dialogs = Page.Locator(".dialog-layer");
+        for (var open = await dialogs.CountAsync(); open > 0; open--)
+        {
+            await dialogs.Last.Locator(".dialog-close").ClickAsync();
+            await Expect(dialogs).ToHaveCountAsync(open - 1);
+        }
+    }
+}

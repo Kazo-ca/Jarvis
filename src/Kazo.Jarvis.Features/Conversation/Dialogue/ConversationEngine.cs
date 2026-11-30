@@ -149,7 +149,7 @@ public sealed partial class ConversationEngine :
         ArgumentNullException.ThrowIfNull(message);
         if (message.Input == TurnInput.Text && !string.IsNullOrWhiteSpace(message.Text))
         {
-            Start(message.Turn, TurnInput.Text, message.Text.Trim(), language.Current);
+            Start(message.Turn, TurnInput.Text, message.Text.Trim(), language.Current, message.Thread);
         }
 
         // A spoken turn waits for its transcription.
@@ -329,7 +329,7 @@ public sealed partial class ConversationEngine :
         return left.Count > MostExchangesAnnounced ? left.GetRange(left.Count - MostExchangesAnnounced, MostExchangesAnnounced) : left;
     }
 
-    private void Start(TurnId turn, TurnInput input, string request, AssistantLanguage turnLanguage)
+    private void Start(TurnId turn, TurnInput input, string request, AssistantLanguage turnLanguage, Kazo.Jarvis.Kernel.Conversation.ThreadAddress? thread = null)
     {
         var answering = new Answering(turn, input, new ConversationTurn
         {
@@ -338,6 +338,7 @@ public sealed partial class ConversationEngine :
             Request = request,
             Language = turnLanguage.Code,
             Outcome = TurnOutcome.Pending,
+            Thread = thread,
         });
 
         Answering? replaced;
@@ -391,9 +392,21 @@ public sealed partial class ConversationEngine :
                 resumed = null;
             }
 
+            // « T3> … » written in the thread of a subject answers a task (ADR 0026, section 4): when a Claude Code
+            // session does that task, the answer goes to the session and no model answers in its place.
+            ClaudeTaskOpening? continued = null;
+            if (!goodbye && claudeTasks is not null && answering.Snapshot.Thread?.Task is { } ofTask)
+            {
+                continued = await claudeTasks.ContinueAsync(ofTask, answering.Snapshot.Request, turnLanguage, token).ConfigureAwait(false);
+                if (continued is not null)
+                {
+                    (forced, resumed) = (null, null);
+                }
+            }
+
             var provider = model.Provider;
             IChatClient? client = null;
-            if (forced is null && !goodbye)
+            if (forced is null && !goodbye && continued is null)
             {
                 // When Ollama freed the model, this announces the loading (the window says so) and waits for it.
                 await model.EnsureLoadedAsync(token).ConfigureAwait(false);
@@ -420,6 +433,12 @@ public sealed partial class ConversationEngine :
             {
                 await WriteAsync(run, SystemPrompt.Text("Call_Goodbye", turnLanguage)).ConfigureAwait(false);
                 callMode!.End();
+            }
+            else if (continued is not null)
+            {
+                var entry = new HandOffEntry { Kind = HandOffKind.Task, Forced = true, Target = "Claude Code", Failure = continued.Started || continued.Kept ? null : "NotContinued" };
+                journal.Show(answering.Update(turn => turn with { HandOff = entry }));
+                await WriteAsync(run, continued.Said).ConfigureAwait(false);
             }
             else if (forced is not null)
             {
@@ -453,6 +472,7 @@ public sealed partial class ConversationEngine :
 
                     var remembered = await RecallAsync(answering.Turn, agent, recall.Block, turnLanguage, contextLength, token).ConfigureAwait(false);
                     remembered = await WithProjectAsync(run, agent, remembered, contextLength, token).ConfigureAwait(false);
+                    remembered = WithThread(run, remembered);
                     var speaker = new Speaker(client!, requester, Declarations(turnLanguage, ToolsFor(run, agent)), remembered, Agent: agent);
                     local.Add(await RunAsync(run, speaker, [.. messages], token).ConfigureAwait(false));
                     if (run.Next is not { } next || run.Handed is not null || run.Delegated)
@@ -723,6 +743,25 @@ public sealed partial class ConversationEngine :
             LogRecallFailed(exception, run.Answering.Turn);
             return block;
         }
+    }
+
+    /// <summary>
+    /// A request written in the thread of a subject says where (ADR 0026, section 4): the subject, and the task
+    /// it answers when it began with <c>T3&gt;</c>. The title of a task comes from a session: it is quoted as data.
+    /// </summary>
+    private static string? WithThread(TurnRun run, string? block)
+    {
+        if (run.Answering.Snapshot.Thread is not { } thread)
+        {
+            return block;
+        }
+
+        const string Branch = "branch:";
+        var subject = thread.Subject.StartsWith(Branch, StringComparison.Ordinal) ? thread.Subject[Branch.Length..] : thread.Subject;
+        var told = thread.Task is null
+            ? SystemPrompt.Text("Thread_Subject", run.Language, subject)
+            : SystemPrompt.Text("Thread_Task", run.Language, subject, thread.TaskLabel ?? thread.Task, thread.TaskTitle ?? string.Empty);
+        return string.IsNullOrWhiteSpace(block) ? told : block + "\n\n" + told;
     }
 
     private async Task SayAsync(TurnId turn, IReadOnlyList<string> sentences)
