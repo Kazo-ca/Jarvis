@@ -90,4 +90,13 @@
   <data name="Continue_NoSession" xml:space="preserve">
     <value>Je ne connais pas la session Claude Code de cette tâche : je ne peux pas la reprendre. Votre message reste dans le fil.</value>
   </data>
+  <data name="Continue_Kept" xml:space="preserve">
+    <value>La session Claude Code de {0} travaille encore. Je garde votre réponse et je la lui remets dès qu'elle a fini.</value>
+  </data>
+  <data name="Continue_KeptFull" xml:space="preserve">
+    <value>{0} réponses attendent déjà la fin de cette session : celle-ci n'est pas gardée. Votre message reste dans le fil.</value>
+  </data>
+  <data name="Continue_NotDone" xml:space="preserve">
+    <value>La session a été arrêtée ou bloquée avant la fin : les réponses gardées ne lui ont pas été remises.</value>
+  </data>
 </root>

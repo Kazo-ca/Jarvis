@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Vue des projets</value>
+  </data>
+  <data name="Description" xml:space="preserve">
+    <value>Quand un sujet de « Général » prend beaucoup de place, Jarvis propose d'en faire un projet. Il ne crée jamais un projet seul.</value>
+  </data>
+  <data name="TasksLabel" xml:space="preserve">
+    <value>Tâches</value>
+  </data>
+  <data name="TasksHint" xml:space="preserve">
+    <value>Un projet est proposé quand un sujet a pris ce nombre de tâches dans les jours comptés (1 à 1000).</value>
+  </data>
+  <data name="MessagesLabel" xml:space="preserve">
+    <value>Messages</value>
+  </data>
+  <data name="MessagesHint" xml:space="preserve">
+    <value>Ou quand ce nombre de messages a été écrit dans son fil (1 à 10000).</value>
+  </data>
+  <data name="DaysLabel" xml:space="preserve">
+    <value>Jours comptés</value>
+  </data>
+  <data name="DaysHint" xml:space="preserve">
+    <value>Les tâches et les messages des derniers jours seulement (1 à 365).</value>
+  </data>
+  <data name="LaterLabel" xml:space="preserve">
+    <value>« Plus tard »</value>
+  </data>
+  <data name="LaterHint" xml:space="preserve">
+    <value>Le nombre de jours pendant lesquels une proposition remise à plus tard reste cachée (1 à 365).</value>
+  </data>
+  <data name="RefusedLabel" xml:space="preserve">
+    <value>Propositions refusées</value>
+  </data>
+  <data name="RefusedHint" xml:space="preserve">
+    <value>Un sujet refusé n'est plus proposé. « Proposer de nouveau » l'oublie.</value>
+  </data>
+  <data name="RefusedNone" xml:space="preserve">
+    <value>Aucune proposition refusée.</value>
+  </data>
+  <data name="Again" xml:space="preserve">
+    <value>Proposer de nouveau</value>
+  </data>
+  <data name="NotANumber" xml:space="preserve">
+    <value>Ce n'est pas un nombre entier.</value>
+  </data>
+  <data name="SaveFailed" xml:space="preserve">
+    <value>Les réglages ne peuvent pas être écrits.</value>
+  </data>
+  <data name="OutOfRange" xml:space="preserve">
+    <value>Cette valeur est hors des limites : rien n'a été changé.</value>
+  </data>
+</root>

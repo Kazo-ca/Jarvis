@@ -62,8 +62,12 @@ Work item `stage2/26-subject-thread-writing` (ADR 0026, section 4).
   (`ConversationTurn.Thread`). `ISubjectThreads` (kernel), held by the `Conversation/Dialogue` slice, gives the
   turns of a thread; the view does not reference the conversation. The same turn therefore also shows in the
   conversation window.
-- The state of the assistant takes a text only at rest: during an answer, the view says to try again and keeps
-  the text.
+- **While Jarvis listens, thinks or speaks** (Benoit's decision of 30 November 2026), the message is
+  **kept**: it shows at the end of the thread, dimmed, with "waiting: sent as soon as Jarvis is done" and
+  "Take back". `KeptMessages` (a singleton of the slice) sends the oldest one each time Jarvis comes back to
+  rest, in the order they were written; a message leaves the list only once its turn started, so an
+  announcement that takes the rest before it does not lose it. At most 20 messages wait. The list lives in
+  memory: a message that still waits when Jarvis closes is lost.
 
 ## Answering the session of a task (`T3>`)
 
@@ -74,13 +78,13 @@ the message answers a task (`T3> …`), the conversation first asks
 | The task | What happens | What Jarvis says in the thread |
 | --- | --- | --- |
 | Session started by Jarvis, over (done or blocked) | The session is **resumed** with the message (`claude --resume <session>`), in the same folder, with the usual budget and cap. The same task goes back to "in progress" (`TaskChange.Reopen`), then ends like any other | "I am handing your answer to the Claude Code session of …" |
-| Session started by Jarvis, still running | Nothing starts: in headless mode a session reads no message before it is done | It is still working; send the message again afterwards |
+| Session started by Jarvis, still running | The answer is **kept** (at most 10 per session): in headless mode a session reads no message before it is done. When its work is **done**, it is resumed with the answers kept, in order, separated by an empty line. Stopped or blocked, it is not started again: the log of the task says the answers were not handed over | "The Claude Code session of … still works. I keep your answer and hand it over as soon as it is done." |
 | Session started by hand (hooks) | Nothing: it is not a session of Jarvis | It cannot write to it; the message stays in the thread |
 | Unknown session, folder no longer allowed, too many sessions, cap reached, Claude Code not found | Nothing | The cause |
 | Another task (not a Claude Code session) | — | The local agent answers, as for a message to the subject |
 
 In the first four cases no model is called: the sentence is fixed, the turn is kept with its address and a
-hand-off entry to "Claude Code" (failure `NotContinued` when nothing is resumed). The message leaves **word
+hand-off entry to "Claude Code" (failure `NotContinued` when nothing is resumed nor kept; `ClaudeTaskOpening.Kept` says an answer is kept). The message leaves **word
 for word**, with no summary and no reminder of the project memory: the session already has its context. The
 end of the resumed session is announced like the end of a new one.
 
@@ -101,6 +105,10 @@ Work item `stage2/28-general-project-offer` (ADR 0026, sections 6 and 11, point 
 - A subject none of whose tasks has a folder is not offered: there is nowhere to make the project.
 - The thresholds and the answers are in the settings section `Projects.View` (`ProjectsViewOptions`:
   `OfferTasks`, `OfferMessages`, `OfferDays`, `LaterDays`, `Refused`, `Later`).
+- They are set on the **"Projects view"** page of the settings (`ProjectsViewPage`, right after "Projects";
+  Benoit's decision of 30 November 2026): tasks (1 to 1000), messages (1 to 10000), days counted and days of
+  "Later" (1 to 365). A value out of range changes nothing and the page says so. The page also lists the
+  refused offers; "Offer again" forgets one.
 
 **What is "moved".** The tasks follow by themselves: a task belongs to the project that holds its folder. The
 messages keep the address they were written at; `ThreadHomes.HomeOf` says where to show them:
@@ -167,6 +175,8 @@ The folder of the slice is named `Journal` and not `Log`: `.gitignore` leaves ou
 | `ProjectOffer`, `ProjectsViewOptions` | The offer to make a project, its thresholds, the refusals and the postponements |
 | `ThreadHomes` | In which subject a message is shown today |
 | `UserSubject` | A subject made by the user, and its key |
+| `KeptMessages` | The messages written while Jarvis is busy, sent at rest |
+| `ProjectsViewPage` | The "Projects view" settings page: the thresholds of the offer |
 
 Kernel: `IProjectCatalog.OwnerOf`; `DialogRequest.Maximized`, which the Windows host applies to the window and
 the Web host turns into a wider layer. The slice references neither `Projects/Catalog` nor `Tasks/Board`: it
@@ -190,10 +200,12 @@ To be confirmed by Benoit:
 8. The agent shown is always "Project" (ADR 0025: one project agent).
 9. A message written in a thread is an ordinary turn of the conversation, tagged: there is no separate
    conversation per subject, and the conversation memory sees it like the others.
-10. `T3>` sent to a session that still runs is refused with a sentence; the message is not queued to be
-    handed over at the end.
+10. (Decided on 30 November 2026: the answer is kept and handed over at the end.) The end of the session is
+    announced, then the session resumes with the answer: two end announcements for the same task. A resume
+    that fails is told only in the log of the task.
 11. No choice of the agent in the thread, and nothing by voice ("pour la tâche 3").
-12. The thresholds of the offer are set in the settings file, not on a page yet.
+12. (Decided on 30 November 2026: a settings page.) The thresholds have their own "Projects view" page and
+    not a block in the "Projects" page: that page belongs to another slice (`Projects/Catalog`).
 13. "Later" means 7 days. "Change the folder" leads to the "Projects" page instead of a field in the card.
 14. A message written to the subject of General (with no `T3>`) follows, once the project is created, the
     task that was the newest when it was written.
@@ -240,6 +252,10 @@ To be confirmed by Benoit:
   resume that fails) and `ConversationEngineTests` (no model called, the sentence, the fallback to the local
   agent).
 
+- `KeptMessagesTests` (sent at rest, waiting in order, taken back, a text not taken sent again, limit of 20)
+  and the Playwright scenario of the message written while Jarvis listens; `ProjectsViewOptionsTests` and the
+  scenario of the thresholds page; `ClaudeTaskRunnerTests` (answer kept then handed over, session stopped,
+  limit of 10) and the Playwright scenario of an answer kept for a session that is stopped.
 - Log: `TaskLogTests` (order, restart, cut, mask, limit, erased with the task), `ToolNoteTests` (what is kept
   of each tool), `ClaudeTaskRunnerTests` (the lines a session writes); the Playwright scenario of the new
   subject opens the thread of the task (file `NOTES.md`, log unfolded then folded, content never shown) and the

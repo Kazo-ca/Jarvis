@@ -20,6 +20,12 @@ public enum TaskLogKind
 
     /// <summary>The session ended.</summary>
     Ended,
+
+    /// <summary>An answer of the user was kept for the session, which still works.</summary>
+    Kept,
+
+    /// <summary>An answer that was kept could not be handed to the session: <see cref="TaskLogEntry.Text"/> says why.</summary>
+    NotHandedOver,
 }
 
 /// <summary>One line of the log of a task (ADR 0026, section 5). What a session wrote is data.</summary>

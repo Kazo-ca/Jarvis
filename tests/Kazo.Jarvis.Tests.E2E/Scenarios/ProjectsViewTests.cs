@@ -315,28 +315,84 @@ public sealed class ProjectsViewTests : PageTest
         await Expect(Settings.Locator($"[data-allowed-folder='{Folder}']")).ToHaveCountAsync(0);
     }
 
-    // The end of a session is announced, and Jarvis takes a text only at rest: a message refused because Jarvis
-    // speaks stays in the input and is sent again.
+    [Test]
+    public async Task A_message_written_while_Jarvis_listens_waits_in_the_thread_and_is_sent_when_Jarvis_is_at_rest()
+    {
+        await PressAsync("#hand-session-work");
+        await Orb.DblClickAsync();
+        await View.Locator($"[data-rail='{General}']").ClickAsync();
+        await View.Locator("[data-subject='kazo-bar']").ClickAsync();
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Idle", new() { Timeout = 30_000 });
+        var text = View.Locator("[data-thread-text]");
+        var waiting = View.Locator("[data-thread-kept]");
+        var requests = View.Locator("[data-thread-message='request']");
+        var before = await requests.CountAsync();
+
+        // Jarvis listens: the message is taken, shown as waiting, and can be taken back.
+        await PressAsync("#simulate-hotkey");
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Listening");
+        await text.FillAsync("un message à retirer");
+        await View.Locator("[data-thread-send]").ClickAsync();
+        await Expect(text).ToHaveValueAsync(string.Empty);
+        await Expect(waiting).ToHaveCountAsync(1);
+        await Expect(View.Locator("[data-thread-problem]")).ToHaveCountAsync(0);
+        await waiting.Locator("[data-thread-kept-remove]").ClickAsync();
+        await Expect(waiting).ToHaveCountAsync(0);
+
+        // Another one waits; once Jarvis is at rest it is sent and answered, and nothing waits any more.
+        await text.FillAsync("gardé pendant que Jarvis écoute");
+        await View.Locator("[data-thread-send]").ClickAsync();
+        await Expect(waiting).ToContainTextAsync("gardé pendant que Jarvis écoute");
+        await Expect(requests).ToHaveCountAsync(before);
+        await PressAsync("#simulate-hotkey");
+        await Expect(waiting).ToHaveCountAsync(0, new() { Timeout = 20_000 });
+        await Expect(requests).ToHaveCountAsync(before + 1);
+        await Expect(requests.Last).ToContainTextAsync("gardé pendant que Jarvis écoute");
+        await Expect(View.Locator("[data-thread-message='answer']").Last).ToHaveAttributeAsync("data-thread-pending", "false", new() { Timeout = 20_000 });
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Idle", new() { Timeout = 30_000 });
+    }
+
+    [Test]
+    public async Task The_thresholds_of_the_offer_are_set_on_their_page_and_a_value_out_of_range_changes_nothing()
+    {
+        await Page.ClickAsync("#open-settings");
+        await Settings.Locator("[data-settings-page='Projects.View']").ClickAsync();
+        var tasks = Settings.Locator("[data-offer-tasks]");
+        await Expect(tasks).ToHaveValueAsync("4");
+        await Expect(Settings.Locator("[data-offer-messages]")).ToHaveValueAsync("30");
+        await Expect(Settings.Locator("[data-offer-days]")).ToHaveValueAsync("7");
+        await Expect(Settings.Locator("[data-offer-later-days]")).ToHaveValueAsync("7");
+
+        await tasks.FillAsync("6");
+        await tasks.BlurAsync();
+        await Expect(Settings.Locator("[data-offer-settings-problem]")).ToHaveCountAsync(0);
+
+        // Kept: the page shows it again when it is opened again.
+        await Settings.Locator("[data-settings-page='Settings.Language']").ClickAsync();
+        await Settings.Locator("[data-settings-page='Projects.View']").ClickAsync();
+        await Expect(tasks).ToHaveValueAsync("6");
+
+        await tasks.FillAsync("0");
+        await tasks.BlurAsync();
+        await Expect(Settings.Locator("[data-offer-settings-problem]")).ToHaveCountAsync(1);
+        await Settings.Locator("[data-settings-page='Settings.Language']").ClickAsync();
+        await Settings.Locator("[data-settings-page='Projects.View']").ClickAsync();
+        await Expect(tasks).ToHaveValueAsync("6");
+
+        // The host keeps its settings: the other scenarios count on four tasks.
+        await tasks.FillAsync("4");
+        await tasks.BlurAsync();
+        await Expect(Settings.Locator("[data-offer-settings-problem]")).ToHaveCountAsync(0);
+    }
+
+    // A message written while Jarvis speaks (the end of a session is announced) waits and is sent by itself.
     private async Task WriteAsync(string message)
     {
         var text = View.Locator("[data-thread-text]");
         await text.FillAsync(message);
-        for (var attempt = 0; attempt < 10; attempt++)
-        {
-            await Expect(Root).ToHaveAttributeAsync("data-phase", "Idle", new() { Timeout = 30_000 });
-            await View.Locator("[data-thread-send]").ClickAsync();
-            try
-            {
-                await Expect(text).ToHaveValueAsync(string.Empty, new() { Timeout = 2_000 });
-                return;
-            }
-            catch (PlaywrightException)
-            {
-                await Expect(text).ToHaveValueAsync(message);
-            }
-        }
-
-        Assert.Fail("The message was never taken.");
+        await View.Locator("[data-thread-send]").ClickAsync();
+        await Expect(text).ToHaveValueAsync(string.Empty);
+        await Expect(View.Locator("[data-thread-kept]")).ToHaveCountAsync(0, new() { Timeout = 60_000 });
     }
 
     private Task PressAsync(string button) => Page.Locator(button).DispatchEventAsync("click");
