@@ -1,6 +1,7 @@
 using Kazo.Jarvis.Kernel.PhoneLink;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Kazo.Jarvis.Mobile.UI.Mobile.Link;
@@ -26,7 +27,11 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     /// <param name="options">Where the PC is.</param>
     /// <param name="time">The clock of the retries.</param>
     /// <param name="logger">Logs the failed attempts.</param>
-    public SignalRPcLink(PcLinkOptions options, TimeProvider time, ILogger<SignalRPcLink> logger)
+    /// <param name="lifetime">
+    /// The life of the host, when it has one (the Web host): the link stops when the host stops, so that a phone page
+    /// kept by a disconnected circuit does not hold the hub open and delay the shutdown. The MAUI host has none.
+    /// </param>
+    public SignalRPcLink(PcLinkOptions options, TimeProvider time, ILogger<SignalRPcLink> logger, IHostApplicationLifetime? lifetime = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         this.time = time;
@@ -43,6 +48,7 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
         connection.Reconnecting += _ => SetStatusAsync(PcLinkStatus.Reconnecting);
         connection.Reconnected += _ => RefreshAsync(CancellationToken.None);
         connection.Closed += _ => RetryLaterAsync();
+        lifetime?.ApplicationStopping.Register(() => _ = StopAsync());
     }
 
     /// <inheritdoc />
@@ -103,6 +109,19 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
         await stopping.CancelAsync().ConfigureAwait(false);
         await connection.DisposeAsync().ConfigureAwait(false);
         stopping.Dispose();
+    }
+
+    private async Task StopAsync()
+    {
+        try
+        {
+            await stopping.CancelAsync().ConfigureAwait(false);
+            await connection.StopAsync().ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException)
+        {
+            // Already disposed with its page.
+        }
     }
 
     private async Task TryConnectAsync(CancellationToken cancellationToken)
