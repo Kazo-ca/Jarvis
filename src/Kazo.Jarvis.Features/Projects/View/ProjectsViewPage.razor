@@ -1,0 +1,104 @@
+@using System.Globalization
+@inject ISettingsStore Settings
+@inject IStringLocalizer<ProjectsViewPage> T
+@implements IDisposable
+
+@* The « Vue des projets » page (ADR 0026, sections 6 and 11, point 3): from how much work Jarvis offers to make
+   a project of a subject of « Général », how long « Plus tard » hides an offer, and the offers refused, which
+   can be asked for again. A change is saved at once. *@
+<SettingsFrame Title="@T["Title"]" Description="@T["Description"]">
+    <SettingsField Label="@T["TasksLabel"]" Hint="@T["TasksHint"]">
+        <input type="number" class="pvp-number" data-offer-tasks aria-label="@T["TasksLabel"]" min="1" max="1000" step="1"
+               value="@Number(options.OfferTasks)" @onchange="e => ChangeAsync(e, (saved, value) => saved with { OfferTasks = value })" />
+    </SettingsField>
+
+    <SettingsField Label="@T["MessagesLabel"]" Hint="@T["MessagesHint"]">
+        <input type="number" class="pvp-number" data-offer-messages aria-label="@T["MessagesLabel"]" min="1" max="10000" step="1"
+               value="@Number(options.OfferMessages)" @onchange="e => ChangeAsync(e, (saved, value) => saved with { OfferMessages = value })" />
+    </SettingsField>
+
+    <SettingsField Label="@T["DaysLabel"]" Hint="@T["DaysHint"]">
+        <input type="number" class="pvp-number" data-offer-days aria-label="@T["DaysLabel"]" min="1" max="365" step="1"
+               value="@Number(options.OfferDays)" @onchange="e => ChangeAsync(e, (saved, value) => saved with { OfferDays = value })" />
+    </SettingsField>
+
+    <SettingsField Label="@T["LaterLabel"]" Hint="@T["LaterHint"]">
+        <input type="number" class="pvp-number" data-offer-later-days aria-label="@T["LaterLabel"]" min="1" max="365" step="1"
+               value="@Number(options.LaterDays)" @onchange="e => ChangeAsync(e, (saved, value) => saved with { LaterDays = value })" />
+    </SettingsField>
+
+    <SettingsField Label="@T["RefusedLabel"]" Hint="@T["RefusedHint"]">
+        @if (options.Refused.Count == 0)
+        {
+            <p class="pvp-note" data-offer-refused-none>@T["RefusedNone"]</p>
+        }
+        else
+        {
+            <ul class="pvp-list" data-offer-refused="@options.Refused.Count">
+                @foreach (var subject in options.Refused)
+                {
+                    <li class="pvp-row" @key="subject" data-offer-refused-subject="@subject">
+                        <span>@subject</span>
+                        <button type="button" class="pvp-button" data-offer-again @onclick="() => AgainAsync(subject)">@T["Again"]</button>
+                    </li>
+                }
+            </ul>
+        }
+        @if (problem is not null)
+        {
+            <p class="pvp-problem" role="alert" data-offer-settings-problem>@problem</p>
+        }
+    </SettingsField>
+</SettingsFrame>
+
+@code {
+    private ProjectsViewOptions options = new();
+    private IDisposable? watch;
+    private string? problem;
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        options = Settings.Read(ProjectsViewOptions.Section);
+        watch = Settings.Watch(ProjectsViewOptions.Section, changed => _ = InvokeAsync(() =>
+        {
+            options = changed;
+            StateHasChanged();
+        }));
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => watch?.Dispose();
+
+    private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private async Task ChangeAsync(ChangeEventArgs e, Func<ProjectsViewOptions, int, ProjectsViewOptions> change)
+    {
+        if (!int.TryParse(e.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+        {
+            problem = T["NotANumber"];
+            return;
+        }
+
+        // The view writes the same section (a refusal, a subject): start from what is saved, not from what the page showed.
+        await SaveAsync(change(Settings.Read(ProjectsViewOptions.Section), value));
+    }
+
+    private Task AgainAsync(string subject)
+    {
+        var saved = Settings.Read(ProjectsViewOptions.Section);
+        return SaveAsync(saved with { Refused = [.. saved.Refused.Where(refused => refused != subject)] });
+    }
+
+    private async Task SaveAsync(ProjectsViewOptions changed)
+    {
+        var result = await Settings.WriteAsync(ProjectsViewOptions.Section, changed);
+        problem = result.Outcome switch
+        {
+            SettingsWriteOutcome.Saved => null,
+            SettingsWriteOutcome.ReadOnly => T["SaveFailed"],
+            _ => T["OutOfRange"],
+        };
+        options = Settings.Read(ProjectsViewOptions.Section);
+    }
+}
