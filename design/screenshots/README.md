@@ -22,3 +22,4 @@ Run the script against a host that was just started: the host keeps its tasks an
 | [projects-view-settings.png](projects-view-settings.png) | "Projects view" page of the settings: the thresholds of the offer |
 | [projects-task-log.png](projects-task-log.png) | Projects view: the thread of a task Jarvis started, its files written and its full log |
 | [projects-page.png](projects-page.png) | "Projects" page of the settings |
+| [phone.png](phone.png) | The phone in a browser (`/mobile`, ADR 0028): orb of the PC, a typed text and its answer |

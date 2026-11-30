@@ -1,0 +1,113 @@
+@using Kazo.Jarvis.Features.Assistant.Orb
+@implements IDisposable
+@inject IPcLink Link
+@inject IStringLocalizer<PhoneHome> T
+
+@* The first screen of the phone (ADR 0028, section 7): the orb as the PC shows it, the state of the link (US4.12),
+   the conversation and a text field (US4.6). The orb is the display component of Features, fed by the link; it does
+   not listen yet (tap to talk comes with the voice work item). Shown by the MAUI host and by the Web host on /mobile. *@
+<main class="phone" data-phone-home data-link-status="@Link.Status">
+    <header class="phone-link phone-link-@Link.Status.ToString().ToLowerInvariant()" data-link-banner>
+        @T["Link_" + Link.Status]
+    </header>
+
+    <section class="phone-orb">
+        <Orb Look="@Link.Orb.Look"
+             Quality="OrbQuality.Light"
+             DelegatedTasks="@Link.Orb.DelegatedTasks"
+             PendingDecisions="@Link.Orb.PendingDecisions"
+             Fault="@Link.Orb.Fault"
+             AnimateIdle="false" />
+    </section>
+
+    <ol class="phone-thread" data-phone-thread>
+        @foreach (var exchange in Link.Exchanges)
+        {
+            <li class="phone-exchange" data-phone-exchange="@exchange.Key">
+                <p class="phone-request" data-phone-request>@exchange.Request</p>
+                <p class="phone-answer" data-phone-answer>@exchange.Answer</p>
+            </li>
+        }
+        @if (sent is not null)
+        {
+            <li class="phone-exchange phone-waiting" data-phone-waiting>
+                <p class="phone-request">@sent</p>
+            </li>
+        }
+    </ol>
+
+    @if (refused)
+    {
+        <p class="phone-refused" role="status" data-phone-refused>@T["Refused"]</p>
+    }
+
+    <form class="phone-write" @onsubmit="SendAsync">
+        @* The draft stays in the field while the PC is unreachable: nothing typed is lost (US4.12). *@
+        <input class="phone-text"
+               type="text"
+               data-phone-text
+               aria-label="@T["Placeholder"]"
+               placeholder="@T["Placeholder"]"
+               @bind="draft"
+               @bind:event="oninput" />
+        <button class="phone-send" type="submit" data-phone-send disabled="@(!CanSend)">@T["Send"]</button>
+    </form>
+</main>
+
+@code {
+    private string draft = string.Empty;
+    private string? sent;
+    private int answersWhenSent;
+    private bool refused;
+
+    private bool CanSend => Link.Status == PcLinkStatus.Connected && !string.IsNullOrWhiteSpace(draft) && sent is null;
+
+    /// <inheritdoc />
+    protected override void OnInitialized() => Link.Changed += OnChanged;
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Link.StartAsync();
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => Link.Changed -= OnChanged;
+
+    private async Task SendAsync()
+    {
+        if (!CanSend)
+        {
+            return;
+        }
+
+        var text = draft.Trim();
+        refused = false;
+        answersWhenSent = Link.Exchanges.Count;
+        sent = text;
+        if (await Link.SubmitTextAsync(text))
+        {
+            draft = string.Empty;
+        }
+        else
+        {
+            // The PC was lost or refused the text: the draft stays where it was.
+            sent = null;
+            refused = true;
+        }
+    }
+
+    private void OnChanged() => _ = InvokeAsync(() =>
+    {
+        // The waiting request goes away once its answer is in the thread.
+        if (sent is not null && Link.Exchanges.Count > answersWhenSent)
+        {
+            sent = null;
+        }
+
+        StateHasChanged();
+    });
+}

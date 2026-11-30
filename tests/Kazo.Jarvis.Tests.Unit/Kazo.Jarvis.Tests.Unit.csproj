@@ -56,6 +56,7 @@
     <ProjectReference Include="..\..\src\Kazo.Jarvis.Kernel\Kazo.Jarvis.Kernel.csproj" />
     <ProjectReference Include="..\..\src\Kazo.Jarvis.Features\Kazo.Jarvis.Features.csproj" />
     <ProjectReference Include="..\..\src\Kazo.Jarvis.Adapters\Kazo.Jarvis.Adapters.csproj" />
+    <ProjectReference Include="..\..\src\Kazo.Jarvis.Mobile.UI\Kazo.Jarvis.Mobile.UI.csproj" />
   </ItemGroup>
 
 </Project>

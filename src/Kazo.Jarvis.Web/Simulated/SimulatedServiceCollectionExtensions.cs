@@ -85,6 +85,9 @@ public static class SimulatedServiceCollectionExtensions
         services.TryAddSingleton<SimulatedLocalServer>();
         services.TryAddSingleton<Kazo.Jarvis.Kernel.LocalServer.ILocalServer>(provider => provider.GetRequiredService<SimulatedLocalServer>());
 
+        // The phone link (ADR 0028, section 4): one simulated paired phone.
+        services.TryAddSingleton<Kazo.Jarvis.Kernel.PhoneLink.IPairedPhones, SimulatedPairedPhones>();
+
         // Sessions started by Jarvis (stage2/12-claude-code-tasks): a scripted Claude Code that asks its
         // permissions through the same contract as the real approve tool.
         services.TryAddSingleton<SimulatedClaudeCode>();

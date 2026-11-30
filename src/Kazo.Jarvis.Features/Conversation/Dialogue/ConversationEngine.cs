@@ -513,6 +513,9 @@ public sealed partial class ConversationEngine :
                     : turn.HandOff,
             });
             journal.Show(finished);
+            await bus.PublishAsync(
+                new TurnAnswered(answering.Turn, finished.Key, finished.At, finished.Request, finished.Answer),
+                CancellationToken.None).ConfigureAwait(false);
             LogAnswered(answering.Turn, finished.Provider, finished.Model, (long)elapsed.TotalMilliseconds, finished.InputTokens, finished.OutputTokens);
 
             token.ThrowIfCancellationRequested();

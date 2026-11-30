@@ -26,6 +26,10 @@ The projects view (double click on the orb): a project, its subject, the band of
 
 ![Projects view](design/screenshots/projects-subject.png)
 
+The phone (Android app, in its web version on the test host): the orb of the PC, a typed text and its answer.
+
+<img src="design/screenshots/phone.png" alt="The phone screen" width="300">
+
 ## More
 
 - Design document: [doc/en/dev/plans/design.md](doc/en/dev/plans/design.md)
