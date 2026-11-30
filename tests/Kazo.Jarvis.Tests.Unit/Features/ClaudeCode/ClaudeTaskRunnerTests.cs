@@ -616,19 +616,74 @@ public sealed class ClaudeTaskRunnerTests
     }
 
     [Test]
-    public async Task A_session_that_still_works_takes_no_message()
+    public async Task An_answer_to_a_session_that_still_works_is_kept_and_handed_over_when_its_work_is_done()
+    {
+        var log = new FakeLog();
+        await using var logged = new ClaudeTaskRunner(board, decisions, settings, provider.GetRequiredService<IMessageBus>(), time, claude, folders, budget, log: log);
+        claude.Board = board;
+        var opening = await logged.StartAsync(Request("corrige le menu"), Say);
+        claude.Runs.Single().Emit(new ClaudeStarted("s-1", "claude-sonnet-5-5"));
+        await UntilAsync(() => board.Find(opening.TaskId!)!.Operator.Session == "s-1");
+
+        var first = await logged.ContinueAsync(opening.TaskId!, "la première", AssistantLanguage.French);
+        var second = await logged.ContinueAsync(opening.TaskId!, " en deux espaces ", AssistantLanguage.French);
+        var launchesWhileWorking = claude.Launches.Count;
+        claude.Runs[0].Emit(new ClaudeTurnEnded("Deux façons de faire : laquelle ?", 0.10m, false, 0));
+        claude.Runs[0].Exit(0);
+        await UntilAsync(() => claude.Launches.Count == 2);
+
+        var resumed = claude.Launches[1];
+        Assert.Multiple(() =>
+        {
+            Assert.That((first!.Started, first.Kept, first.TaskId), Is.EqualTo((false, true, opening.TaskId)));
+            Assert.That(first.Said, Is.EqualTo("La session Claude Code de kazo-bar travaille encore. Je garde votre réponse et je la lui remets dès qu'elle a fini."));
+            Assert.That(second!.Kept, Is.True);
+            Assert.That(launchesWhileWorking, Is.EqualTo(1), "Nothing starts while the session works.");
+            Assert.That((resumed.TaskId, resumed.ResumeSession, resumed.FirstMessage), Is.EqualTo((opening.TaskId, "s-1", "la première\n\nen deux espaces")));
+            Assert.That(log.Lines.Where(line => line.Kind == TaskLogKind.Kept).Select(line => line.Text.Trim()), Is.EqualTo(new[] { "la première", "en deux espaces" }));
+            Assert.That(log.Lines.Any(line => line.Kind == TaskLogKind.NotHandedOver), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task Answers_kept_for_a_session_that_is_stopped_are_not_handed_over_and_the_log_says_so()
+    {
+        var log = new FakeLog();
+        await using var logged = new ClaudeTaskRunner(board, decisions, settings, provider.GetRequiredService<IMessageBus>(), time, claude, folders, budget, log: log);
+        claude.Board = board;
+        var opening = await logged.StartAsync(Request("corrige le menu"), Say);
+        claude.Runs.Single().Emit(new ClaudeStarted("s-1", "claude-sonnet-5-5"));
+        await UntilAsync(() => board.Find(opening.TaskId!)!.Operator.Session == "s-1");
+        await logged.ContinueAsync(opening.TaskId!, "la première", AssistantLanguage.French);
+
+        await logged.StopAsync(opening.TaskId!);
+        await UntilAsync(() => log.Lines.Any(line => line.Kind == TaskLogKind.NotHandedOver));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(claude.Launches, Has.Count.EqualTo(1), "A session the user stopped is not started again.");
+            Assert.That(board.Find(opening.TaskId!)!.Status, Is.EqualTo(WorkTaskStatus.Abandoned));
+            Assert.That(log.Lines.Single(line => line.Kind == TaskLogKind.NotHandedOver).Text, Does.Contain("ne lui ont pas été remises"));
+        });
+    }
+
+    [Test]
+    public async Task No_more_than_ten_answers_are_kept_for_a_session()
     {
         var opening = await StartAsync("corrige le menu");
         claude.Runs.Single().Emit(new ClaudeStarted("s-1", "claude-sonnet-5-5"));
         await UntilAsync(() => board.Find(opening.TaskId!)!.Operator.Session == "s-1");
+        for (var index = 0; index < 10; index++)
+        {
+            await runner.ContinueAsync(opening.TaskId!, "réponse " + index, AssistantLanguage.French);
+        }
 
-        var continued = await runner.ContinueAsync(opening.TaskId!, "la première", AssistantLanguage.French);
+        var tooMany = await runner.ContinueAsync(opening.TaskId!, "de trop", AssistantLanguage.French);
 
         Assert.Multiple(() =>
         {
-            Assert.That(continued!.Started, Is.False);
-            Assert.That(continued.Said, Does.Contain("travaille encore"));
-            Assert.That(claude.Launches, Has.Count.EqualTo(1));
+            Assert.That((tooMany!.Started, tooMany.Kept), Is.EqualTo((false, false)));
+            Assert.That(tooMany.Said, Does.StartWith("10 réponses attendent déjà"));
         });
     }
 

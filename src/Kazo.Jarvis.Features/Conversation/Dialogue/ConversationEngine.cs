@@ -436,7 +436,7 @@ public sealed partial class ConversationEngine :
             }
             else if (continued is not null)
             {
-                var entry = new HandOffEntry { Kind = HandOffKind.Task, Forced = true, Target = "Claude Code", Failure = continued.Started ? null : "NotContinued" };
+                var entry = new HandOffEntry { Kind = HandOffKind.Task, Forced = true, Target = "Claude Code", Failure = continued.Started || continued.Kept ? null : "NotContinued" };
                 journal.Show(answering.Update(turn => turn with { HandOff = entry }));
                 await WriteAsync(run, continued.Said).ConfigureAwait(false);
             }

@@ -252,4 +252,10 @@
   <data name="Kept_Remove" xml:space="preserve">
     <value>Take back</value>
   </data>
+  <data name="Log_Kept" xml:space="preserve">
+    <value>Answer kept for the end: {0}</value>
+  </data>
+  <data name="Log_NotHandedOver" xml:space="preserve">
+    <value>Answer not handed over: {0}</value>
+  </data>
 </root>

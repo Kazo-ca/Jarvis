@@ -351,20 +351,38 @@ public sealed partial class ClaudeTaskRunner : IClaudeTasks, IClaudeApprovals, I
 
         var name = FolderChoice.NameOf(folder);
         var options = settings.Read(ClaudeLaunchOptions.Section);
+        Session? kept = null;
         lock (gate)
         {
-            // One run per session: a session that still works reads no message (headless mode).
-            if (sessions.ContainsKey(taskId) || opening.ContainsKey(taskId))
+            // One run per session: a session that still works reads no message (headless mode). The message is
+            // kept and handed to it when its work is over (Benoit, 2026-11-30).
+            if (sessions.TryGetValue(taskId, out var working))
+            {
+                if (!working.Keep(message.Trim()))
+                {
+                    return Refused("Continue_KeptFull", language, Session.MostKept);
+                }
+
+                kept = working;
+            }
+            else if (opening.ContainsKey(taskId))
             {
                 return Refused("Continue_Busy", language);
             }
-
-            if (closing || sessions.Count + starting >= options.MostSessions)
+            else if (closing || sessions.Count + starting >= options.MostSessions)
             {
                 return Refused("TooMany", language, sessions.Count + starting);
             }
+            else
+            {
+                starting++;
+            }
+        }
 
-            starting++;
+        if (kept is not null)
+        {
+            await NoteAsync(kept, TaskLogKind.Kept, message).ConfigureAwait(false);
+            return new ClaudeTaskOpening(false, Text("Continue_Kept", language, name), task.Id) { Kept = true };
         }
 
         try
@@ -754,6 +772,41 @@ public sealed partial class ClaudeTaskRunner : IClaudeTasks, IClaudeApprovals, I
 
         await session.Run.DisposeAsync().ConfigureAwait(false);
         Changed?.Invoke();
+        await HandOverAsync(session, end).ConfigureAwait(false);
+    }
+
+    // The answers kept while the session worked go to it now that its work is over: it is resumed with them, in
+    // the order they were written. A session that was stopped or blocked is not started again behind the user's
+    // back: its log says the answers were not handed over.
+    private async Task HandOverAsync(Session session, ClaudeTaskEnd end)
+    {
+        if (session.TakeKept() is not { Count: > 0 } answers)
+        {
+            return;
+        }
+
+        try
+        {
+            string? why;
+            if (end != ClaudeTaskEnd.Done)
+            {
+                why = Text("Continue_NotDone", session.Language);
+            }
+            else
+            {
+                var resumed = await ContinueAsync(session.TaskId, string.Join("\n\n", answers), session.Language, CancellationToken.None).ConfigureAwait(false);
+                why = resumed is { Started: true } ? null : resumed?.Said ?? Text("Continue_NoSession", session.Language);
+            }
+
+            if (why is not null)
+            {
+                await NoteAsync(session, TaskLogKind.NotHandedOver, why).ConfigureAwait(false);
+            }
+        }
+        catch (Exception exception)
+        {
+            LogFollowFailed(exception, session.TaskId);
+        }
     }
 
     // The log of the task (ADR 0026, section 5). It never holds the work: a line that cannot be kept is dropped.
@@ -820,7 +873,38 @@ public sealed partial class ClaudeTaskRunner : IClaudeTasks, IClaudeApprovals, I
         /// <summary>Every tool in use, with the file it writes: the log names it when it ran or failed.</summary>
         public Dictionary<string, (string Name, string? Path)> Named { get; } = new(StringComparer.Ordinal);
 
+        /// <summary>The most answers kept for a session that works.</summary>
+        public const int MostKept = 10;
+
+        private readonly List<string> kept = [];
+
         public Task? Following { get; set; }
+
+        /// <summary>Keeps an answer of the user for the end of the work; <see langword="false"/> when too many wait.</summary>
+        public bool Keep(string answer)
+        {
+            lock (gate)
+            {
+                if (kept.Count >= MostKept)
+                {
+                    return false;
+                }
+
+                kept.Add(answer);
+                return true;
+            }
+        }
+
+        /// <summary>The answers kept, taken once.</summary>
+        public List<string> TakeKept()
+        {
+            lock (gate)
+            {
+                List<string> taken = [.. kept];
+                kept.Clear();
+                return taken;
+            }
+        }
 
         /// <summary>One change of status at a time.</summary>
         public SemaphoreSlim Status { get; } = new(1, 1);

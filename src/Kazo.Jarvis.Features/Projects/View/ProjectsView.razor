@@ -542,6 +542,8 @@
         TaskLogKind.ToolFailed => T["Log_ToolFailed", line.Text],
         TaskLogKind.Said => T["Log_Said", line.Text],
         TaskLogKind.Ended => T["Log_Ended_" + line.Text],
+        TaskLogKind.Kept => T["Log_Kept", line.Text],
+        TaskLogKind.NotHandedOver => T["Log_NotHandedOver", line.Text],
         _ => line.Text,
     };
 

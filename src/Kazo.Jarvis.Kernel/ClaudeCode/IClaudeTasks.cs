@@ -81,7 +81,14 @@ public sealed record ClaudeTaskRequest(string Request, AssistantLanguage Languag
 /// <param name="Started">Whether a session started.</param>
 /// <param name="Said">When nothing started: why, or the question asked, in the language of the turn. When it started: what the model that handed off is told.</param>
 /// <param name="TaskId">The task of the session.</param>
-public sealed record ClaudeTaskOpening(bool Started, string Said, string? TaskId = null);
+public sealed record ClaudeTaskOpening(bool Started, string Said, string? TaskId = null)
+{
+    /// <summary>
+    /// For <see cref="IClaudeTasks.ContinueAsync"/>: the session still works, so the message is kept and handed
+    /// to it when its work is over. Nothing started, and nothing failed.
+    /// </summary>
+    public bool Kept { get; init; }
+}
 
 /// <summary>How a session started by Jarvis ended (ADR 0021, section 5).</summary>
 public enum ClaudeTaskEnd

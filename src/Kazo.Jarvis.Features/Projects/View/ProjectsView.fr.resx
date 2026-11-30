@@ -252,4 +252,10 @@
   <data name="Kept_Remove" xml:space="preserve">
     <value>Retirer</value>
   </data>
+  <data name="Log_Kept" xml:space="preserve">
+    <value>Réponse gardée pour la fin : {0}</value>
+  </data>
+  <data name="Log_NotHandedOver" xml:space="preserve">
+    <value>Réponse non remise : {0}</value>
+  </data>
 </root>

@@ -243,6 +243,48 @@ public sealed class ClaudeTasksTests : PageTest
         await view.Locator("[data-rail='_all']").ClickAsync();
     }
 
+    [Test]
+    public async Task An_answer_written_while_the_session_still_works_is_kept_for_its_end_and_not_handed_to_a_session_that_is_stopped()
+    {
+        var launches = await CountAsync();
+        await TypeAsync("Ask Claude Code to wait for me");
+        await Expect(ClaudeCode).ToHaveAttributeAsync("data-last-task-status", "Working", new() { Timeout = 10_000 });
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Idle", new() { Timeout = 15_000 });
+        await CloseDialogsAsync();
+        await Page.Locator(".orb-frame .orb").DblClickAsync();
+        var view = Page.Locator("[data-dialog-key='Projects.View'] [data-projects-view]");
+        await view.Locator("[data-rail='_general']").ClickAsync();
+        await view.Locator("[data-subject]").Filter(new() { HasTextString = "Documents" }).First.ClickAsync();
+        var step = view.Locator("[data-step]").Filter(new() { HasTextString = "wait for me" }).Last;
+        await Expect(step).ToHaveAttributeAsync("data-step-kind", "Active");
+        var label = await step.GetAttributeAsync("data-step");
+
+        // « T1> … » while the session works: Jarvis keeps the answer for its end, and no second session starts.
+        await view.Locator("[data-thread-text]").FillAsync($"{label}> use two spaces");
+        await view.Locator("[data-thread-send]").ClickAsync();
+        var answer = view.Locator("[data-thread-message='answer']").Last;
+        await Expect(answer).ToContainTextAsync("I keep your answer", new() { Timeout = 15_000 });
+        await Expect(ClaudeCode).ToHaveAttributeAsync("data-launches", (launches + 1).ToString(CultureInfo.InvariantCulture));
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Idle", new() { Timeout = 15_000 });
+
+        // The user stops the session: it is not started again behind their back, and its log says what became of the answer.
+        await OpenSettingsAsync("ClaudeCode.Launch");
+        await Settings.Locator("[data-launch-stop]").First.ClickAsync();
+        await Expect(Settings.Locator("[data-launch-stop]")).ToHaveCountAsync(0);
+        await CloseDialogsAsync();
+        // Opening the settings closed the view; it opens again where it was.
+        await Page.Locator(".orb-frame .orb").DblClickAsync();
+        await Expect(step).ToHaveAttributeAsync("data-step-kind", "Stopped", new() { Timeout = 10_000 });
+        await Expect(ClaudeCode).ToHaveAttributeAsync("data-launches", (launches + 1).ToString(CultureInfo.InvariantCulture));
+        await step.ClickAsync();
+        await view.Locator("[data-task-log-toggle]").ClickAsync();
+        await Expect(view.Locator("[data-task-log] [data-log-kind='Kept']")).ToContainTextAsync("use two spaces");
+        await Expect(view.Locator("[data-task-log] [data-log-kind='NotHandedOver']")).ToHaveCountAsync(1);
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Idle", new() { Timeout = 30_000 });
+        await view.Locator("[data-task-close]").ClickAsync();
+        await view.Locator("[data-rail='_all']").ClickAsync();
+    }
+
     private async Task<int> CountAsync() =>
         int.Parse(await ClaudeCode.GetAttributeAsync("data-launches") ?? "0", CultureInfo.InvariantCulture);
 

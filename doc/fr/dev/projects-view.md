@@ -61,8 +61,12 @@ Chantier `stage2/26-subject-thread-writing` (ADR 0026, section 4).
 - **Où c'est gardé.** Le tour va au journal de la conversation avec son adresse (`ConversationTurn.Thread`).
   `ISubjectThreads` (noyau), tenu par la tranche `Conversation/Dialogue`, rend les tours d'un fil ; la vue ne
   référence pas la conversation. Le même tour se voit donc aussi dans la fenêtre de conversation.
-- L'état de l'assistant n'accepte un texte qu'au repos : pendant une réponse, la vue dit de réessayer et garde
-  le texte.
+- **Pendant que Jarvis écoute, réfléchit ou parle** (décision de Benoit du 30 novembre 2026), le message est
+  **gardé** : il s'affiche à la fin du fil, estompé, avec « en attente : envoyé dès que Jarvis a fini » et
+  « Retirer ». `KeptMessages` (singleton de la tranche) envoie le plus ancien chaque fois que Jarvis revient
+  au repos, dans l'ordre d'écriture ; un message ne quitte la liste que quand son tour a commencé, donc une
+  annonce qui prend le repos avant lui ne le perd pas. Au plus 20 messages attendent. La liste vit en
+  mémoire : un message encore en attente quand Jarvis se ferme est perdu.
 
 ## Répondre à la session d'une tâche (`T3>`)
 
@@ -73,13 +77,14 @@ Quand le message répond à une tâche (`T3> …`), la conversation demande d'ab
 | La tâche | Ce qui se passe | Ce que dit Jarvis dans le fil |
 | --- | --- | --- |
 | Session lancée par Jarvis, terminée (faite ou bloquée) | La session est **reprise** avec le message (`claude --resume <session>`), dans le même dossier, avec le budget et le plafond habituels. La même tâche repasse « en cours » (`TaskChange.Reopen`), puis finit comme une autre | « Je transmets votre réponse à la session Claude Code de … » |
-| Session lancée par Jarvis, encore en cours | Rien n'est lancé : en mode sans écran une session ne lit pas de message avant d'avoir fini | Elle travaille encore ; renvoyer le message après |
+| Session lancée par Jarvis, encore en cours | La réponse est **gardée** (au plus 10 par session) : en mode sans écran une session ne lit pas de message avant d'avoir fini. Quand son travail est **fait**, elle est reprise avec les réponses gardées, dans l'ordre, séparées par une ligne vide. Arrêtée ou bloquée, elle n'est pas relancée : le journal de la tâche dit que les réponses n'ont pas été remises | « La session … travaille encore. Je garde votre réponse et je la lui remets dès qu'elle a fini. » |
 | Session lancée à la main (crochets) | Rien : ce n'est pas une session de Jarvis | Il ne peut pas lui écrire ; le message reste dans le fil |
 | Session inconnue, dossier plus autorisé, trop de sessions, plafond atteint, Claude Code introuvable | Rien | La cause |
 | Autre tâche (pas une session Claude Code) | — | L'agent local répond, comme pour un message au sujet |
 
 Dans les quatre premiers cas aucun modèle n'est appelé : la phrase est fixe, le tour est gardé avec son
-adresse et une entrée de passage de main vers « Claude Code » (échec `NotContinued` quand rien n'est repris).
+adresse et une entrée de passage de main vers « Claude Code » (échec `NotContinued` quand rien n'est repris
+ni gardé ; `ClaudeTaskOpening.Kept` dit qu'une réponse est gardée).
 Le message part **mot pour mot**, sans résumé ni rappel de la mémoire du projet : la session a déjà son
 contexte. La fin de la session reprise est annoncée comme celle d'une session neuve.
 
@@ -100,6 +105,10 @@ Chantier `stage2/28-general-project-offer` (ADR 0026, sections 6 et 11, point 3)
 - Un sujet dont aucune tâche n'a de dossier n'est pas proposé : il n'y a pas où faire le projet.
 - Les seuils et les réponses sont dans la section de réglages `Projects.View` (`ProjectsViewOptions` :
   `OfferTasks`, `OfferMessages`, `OfferDays`, `LaterDays`, `Refused`, `Later`).
+- Ils se règlent dans la page **« Vue des projets »** des réglages (`ProjectsViewPage`, juste après
+  « Projets » ; décision de Benoit du 30 novembre 2026) : tâches (1 à 1000), messages (1 à 10000), jours
+  comptés et jours de « Plus tard » (1 à 365). Une valeur hors limites ne change rien et la page le dit. La
+  page liste aussi les propositions refusées ; « Proposer de nouveau » en oublie une.
 
 **Ce qui est « déplacé ».** Les tâches suivent d'elles-mêmes : une tâche appartient au projet qui tient son
 dossier. Les messages gardent l'adresse où ils ont été écrits ; `ThreadHomes.HomeOf` dit où les montrer :
@@ -167,6 +176,8 @@ Le dossier de la tranche s'appelle `Journal` et non `Log` : `.gitignore` écarte
 | `ProjectOffer`, `ProjectsViewOptions` | La proposition de faire un projet, ses seuils, les refus et les reports |
 | `ThreadHomes` | Dans quel sujet un message est montré aujourd'hui |
 | `UserSubject` | Un sujet fait par l'utilisateur, et sa clé |
+| `KeptMessages` | Les messages écrits pendant que Jarvis est occupé, envoyés au repos |
+| `ProjectsViewPage` | La page de réglages « Vue des projets » : les seuils de la proposition |
 
 Noyau : `IProjectCatalog.OwnerOf` ; `DialogRequest.Maximized`, que l'hôte Windows applique à la fenêtre et que
 l'hôte Web traduit par une couche plus large. La tranche ne référence ni `Projects/Catalog` ni `Tasks/Board` :
@@ -190,10 +201,12 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
 8. L'agent affiché est toujours « Projet » (ADR 0025 : un seul agent de projet).
 9. Un message écrit dans un fil est un tour ordinaire de la conversation, étiqueté : il n'y a pas une
    conversation séparée par sujet, et la mémoire de conversation le voit comme les autres.
-10. `T3>` adressé à une session encore en cours est refusé avec une phrase ; le message n'est pas mis en
-    attente pour être remis à la fin.
+10. (Décidé le 30 novembre 2026 : la réponse est gardée et remise à la fin.) La fin de la session est
+    annoncée, puis la session reprend avec la réponse : deux annonces de fin pour la même tâche. Une reprise
+    qui échoue n'est dite que dans le journal de la tâche.
 11. Pas de choix de l'agent dans le fil, et rien à la voix (« pour la tâche 3 »).
-12. Les seuils de la proposition se règlent dans le fichier de réglages, pas encore dans une page.
+12. (Décidé le 30 novembre 2026 : une page de réglages.) Les seuils ont leur propre page « Vue des projets »
+    et non un bloc dans la page « Projets » : cette page appartient à une autre tranche (`Projects/Catalog`).
 13. « Plus tard » vaut 7 jours. « Changer le dossier » mène à la page « Projets » au lieu d'un champ dans la
     carte.
 14. Un message écrit au sujet de Général (sans `T3>`) suit, après la création du projet, la tâche la plus
@@ -241,6 +254,10 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
 - Unitaires de la reprise : `ClaudeTaskRunnerTests` (reprise, session en cours, session à la main, reprise
   qui échoue) et `ConversationEngineTests` (aucun modèle appelé, la phrase, le repli sur l'agent local).
 
+- `KeptMessagesTests` (envoi au repos, attente dans l'ordre, retrait, texte non pris renvoyé, limite de 20) et
+  le scénario Playwright du message écrit pendant que Jarvis écoute ; `ProjectsViewOptionsTests` et le scénario
+  de la page des seuils ; `ClaudeTaskRunnerTests` (réponse gardée puis remise, session arrêtée, limite de 10)
+  et le scénario Playwright d'une réponse gardée pour une session qu'on arrête.
 - Journal : `TaskLogTests` (ordre, redémarrage, coupe, masque, limite, effacement avec la tâche),
   `ToolNoteTests` (ce qu'on garde de chaque outil), `ClaudeTaskRunnerTests` (les lignes écrites par une
   session) ; le scénario Playwright du nouveau sujet ouvre le fil de la tâche (fichier `NOTES.md`, journal

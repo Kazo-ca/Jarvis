@@ -59,6 +59,11 @@ await request.locator('[data-project-request-name]').fill('Kazo Bar');
 await request.locator('[data-project-request-create]').click();
 await request.waitFor({ state: 'detached' });
 await settings.screenshot({ path: shot('projects-page') });
+// The thresholds of the offer have their own page, right after « Projets ».
+await settings.locator("[data-settings-page='Projects.View']").click();
+await settings.locator('[data-offer-tasks]').waitFor();
+await settings.screenshot({ path: shot('projects-view-settings') });
+await settings.locator("[data-settings-page='Projects.Catalog']").click();
 // Claude Code may work in the folder of the project: needed further down for a session Jarvis starts itself.
 const entry = settings.locator("[data-project='kazo-bar']");
 await entry.locator('[data-project-allow]').click();
