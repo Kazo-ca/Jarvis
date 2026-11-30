@@ -31,7 +31,7 @@ public sealed class SubjectTasks : ISubjectTasks
     public ThreadAddress? Find(ThreadAddress thread, int number)
     {
         ArgumentNullException.ThrowIfNull(thread);
-        var overview = ProjectsOverview.From(board.Tasks, catalog, settings?.Read(ProjectsViewOptions.Section).Subjects);
+        var overview = ProjectsOverview.From(board.Tasks, catalog, settings?.Read(ProjectsViewOptions.Section).Subjects, settings?.Read(ProjectsViewOptions.Section).Marks);
         var step = overview.Find(thread.Project)?.Subjects.FirstOrDefault(subject => subject.Key == thread.Subject)?.Steps.FirstOrDefault(step => step.Number == number);
         return step is null ? null : thread with { Task = step.Task.Id, TaskLabel = step.Label, TaskTitle = step.Task.Title };
     }

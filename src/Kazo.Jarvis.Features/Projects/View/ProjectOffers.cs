@@ -39,9 +39,23 @@ public sealed record ProjectsViewOptions
     /// <summary>The subjects the user made with « + Nouveau sujet » (ADR 0026, section 11, point 2).</summary>
     public IReadOnlyList<UserSubject> Subjects { get; init; } = [];
 
+    /// <summary>How many subjects may carry a mark.</summary>
+    public const int MostMarks = 500;
+
+    /// <summary>What the user changed about subjects: a name, the archives (ADR 0026, section 11).</summary>
+    public IReadOnlyList<SubjectMark> Marks { get; init; } = [];
+
     private static IReadOnlyList<string> Validate(ProjectsViewOptions value)
     {
         var problems = new List<string>();
+        if (value.Marks is null || value.Marks.Count > MostMarks
+            || value.Marks.Any(mark => mark is null || string.IsNullOrWhiteSpace(mark.Project) || string.IsNullOrWhiteSpace(mark.Key)
+                || mark.Name is { } name && (string.IsNullOrWhiteSpace(name) || name.Length > MostNameCharacters))
+            || value.Marks.Select(mark => (mark?.Project, mark?.Key)).Distinct().Count() != value.Marks.Count)
+        {
+            problems.Add($"At most {MostMarks} marked subjects, each with a project, a key of its own and a name of at most {MostNameCharacters} characters.");
+        }
+
         if (value.Subjects is null || value.Subjects.Count > MostSubjects
             || value.Subjects.Any(subject => subject is null || string.IsNullOrWhiteSpace(subject.Project) || string.IsNullOrWhiteSpace(subject.Key)
                 || string.IsNullOrWhiteSpace(subject.Name) || subject.Name.Length > MostNameCharacters)

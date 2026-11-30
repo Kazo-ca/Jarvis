@@ -596,6 +596,33 @@ public sealed partial class ConversationEngineTests
         });
     }
 
+    // ----- The thread of the project itself (ADR 0026, section 2) -----
+
+    [Test]
+    [Property(WithAgents, "yes")]
+    [Property(WithClaudeTasks, "yes")]
+    public async Task A_request_written_in_the_thread_of_the_project_goes_to_its_agent_and_a_work_asked_there_has_no_subject()
+    {
+        RegisterClockAndSearch();
+        await CreateKazoOsAsync();
+        var thread = new Kazo.Jarvis.Kernel.Conversation.ThreadAddress("kazo-os", Kazo.Jarvis.Kernel.Conversation.ThreadAddress.ProjectThread);
+
+        await Bus.PublishAsync<AssistantInput>(new TextSubmitted("Il nous reste quoi à faire ?") { Thread = thread });
+        await TurnStoredAsync();
+        var instructions = client.Calls.Single().Options?.Instructions;
+        var stored = journal.Turns.Single();
+        await Bus.PublishAsync<AssistantInput>(new TextSubmitted("Demande à Claude Code de corriger le pilote.") { Thread = thread });
+        await Eventually(() => claudeTasks!.Started.Count == 1);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(instructions, Does.Contain("Tu reçois le projet demandé").And.Contain("Nom : Kazo OS"));
+            Assert.That(instructions, Does.Contain("dans le fil du projet lui-même").And.Not.Contain("fil du sujet"));
+            Assert.That((stored.Agent, stored.Project, stored.Thread), Is.EqualTo(("Projet", "Kazo OS", thread)));
+            Assert.That((claudeTasks!.Started[0].Request.Topic, claudeTasks.Started[0].Request.Folder), Is.EqualTo(((string?)null, "/projets/kazo-os")));
+        });
+    }
+
     // ----- Spoken in the thread of a subject, and the agent chosen there (ADR 0026, sections 4 and 7) -----
 
     [Test]

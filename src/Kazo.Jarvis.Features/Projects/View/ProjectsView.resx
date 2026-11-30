@@ -270,4 +270,52 @@
   <data name="Speak_Hint" xml:space="preserve">
     <value>Speak in this thread. "For task 3, …" answers the task T3.</value>
   </data>
+  <data name="ProjectThread_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="ProjectThread_Name" xml:space="preserve">
+    <value>Thread of the project</value>
+  </data>
+  <data name="ProjectThread_Hint" xml:space="preserve">
+    <value>Write to the agent of the project…</value>
+  </data>
+  <data name="ProjectThread_Note" xml:space="preserve">
+    <value>What moves in the subjects shows here; a click on a subject opens it.</value>
+  </data>
+  <data name="ProjectThread_Empty" xml:space="preserve">
+    <value>Nothing happened in this project yet.</value>
+  </data>
+  <data name="Subject_Rename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="Subject_Rename_Name" xml:space="preserve">
+    <value>Name of the subject (empty: its own name)</value>
+  </data>
+  <data name="Subject_Rename_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Subject_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Subject_Archive" xml:space="preserve">
+    <value>Archive</value>
+  </data>
+  <data name="Subject_Restore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="Subject_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Subject_Remove_Confirm" xml:space="preserve">
+    <value>Remove this subject for good</value>
+  </data>
+  <data name="Subject_Archived" xml:space="preserve">
+    <value>In the archives</value>
+  </data>
+  <data name="Subject_Failed" xml:space="preserve">
+    <value>The change could not be saved.</value>
+  </data>
+  <data name="Archives" xml:space="preserve">
+    <value>Archives · {0}</value>
+  </data>
 </root>

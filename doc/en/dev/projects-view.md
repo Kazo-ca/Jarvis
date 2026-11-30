@@ -87,6 +87,39 @@ Work item `stage2/32-speak-in-thread` (ADR 0026, sections 4 and 7; Benoit's requ
   the agent of the project or of Jarvis, for what is written as for what is said. An agent that no longer
   exists changes nothing. The name of the agent that answered is shown before the answer.
 
+## The thread of the project
+
+Work item `stage2/33-project-thread-and-archives` (ADR 0026, section 2; Benoit's request of 30 November 2026).
+
+![The thread of a project](../../../design/screenshots/projects-thread.png)
+
+- "Open", in the "Thread of the project" block of the panel, puts the thread of the project in the centre, in
+  place of the thread of a subject. It has no band of tasks.
+- **What it shows.** The start, the wait and the end of each task of **all** the subjects of the project, each
+  line preceded by the name of its subject: a click on that name opens the subject, a click on `T3` opens the
+  task in its subject. And what was written or said to the project, with the answers.
+- **A conversation of its own.** The input, "Speak" and the choice of the agent are the same as in a subject.
+  The address is `ThreadAddress(Project, "_project")` (`ThreadAddress.ProjectThread`, kernel). The "Projet"
+  agent answers (Jarvis in General), with the folder and the memory of the project and one line that says this
+  is the thread of the project. A message written there does not show in the thread of a subject.
+- A work handed to Claude Code from this thread belongs to no subject made by hand: it takes the subject of
+  its branch, like a session started elsewhere.
+- `T3>` and "pour la tâche 3" are worth nothing here: the thread of the project has no tasks of its own.
+
+## Renaming, archiving, removing a subject
+
+Same work item (ADR 0026, section 11). Under the title of a subject:
+
+- **Rename.** Any subject that has a name (not "No subject"). The name given is kept in the settings
+  (`ProjectsViewOptions.Marks`, one `SubjectMark` per subject changed); the key of the subject, its branch and
+  its tasks do not change. An empty name gives it back its own name.
+- **Archive.** A subject with no task in progress. It leaves the active and ended subjects and is found under
+  "Archives · N", folded at the bottom of the panel; "Restore" takes it out. An archived subject whose task
+  starts again comes back by itself among the active subjects.
+- **The archives also show** the subjects that ended more than 7 days ago, which were shown nowhere any more.
+- **Remove.** Only a subject made by hand that has no task, after a second click. What was written in its
+  thread stays in the conversation, but is no longer shown in the view.
+
 ## Answering the session of a task (`T3>`)
 
 Work item `stage2/27-answer-task-session` (ADR 0026, section 4; Benoit's answers of 23 November 2026). When
@@ -230,7 +263,8 @@ To be confirmed by Benoit:
     task that was the newest when it was written.
 15. The offer is shown only in the panel of "General"; Jarvis does not say it aloud and the orb does not
     signal it.
-16. A subject made by hand cannot be renamed or removed yet (the archives are not built); a subject of a
+16. (Built in work item 33.) A subject made by hand cannot be renamed or removed yet (the archives are not
+    built); a subject of a
     project that was removed is no longer shown but stays in the settings.
 17. A Claude Code session started **by hand** keeps the subject of its branch: only the works Jarvis starts
     from a thread take the subject of that thread.
@@ -247,12 +281,20 @@ To be confirmed by Benoit:
     "Speak" button of a thread: said after "Hey Jarvis", it is an ordinary sentence.
 25. A number heard wrong (a task the subject does not have) is not refused aloud: the whole sentence goes to
     the subject.
+26. In the thread of the project, "a word of the agent when a subject moves" is the line of the task board
+    (start, wait, end), not a sentence written by a model.
+27. The agent of the project does not receive the progress of the subjects in its request: it has its tools
+    (Claude Code sessions, files) and the memory of the project.
+28. The conversations of the subjects are not copied in the thread of the project: it shows what moves, and a
+    click leads to the subject.
+29. "Archives" gathers what the user archived and the subjects that ended more than 7 days ago; only the
+    former have "Restore".
+30. A subject that has tasks cannot be removed (its tasks are those of the board): it is archived.
+31. Removing a subject does not remove what was written in its thread.
 
 ## Not built yet
 
 - The log of a session started by hand, and the files created by a command (section 5).
-- The thread of the project as a conversation with the agent of the project (section 2).
-- The archives; renaming or removing a subject (section 11).
 
 ## Not verified
 
@@ -287,6 +329,10 @@ To be confirmed by Benoit:
   (the number of the band), `AssistantStateMachineTests` (the activation carries the thread),
   `ConversationEngineAgentsTests` (spoken turn filed in the thread, task named, agent chosen) and the
   Playwright scenario "what is said from a thread".
+- Thread of the project and archives: `SubjectMarksTests` (rename, archive, remove, order in the view,
+  settings refused), `ConversationEngineAgentsTests` (request written in the thread of the project, work with
+  no subject) and two Playwright scenarios (the thread of the project; a subject renamed, archived, restored,
+  removed).
 - Log: `TaskLogTests` (order, restart, cut, mask, limit, erased with the task), `ToolNoteTests` (what is kept
   of each tool), `ClaudeTaskRunnerTests` (the lines a session writes); the Playwright scenario of the new
   subject opens the thread of the task (file `NOTES.md`, log unfolded then folded, content never shown) and the

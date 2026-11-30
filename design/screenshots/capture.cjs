@@ -101,5 +101,14 @@ await view.locator("[data-task-log] [data-log-kind='Ended']").waitFor();
 await page.locator('#jarvis-root[data-phase="Idle"]').waitFor({ timeout: 60000 });
 await view.screenshot({ path: shot('projects-task-log') });
 
+// The thread of the project (ADR 0026, section 2): what moves in its subjects, and a conversation of its own.
+await view.locator('[data-project-thread-open]').click();
+await view.locator("[data-subject-thread='_project']").waitFor();
+await view.locator('[data-thread-text]').fill('où en est le projet ?');
+await view.locator('[data-thread-send]').click();
+await view.locator("[data-thread-message='answer'][data-thread-pending='false']").last().waitFor();
+await page.locator('#jarvis-root[data-phase="Idle"]').waitFor({ timeout: 60000 });
+await view.screenshot({ path: shot('projects-thread') });
+
 await browser.close();
 })();

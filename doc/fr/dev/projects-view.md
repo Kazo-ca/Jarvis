@@ -85,6 +85,40 @@ Chantier `stage2/32-speak-in-thread` (ADR 0026, sections 4 et 7 ; demande de Ben
   projet ou de Jarvis, pour ce qui est écrit comme pour ce qui est dit. Un agent qui n'existe plus ne change
   rien. Le nom de l'agent qui a répondu est montré devant la réponse.
 
+## Le fil du projet
+
+Chantier `stage2/33-project-thread-and-archives` (ADR 0026, section 2 ; demande de Benoit du 30 novembre 2026).
+
+![Le fil d'un projet](../../../design/screenshots/projects-thread.png)
+
+- « Ouvrir », dans le bloc « Fil du projet » du panneau, met le fil du projet au centre, à la place du fil
+  d'un sujet. Il n'a pas de bande de tâches.
+- **Ce qu'on y voit.** Le début, l'attente et la fin de chaque tâche de **tous** les sujets du projet, chaque
+  ligne précédée du nom de son sujet : un clic sur ce nom ouvre le sujet, un clic sur `T3` ouvre la tâche dans
+  son sujet. Et ce qui a été écrit ou dit au projet, avec les réponses.
+- **Une conversation à lui.** La saisie, « Parler » et le choix de l'agent sont les mêmes que dans un sujet.
+  L'adresse est `ThreadAddress(Projet, "_project")` (`ThreadAddress.ProjectThread`, noyau). L'agent « Projet »
+  répond (Jarvis dans Général), avec le dossier et la mémoire du projet et une ligne qui dit qu'on est dans le
+  fil du projet. Un message écrit là ne se voit pas dans le fil d'un sujet.
+- Un travail remis à Claude Code depuis ce fil n'appartient à aucun sujet fait à la main : il prend le sujet
+  de sa branche, comme une session lancée ailleurs.
+- `T3>` et « pour la tâche 3 » ne valent rien ici : le fil du projet n'a pas de tâches à lui.
+
+## Renommer, archiver, supprimer un sujet
+
+Même chantier (ADR 0026, section 11). Sous le titre d'un sujet :
+
+- **Renommer.** Tout sujet qui a un nom (pas « Sans sujet »). Le nom donné est gardé dans les réglages
+  (`ProjectsViewOptions.Marks`, un `SubjectMark` par sujet changé) ; la clé du sujet, sa branche et ses tâches
+  ne changent pas. Un nom vide lui rend son propre nom.
+- **Archiver.** Un sujet sans tâche en cours. Il quitte les sujets actifs et terminés et se retrouve sous
+  « Archives · N », repliées en bas du panneau ; « Restaurer » l'en sort. Un sujet archivé dont une tâche
+  repart revient de lui-même dans les sujets actifs.
+- **Les archives montrent aussi** les sujets terminés depuis plus de 7 jours, qui n'étaient plus montrés
+  nulle part.
+- **Supprimer.** Seulement un sujet fait à la main qui n'a aucune tâche, après un second clic. Ce qui a été
+  écrit dans son fil reste dans la conversation, mais n'est plus montré dans la vue.
+
 ## Répondre à la session d'une tâche (`T3>`)
 
 Chantier `stage2/27-answer-task-session` (ADR 0026, section 4 ; réponses de Benoit du 23 novembre 2026).
@@ -231,8 +265,8 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
     récente au moment où il a été écrit.
 15. La proposition n'est montrée que dans le panneau de « Général » ; Jarvis ne la dit pas à voix haute et
     l'orbe ne la signale pas.
-16. Un sujet fait à la main ne se renomme pas et ne se supprime pas encore (les archives ne sont pas
-    construites) ; un sujet d'un projet supprimé n'est plus montré mais reste dans les réglages.
+16. (Construit au chantier 33.) Un sujet fait à la main ne se renomme pas et ne se supprime pas encore (les
+    archives ne sont pas construites) ; un sujet d'un projet supprimé n'est plus montré mais reste dans les réglages.
 17. Une session Claude Code lancée **à la main** garde le sujet de sa branche : seuls les travaux lancés par
     Jarvis depuis un fil prennent le sujet de ce fil.
 18. Le journal d'une tâche garde l'outil et sa cible, pas le détail du travail (ni contenu écrit, ni sortie des
@@ -249,12 +283,20 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
     « Parler » d'un fil : dit après « Hey Jarvis », c'est une phrase ordinaire.
 25. Un numéro mal entendu (une tâche que le sujet n'a pas) n'est pas refusé à voix haute : la phrase entière
     va au sujet.
+26. Dans le fil du projet, « un mot de l'agent quand un sujet avance » est la ligne du tableau des tâches
+    (début, attente, fin), pas une phrase écrite par un modèle.
+27. L'agent du projet ne reçoit pas l'avancement des sujets dans sa demande : il a ses outils (sessions Claude
+    Code, fichiers) et la mémoire du projet.
+28. Les conversations des sujets ne sont pas recopiées dans le fil du projet : on y voit ce qui avance, et un
+    clic mène au sujet.
+29. « Archives » réunit ce que l'utilisateur a archivé et les sujets terminés depuis plus de 7 jours ; seuls
+    les premiers ont « Restaurer ».
+30. Un sujet qui a des tâches ne se supprime pas (ses tâches sont celles du tableau) : il s'archive.
+31. Supprimer un sujet ne supprime pas ce qui a été écrit dans son fil.
 
 ## Pas encore construit
 
 - Le journal d'une session lancée à la main, et les fichiers créés par une commande (section 5).
-- Le fil du projet comme conversation avec l'agent du projet (section 2).
-- Les archives ; renommer ou supprimer un sujet (section 11).
 
 ## Non vérifié
 
@@ -288,6 +330,9 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
   de la bande), `AssistantStateMachineTests` (l'activation porte le fil), `ConversationEngineAgentsTests` (tour
   parlé rangé dans le fil, tâche nommée, agent choisi) et le scénario Playwright « ce qui est dit depuis un
   fil ».
+- Fil du projet et archives : `SubjectMarksTests` (renommer, archiver, supprimer, ordre dans la vue, réglages
+  refusés), `ConversationEngineAgentsTests` (demande écrite dans le fil du projet, travail sans sujet) et deux
+  scénarios Playwright (le fil du projet ; un sujet renommé, archivé, restauré, supprimé).
 - Journal : `TaskLogTests` (ordre, redémarrage, coupe, masque, limite, effacement avec la tâche),
   `ToolNoteTests` (ce qu'on garde de chaque outil), `ClaudeTaskRunnerTests` (les lignes écrites par une
   session) ; le scénario Playwright du nouveau sujet ouvre le fil de la tâche (fichier `NOTES.md`, journal
