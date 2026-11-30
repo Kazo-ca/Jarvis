@@ -5,7 +5,7 @@
 @inject IServiceProvider Services
 @inject TimeProvider Time
 @inject IStringLocalizer<ProjectsView> T
-@inject Kazo.Jarvis.Kernel.Assistant.IAssistantStateReader Assistant
+@inject KeptMessages Kept
 
 @* The projects view (ADR 0026, section 7): a rail, the panel of the project, the thread of the subject with the
    band of its tasks, and on the right the thread of the open task or a search. Everything is read from the task
@@ -255,6 +255,22 @@
                             </li>
                         }
                     }
+                    @foreach (var kept in Kept.Waiting.Where(kept => kept.Address.Project == project.Id && kept.Address.Subject == subject.Key))
+                    {
+                        <li class="pv-line pv-line-user pv-line-kept" @key="@("kept:" + kept.Id)" data-thread-kept="@kept.Id">
+                            <span class="pv-time">@Clock(kept.At)</span>
+                            <span class="pv-who pv-who-user">@T["You"]</span>
+                            <span class="pv-text">
+                                @if (kept.Address.TaskLabel is { } label)
+                                {
+                                    <span class="pv-tag">@label</span>
+                                }
+                                @kept.Text
+                                <span class="pv-kept-note">@T["Kept_Note"]</span>
+                                <button type="button" class="pv-link" data-thread-kept-remove @onclick="() => Kept.Remove(kept.Id)">@T["Kept_Remove"]</button>
+                            </span>
+                        </li>
+                    }
                 </ol>
                 @if (threads is null)
                 {
@@ -429,6 +445,7 @@
 
         Board.Changed += OnChanged;
         State.Changed += OnChanged;
+        Kept.Changed += OnChanged;
         if (catalog is not null)
         {
             catalog.Changed += OnChanged;
@@ -444,6 +461,7 @@
         watching?.Dispose();
         Board.Changed -= OnChanged;
         State.Changed -= OnChanged;
+        Kept.Changed -= OnChanged;
         if (taskLog is not null)
         {
             taskLog.Changed -= OnLogChanged;
@@ -632,17 +650,16 @@
             text = answer.Text;
         }
 
-        if (Assistant.Current.Phase != Kazo.Jarvis.Kernel.Assistant.AssistantPhase.Idle)
+        // The state machine takes a text only at rest: while Jarvis is busy the message waits and is sent after.
+        var address = new Kazo.Jarvis.Kernel.Conversation.ThreadAddress(project.Id, subject.Key, step?.Task.Id, step?.Label, step?.Task.Title);
+        if (await Kept.SendAsync(address, text) == KeptOutcome.Full)
         {
-            // The state machine takes a text only at rest: the draft is kept.
-            problem = T["Write_Busy"];
+            problem = T["Write_Full", KeptMessages.Most];
             return;
         }
 
         problem = null;
         draft = string.Empty;
-        var address = new Kazo.Jarvis.Kernel.Conversation.ThreadAddress(project.Id, subject.Key, step?.Task.Id, step?.Label, step?.Task.Title);
-        await Bus.PublishAsync<Kazo.Jarvis.Kernel.Messages.Assistant.AssistantInput>(new Kazo.Jarvis.Kernel.Messages.Assistant.TextSubmitted(text) { Thread = address });
     }
 
     // A new project is made on the page of the projects (ADR 0025): the view only leads there.

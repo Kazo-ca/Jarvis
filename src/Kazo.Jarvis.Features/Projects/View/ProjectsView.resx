@@ -159,9 +159,6 @@
   <data name="Write_NoTask" xml:space="preserve">
     <value>This subject has no task {0}.</value>
   </data>
-  <data name="Write_Busy" xml:space="preserve">
-    <value>Jarvis is busy: send again when it is at rest.</value>
-  </data>
   <data name="TaskMessages" xml:space="preserve">
     <value>Messages of the task</value>
   </data>
@@ -245,5 +242,14 @@
   </data>
   <data name="Log_Ended_Abandoned" xml:space="preserve">
     <value>Session stopped</value>
+  </data>
+  <data name="Write_Full" xml:space="preserve">
+    <value>{0} messages already wait for Jarvis to be done: this one is not taken.</value>
+  </data>
+  <data name="Kept_Note" xml:space="preserve">
+    <value>waiting: sent as soon as Jarvis is done</value>
+  </data>
+  <data name="Kept_Remove" xml:space="preserve">
+    <value>Take back</value>
   </data>
 </root>

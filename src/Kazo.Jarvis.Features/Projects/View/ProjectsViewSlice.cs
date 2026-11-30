@@ -23,6 +23,14 @@ public static class ProjectsViewSlice
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<ProjectsViewState>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<ProjectsViewRequested>, ProjectsViewOpener>());
+        if (!services.Any(known => known.ServiceType == typeof(KeptMessages)))
+        {
+            // The messages written while Jarvis is busy: sent when it is back at rest.
+            services.AddSingleton<KeptMessages>();
+            services.AddSingleton<IEventHandler<Kazo.Jarvis.Kernel.Messages.Assistant.AssistantStateChanged>>(provider => provider.GetRequiredService<KeptMessages>());
+            services.AddSingleton<IEventHandler<Kazo.Jarvis.Kernel.Messages.Assistant.TurnStarted>>(provider => provider.GetRequiredService<KeptMessages>());
+        }
+
         if (!services.Any(known => known.ImplementationInstance is SettingsPage { Key: PageKey }))
         {
             // Right after the « Projets » page (18): when Jarvis offers to make a project of a subject.

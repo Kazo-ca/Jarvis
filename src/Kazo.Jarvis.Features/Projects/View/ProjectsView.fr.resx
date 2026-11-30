@@ -159,9 +159,6 @@
   <data name="Write_NoTask" xml:space="preserve">
     <value>Ce sujet n'a pas de tâche {0}.</value>
   </data>
-  <data name="Write_Busy" xml:space="preserve">
-    <value>Jarvis est occupé : renvoyez quand il est au repos.</value>
-  </data>
   <data name="TaskMessages" xml:space="preserve">
     <value>Messages de la tâche</value>
   </data>
@@ -245,5 +242,14 @@
   </data>
   <data name="Log_Ended_Abandoned" xml:space="preserve">
     <value>Session arrêtée</value>
+  </data>
+  <data name="Write_Full" xml:space="preserve">
+    <value>{0} messages attendent déjà que Jarvis ait fini : celui-ci n'est pas pris.</value>
+  </data>
+  <data name="Kept_Note" xml:space="preserve">
+    <value>en attente : envoyé dès que Jarvis a fini</value>
+  </data>
+  <data name="Kept_Remove" xml:space="preserve">
+    <value>Retirer</value>
   </data>
 </root>
