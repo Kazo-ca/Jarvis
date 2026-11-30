@@ -551,3 +551,13 @@
     font-size: 0.8rem;
     color: var(--jarvis-amber);
 }
+
+.pv-input-agent {
+    flex: 0 1 13rem;
+    min-width: 0;
+    padding: 0.45rem 0.4rem;
+    border: 1px solid var(--jarvis-line-strong);
+    background: var(--jarvis-input);
+    color: inherit;
+    font: inherit;
+}

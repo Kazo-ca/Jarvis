@@ -10,7 +10,14 @@ namespace Kazo.Jarvis.Kernel.Conversation;
 /// <param name="Task">The task the message answers (<c>T3&gt;</c>), or <see langword="null"/>.</param>
 /// <param name="TaskLabel">The label of that task when the message was written: <c>T3</c>.</param>
 /// <param name="TaskTitle">The title of that task, told to the agent that answers.</param>
-public sealed record ThreadAddress(string Project, string Subject, string? Task = null, string? TaskLabel = null, string? TaskTitle = null);
+public sealed record ThreadAddress(string Project, string Subject, string? Task = null, string? TaskLabel = null, string? TaskTitle = null)
+{
+    /// <summary>
+    /// The agent the user chose in the thread to answer (ADR 0026, section 7; ADR 0025, section 4);
+    /// <see langword="null"/> for the agent of the thread: « Projet » in a project, Jarvis in the built-in one.
+    /// </summary>
+    public string? Agent { get; init; }
+}
 
 /// <summary>An exchange written in the thread of a subject.</summary>
 /// <param name="Key">The key of the turn in the conversation.</param>

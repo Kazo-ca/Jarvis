@@ -30,7 +30,14 @@ public enum ActivationSource
 
 /// <summary>Wake word, hotkey or click: starts listening, cancels it, or interrupts Jarvis.</summary>
 /// <param name="Source">Who asked.</param>
-public sealed record ActivationRequested(ActivationSource Source) : AssistantInput;
+public sealed record ActivationRequested(ActivationSource Source) : AssistantInput
+{
+    /// <summary>
+    /// The thread of a subject the user speaks in (ADR 0026, sections 4 and 7): the turn that starts carries it,
+    /// like a text written there. <see langword="null"/> for the wake word, the hotkey and the orb.
+    /// </summary>
+    public Kazo.Jarvis.Kernel.Conversation.ThreadAddress? Thread { get; init; }
+}
 
 /// <summary>A text sent from the conversation window: a new turn without the microphone.</summary>
 /// <param name="Text">The request as typed.</param>

@@ -258,4 +258,16 @@
   <data name="Log_NotHandedOver" xml:space="preserve">
     <value>Réponse non remise : {0}</value>
   </data>
+  <data name="Agent_Label" xml:space="preserve">
+    <value>Qui répond</value>
+  </data>
+  <data name="Agent_OfThread" xml:space="preserve">
+    <value>Agent du fil</value>
+  </data>
+  <data name="Speak" xml:space="preserve">
+    <value>Parler</value>
+  </data>
+  <data name="Speak_Hint" xml:space="preserve">
+    <value>Parler dans ce fil. « Pour la tâche 3, … » répond à la tâche T3.</value>
+  </data>
 </root>

@@ -385,6 +385,40 @@ public sealed class ProjectsViewTests : PageTest
         await Expect(Settings.Locator("[data-offer-settings-problem]")).ToHaveCountAsync(0);
     }
 
+    // Work item stage2/32-speak-in-thread: the microphone of a thread and the agent chosen there (ADR 0026, section 4).
+    [Test]
+    public async Task What_is_said_from_a_thread_is_written_there_for_the_task_named_and_the_agent_chosen_answers()
+    {
+        await PressAsync("#hand-session-work");
+        await Orb.DblClickAsync();
+        await View.Locator($"[data-rail='{General}']").ClickAsync();
+        await View.Locator("[data-subject='kazo-bar']").ClickAsync();
+        var requests = View.Locator("[data-thread-message='request']");
+        var answers = View.Locator("[data-thread-message='answer']");
+        var before = await requests.CountAsync();
+        var label = await HandStep.GetAttributeAsync("data-step");
+
+        // The agent chosen answers what is written in the thread.
+        await View.Locator("[data-thread-agent]").SelectOptionAsync("web");
+        await View.Locator("[data-thread-text]").FillAsync("où en est le pied de page ?");
+        await View.Locator("[data-thread-send]").ClickAsync();
+        await Expect(requests).ToHaveCountAsync(before + 1);
+        await Expect(answers.Last).ToHaveAttributeAsync("data-thread-pending", "false", new() { Timeout = 20_000 });
+        await Expect(answers.Last.Locator(".pv-who")).ToHaveTextAsync("Web");
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Idle", new() { Timeout = 20_000 });
+
+        // The microphone of the thread: Jarvis listens, and what is said goes to the thread, for the task named.
+        await View.Locator("[data-thread-speak]").ClickAsync();
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Listening");
+        await Page.Locator("#phrase-text").FillAsync($"For task {label![1..]}, yes, do it like that", new() { Force = true });
+        await Page.Locator("#say-text").DispatchEventAsync("click");
+        await Expect(requests).ToHaveCountAsync(before + 2, new() { Timeout = 20_000 });
+        await Expect(requests.Last.Locator("[data-thread-tag]")).ToHaveTextAsync(label);
+        await Expect(requests.Last).ToContainTextAsync("yes, do it like that");
+        await Expect(requests.Last).Not.ToContainTextAsync("For task");
+        await Expect(answers.Last).ToHaveAttributeAsync("data-thread-pending", "false", new() { Timeout = 20_000 });
+    }
+
     // A message written while Jarvis speaks (the end of a session is announced) waits and is sent by itself.
     private async Task WriteAsync(string message)
     {

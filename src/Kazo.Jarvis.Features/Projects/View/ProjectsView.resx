@@ -258,4 +258,16 @@
   <data name="Log_NotHandedOver" xml:space="preserve">
     <value>Answer not handed over: {0}</value>
   </data>
+  <data name="Agent_Label" xml:space="preserve">
+    <value>Who answers</value>
+  </data>
+  <data name="Agent_OfThread" xml:space="preserve">
+    <value>Agent of the thread</value>
+  </data>
+  <data name="Speak" xml:space="preserve">
+    <value>Speak</value>
+  </data>
+  <data name="Speak_Hint" xml:space="preserve">
+    <value>Speak in this thread. "For task 3, …" answers the task T3.</value>
+  </data>
 </root>
