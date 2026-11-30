@@ -76,3 +76,40 @@ jobs:
           name: test-results
           path: TestResults/
           retention-days: 7
+
+  # The Android host (ADR 0028, section 6): not in the main build, which has no Android SDK. The runner has one; the
+  # maui-android workload is installed here. The debug APK is kept so it can be installed on a phone or an emulator.
+  android:
+    name: Build the Android app
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET (version from global.json)
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Set up Java 17 (Android build tools)
+        uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: '17'
+
+      - name: Install the MAUI Android workload
+        run: dotnet workload install maui-android
+
+      - name: Build the debug APK
+        run: dotnet build src/Kazo.Jarvis.Mobile/Kazo.Jarvis.Mobile.csproj --configuration Debug
+
+      - name: Keep the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: kazo-jarvis-android-debug
+          path: src/Kazo.Jarvis.Mobile/bin/Debug/net10.0-android/*-Signed.apk
+          if-no-files-found: error
+          retention-days: 14

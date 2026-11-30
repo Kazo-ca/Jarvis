@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Link_Stopped" xml:space="preserve"><value>Not connected</value></data>
+  <data name="Link_Connecting" xml:space="preserve"><value>Connecting to the PC…</value></data>
+  <data name="Link_Connected" xml:space="preserve"><value>Connected to the PC</value></data>
+  <data name="Link_Reconnecting" xml:space="preserve"><value>Link lost, reconnecting…</value></data>
+  <data name="Link_Unreachable" xml:space="preserve"><value>PC unreachable, trying again</value></data>
+  <data name="Placeholder" xml:space="preserve"><value>Write to Jarvis</value></data>
+  <data name="Send" xml:space="preserve"><value>Send</value></data>
+  <data name="Refused" xml:space="preserve"><value>The PC did not take the text. It is still in the field.</value></data>
+</root>

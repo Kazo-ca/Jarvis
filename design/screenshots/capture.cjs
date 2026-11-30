@@ -101,5 +101,16 @@ await view.locator("[data-task-log] [data-log-kind='Ended']").waitFor();
 await page.locator('#jarvis-root[data-phase="Idle"]').waitFor({ timeout: 60000 });
 await view.screenshot({ path: shot('projects-task-log') });
 
+// The phone (ADR 0028): the /mobile page in a phone-sized window, linked to this host, after a typed text.
+const phone = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await phone.goto(base + '/mobile');
+await phone.locator('[data-phone-home][data-link-status="Connected"]').waitFor({ timeout: 30000 });
+await page.locator('#jarvis-root[data-phase="Idle"]').waitFor({ timeout: 60000 });
+await phone.locator('[data-phone-text]').fill('Good evening, Jarvis.');
+await phone.locator('[data-phone-send]').click();
+await phone.locator('[data-phone-answer]').last().waitFor({ timeout: 60000 });
+await phone.waitForTimeout(500);
+await phone.screenshot({ path: shot('phone') });
+
 await browser.close();
 })();

@@ -1,0 +1,8 @@
+@page "/mobile"
+@rendermode InteractiveServer
+@using Kazo.Jarvis.Mobile.UI.Mobile.Home
+
+@* The phone in a browser (ADR 0028, section 4): the same component as the MAUI host, linked to the simulated Jarvis
+   of this host through the real SignalR link and hub. The tests open it in a phone-sized window. *@
+<PageTitle>Kazo.Jarvis (mobile)</PageTitle>
+<PhoneHome />
