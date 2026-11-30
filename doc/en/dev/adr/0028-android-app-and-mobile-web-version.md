@@ -2,8 +2,9 @@
 
 ## Status
 
-Proposed on 2026-11-30 (work item `stage4/adr-0028-android-app`). Written from the recommendations of the six
-questions asked to Benoit the same day; his answers may change sections 1 to 6.
+Accepted by Benoit on 2026-11-30 (work item `stage4/adr-0028-android-app`): his answer "I agree with your
+recommendations" to the six questions asked the same day takes sections 1 to 7 as written. Points marked
+"provisional" are application choices he may change.
 
 - **Source:** Benoit's message of 2026-11-30 (in French): start the Android project; reuse the Blazor
   components when possible; if a mobile version is needed, make another `RazorClassLibrary`; have a web
@@ -121,8 +122,8 @@ emulator, then, probably in v2, as a feature served by the PC to the phone's bro
 
 ### 7. Branch and first work item
 
-- Series `stage4`, branch `stage4/base`. **Provisional:** it starts from `main` once `stage2/base` is merged
-  into `main` (question 6 asked to Benoit).
+- Series `stage4`, branch `stage4/base`. It starts from `main` once `stage2/base` is merged into `main`, through
+  a PR Benoit allows the agent to merge (answer to question 6).
 - First work item: the three projects, the MAUI host that starts and shows the orb, the `/mobile` pages with
   the orb fed by the link and sending a text to the PC, the architecture test of section 1, the Android CI job.
 

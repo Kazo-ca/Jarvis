@@ -2,8 +2,9 @@
 
 ## Statut
 
-Proposé le 2026-11-30 (chantier `stage4/adr-0028-android-app`). Écrit d'après les recommandations des six
-questions posées à Benoit le même jour ; ses réponses peuvent changer les sections 1 à 6.
+Accepté par Benoit le 2026-11-30 (chantier `stage4/adr-0028-android-app`) : sa réponse « je suis d'accord avec
+tes recommandations » aux six questions posées le même jour prend les sections 1 à 7 telles qu'écrites. Les
+points marqués « provisoire » sont des choix d'application qu'il peut changer.
 
 - **Source :** message de Benoit du 2026-11-30 : « Commencer le projet android. On doit s'assurer de
   réutiliser les components Blazor quand on le peut. Si une version mobile est nécessaire, faire une autre
@@ -126,8 +127,8 @@ téléphone.
 
 ### 7. Branche et premier chantier
 
-- Série `stage4`, branche `stage4/base`. **Provisoire :** elle part de `main` une fois `stage2/base` fusionnée
-  dans `main` (question 6 posée à Benoit).
+- Série `stage4`, branche `stage4/base`. Elle part de `main` une fois `stage2/base` fusionnée dans `main`, par
+  une PR que Benoit permet à l'agent de fusionner (réponse à la question 6).
 - Premier chantier : les trois projets, l'hôte MAUI qui démarre et affiche l'orbe, les pages `/mobile` avec
   l'orbe nourrie par le lien et l'envoi d'un texte au PC, le test d'architecture de la section 1, la tâche CI
   Android.
