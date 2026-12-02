@@ -282,6 +282,21 @@ Choix provisoires : le nom vide prend celui de la session Windows ; une heure de
 d'heure ; la pastille de l'agent porte le nom du projet, parce qu'un seul agent « Projet » sert tous les
 projets (ADR 0025).
 
+## La colonne de droite
+
+Chantier 39, d'après la maquette 3.
+
+- **Fil d'une tâche.** Un en-tête (« Fil de la tâche », « × Fermer », le titre, l'état coloré), puis une carte
+  par partie : résumé, sous-tâches, fichiers (avec leur nombre), messages de la tâche, journal, dossier. Le
+  pied reste en bas de la colonne : « Journal complet » et « ↩ Retour au sujet ».
+- **Retrouver.** Quand aucune tâche n'est ouverte : le champ, quatre filtres (Tout, En cours, En attente,
+  Terminées), puis les résultats rangés par jour, chacun avec son point de couleur et son heure. Ctrl+K y
+  mène depuis toute la vue, et referme d'abord le fil d'une tâche.
+
+Choix provisoires : la maquette 4 ne montre pas de colonne de droite quand aucune tâche n'est ouverte ; on
+garde « Retrouver » à cet endroit, parce que la recherche n'a pas d'autre place. Ctrl+K est écouté par la vue
+elle-même, pas par Windows : il faut que la vue ait le focus.
+
 ## Tranche `Projects/View`
 
 | Fichier | Rôle |

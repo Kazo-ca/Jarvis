@@ -280,6 +280,20 @@ Provisional choices: a blank name takes the one of the Windows session; an hour 
 the pill of the agent carries the name of the project, because a single "Project" agent serves every project
 (ADR 0025).
 
+## The right column
+
+Work item 39, after mock-up 3.
+
+- **Thread of a task.** A header ("Thread of the task", "× Close", the title, the coloured state), then one
+  card per part: summary, sub-tasks, files (with their count), messages of the task, log, folder. The foot
+  stays at the bottom of the column: "Full log" and "↩ Back to the subject".
+- **Find.** When no task is open: the field, four filters (All, In progress, Waiting, Done), then the results
+  day by day, each with its coloured dot and its time. Ctrl+K leads there from the whole view, and closes the
+  thread of a task first.
+
+Provisional choices: mock-up 4 shows no right column when no task is open; "Find" stays there, because the
+search has no other place. Ctrl+K is heard by the view itself, not by Windows: the view must have the focus.
+
 ## Slice `Projects/View`
 
 | File | Role |

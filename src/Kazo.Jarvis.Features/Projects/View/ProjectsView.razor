@@ -11,7 +11,7 @@
    band of its tasks, and on the right the thread of the open task or a search. Everything is read from the task
    board and the catalog of projects. A message written in the thread of a subject is a typed request that
    carries the address of the thread (section 4): the conversation answers it and keeps it. *@
-<div class="pv-shell">
+<div class="pv-shell" tabindex="-1" @onkeydown="OnKeyAsync">
 <ProjectsStatusBar WindowKey="@ProjectsViewOpener.DialogKey" Projects="@overview.Projects.Count(project => !project.General)" />
 <div class="pv" data-projects-view data-projects-rail="@State.Rail">
     <nav class="pv-rail" aria-label="@T["RailLabel"]">
@@ -416,93 +416,131 @@
         <aside class="pv-side">
             @if (opened is not null)
             {
-                <div data-task-thread="@opened.Task.Id">
-                    <p class="pv-label">@T["TaskThread"] <button type="button" class="pv-link" data-task-close @onclick="() => State.Open(null)">@T["BackToSubject"]</button></p>
-                    <h3 class="pv-side-title">@opened.Label · @opened.Task.Title</h3>
-                    <p class="pv-side-status" data-task-status>@T["Status_" + opened.Task.Status] · @Worker(opened.Task) · @Duration(opened.Task)</p>
+                var lines = LogOf(opened.Task);
+                <div class="pv-task" data-task-thread="@opened.Task.Id">
+                    <header class="pv-task-head">
+                        <p class="pv-label pv-card-head">
+                            <span>@T["TaskThread"]</span>
+                            <button type="button" class="pv-link pv-task-x" data-task-close @onclick="() => State.Open(null)">× @T["Close"]</button>
+                        </p>
+                        <h3 class="pv-side-title">@opened.Label · @opened.Task.Title</h3>
+                        <p class="pv-side-status" data-task-status data-step-kind="@opened.Kind" data-step-amber="@Flag(opened.Waits)">@Mark(opened.Kind) @T["Status_" + opened.Task.Status] · @Worker(opened.Task) · @Duration(opened.Task)</p>
+                    </header>
                     @if (!string.IsNullOrWhiteSpace(opened.Task.Summary))
                     {
-                        <p class="pv-label">@T["Summary"]</p>
-                        <p class="pv-side-text" data-task-summary>@opened.Task.Summary</p>
+                        <section class="pv-side-card">
+                            <p class="pv-label">@T["Summary"]</p>
+                            <p class="pv-side-text" data-task-summary>@opened.Task.Summary</p>
+                        </section>
                     }
                     @if (opened.SubTasks.Count > 0)
                     {
-                        <p class="pv-label">@T["SubTasks"]</p>
-                        <ul class="pv-side-list" data-task-subtasks>
-                            @foreach (var child in opened.SubTasks)
-                            {
-                                <li @key="child.Id"><i class="pv-dot" data-dot="@Dot(child)"></i>@child.Title · @T["Status_" + child.Status]</li>
-                            }
-                        </ul>
-                    }
-                    @if (Messages(project, subject).Where(message => message.Address.Task == opened.Task.Id).ToList() is { Count: > 0 } said)
-                    {
-                        <p class="pv-label">@T["TaskMessages"]</p>
-                        <ul class="pv-side-list" data-task-messages>
-                            @foreach (var message in said)
-                            {
-                                <li @key="message.Key">@Clock(message.At) · @UserName() : @message.Request</li>
-                                @if (message.Answer.Length > 0)
+                        <section class="pv-side-card">
+                            <p class="pv-label">@T["SubTasks"]</p>
+                            <ul class="pv-side-list" data-task-subtasks>
+                                @foreach (var child in opened.SubTasks)
                                 {
-                                    <li @key="@("answer:" + message.Key)">@(message.Agent ?? "Jarvis") : @message.Answer</li>
+                                    <li @key="child.Id"><i class="pv-dot" data-dot="@Dot(child)"></i>@child.Title · @T["Status_" + child.Status]</li>
                                 }
-                            }
-                        </ul>
+                            </ul>
+                        </section>
                     }
-                    @if (LogOf(opened.Task) is { Count: > 0 } lines)
+                    @if (Files(lines, opened.Task) is { Count: > 0 } files)
                     {
-                        @if (Files(lines, opened.Task) is { Count: > 0 } files)
-                        {
-                            <p class="pv-label">@T["Files"]</p>
+                        <section class="pv-side-card">
+                            <p class="pv-label">@T["Files_Count", files.Count]</p>
                             <ul class="pv-side-list" data-task-files>
                                 @foreach (var file in files)
                                 {
                                     <li @key="file" class="pv-file">@file</li>
                                 }
                             </ul>
-                        }
-                        <p class="pv-label">
-                            @T["Log"]
-                            <button type="button" class="pv-link" data-task-log-toggle aria-expanded="@Flag(fullLog)" @onclick="() => fullLog = !fullLog">@T[fullLog ? "Log_Hide" : "Log_Show", lines.Count]</button>
-                        </p>
-                        @if (fullLog)
-                        {
+                        </section>
+                    }
+                    @if (Messages(project, subject!).Where(message => message.Address.Task == opened.Task.Id).ToList() is { Count: > 0 } said)
+                    {
+                        <section class="pv-side-card">
+                            <p class="pv-label">@T["TaskMessages"]</p>
+                            <ul class="pv-side-list pv-said" data-task-messages>
+                                @foreach (var message in said)
+                                {
+                                    <li @key="message.Key"><span class="pv-time">@Clock(message.At)</span><span class="pv-who pv-who-user">@UserName()</span><span>@message.Request</span></li>
+                                    @if (message.Answer.Length > 0)
+                                    {
+                                        <li @key="@("answer:" + message.Key)"><span class="pv-time"></span><span class="pv-who">@(message.Agent ?? "Jarvis")</span><span>@message.Answer</span></li>
+                                    }
+                                }
+                            </ul>
+                        </section>
+                    }
+                    @if (lines.Count > 0 && fullLog)
+                    {
+                        <section class="pv-side-card">
+                            <p class="pv-label">@T["Log"]</p>
                             <ol class="pv-side-list pv-log" data-task-log>
                                 @foreach (var (line, index) in lines.Select((line, index) => (line, index)))
                                 {
                                     <li @key="index" data-log-kind="@line.Kind">@Clock(line.At) · @Sentence(line)</li>
                                 }
                             </ol>
-                        }
+                        </section>
                     }
-                    else if (opened.Task.Operator.Account == TaskOperator.ClaudeCode)
+                    else if (lines.Count == 0 && opened.Task.Operator.Account == TaskOperator.ClaudeCode)
                     {
-                        <p class="pv-label">@T["Log"]</p>
-                        <p class="pv-side-text" data-task-log-none>@T["Log_None"]</p>
+                        <section class="pv-side-card">
+                            <p class="pv-label">@T["Log"]</p>
+                            <p class="pv-side-text" data-task-log-none>@T["Log_None"]</p>
+                        </section>
                     }
                     @if (opened.Task.Folder is { } folder)
                     {
-                        <p class="pv-label">@T["Folder"]</p>
-                        <p class="pv-side-text">@folder</p>
+                        <section class="pv-side-card">
+                            <p class="pv-label">@T["Folder"]</p>
+                            <p class="pv-side-text pv-file">@folder</p>
+                        </section>
                     }
+                    @* The foot of the thread stays at the bottom of the column, like the one of the panel. *@
+                    <footer class="pv-panel-foot">
+                        <p class="pv-foot-links">
+                            @if (lines.Count > 0)
+                            {
+                                <button type="button" class="pv-link" data-task-log-toggle aria-expanded="@Flag(fullLog)" @onclick="() => fullLog = !fullLog">@T[fullLog ? "Log_Hide" : "Log_Show", lines.Count] ▸</button>
+                            }
+                            <button type="button" class="pv-link" data-task-back @onclick="() => State.Open(null)">↩ @T["BackToSubject"]</button>
+                        </p>
+                    </footer>
                 </div>
             }
             else
             {
-                <div data-projects-find>
-                    <label class="pv-label" for="pv-find">@T["Find"]</label>
-                    <input id="pv-find" class="pv-find" type="search" placeholder="@T["Find_Hint", NameOf(project)]" @bind="find" @bind:event="oninput" />
-                    <ul class="pv-list">
-                        @foreach (var hit in Found(project))
+                <div class="pv-finder" data-projects-find>
+                    <label class="pv-label pv-card-head" for="pv-find"><span>@T["Find"]</span><kbd class="pv-kbd">Ctrl K</kbd></label>
+                    <input id="pv-find" class="pv-find" type="search" placeholder="@T["Find_Hint", NameOf(project)]" @ref="findBox" @bind="find" @bind:event="oninput" />
+                    <p class="pv-filters" data-find-filters>
+                        @foreach (var filter in FindFilters)
                         {
-                            <li @key="hit.Step.Task.Id">
-                                <button type="button" class="pv-row" data-find-hit="@hit.Step.Task.Id" @onclick="() => State.Show(project.Id, hit.Subject.Key, hit.Step.Task.Id)">
-                                    <span class="pv-row-title">@hit.Step.Label · @hit.Step.Task.Title</span>
-                                    <span class="pv-row-note">@NameOf(hit.Subject) · @T["Status_" + hit.Step.Task.Status]</span>
-                                </button>
-                            </li>
+                            <button type="button" class="pv-filter" @key="filter" data-find-filter="@filter" aria-pressed="@Flag(findFilter == filter)" @onclick="() => findFilter = filter">@T["Find_" + filter]</button>
                         }
-                    </ul>
+                    </p>
+                    @foreach (var day in Found(project).GroupBy(hit => Day(hit.Step.Task.UpdatedAt)))
+                    {
+                        <p class="pv-gap" @key="@("day:" + day.Key)" data-find-day>— @day.Key —</p>
+                        <ul class="pv-list" @key="@("hits:" + day.Key)">
+                            @foreach (var hit in day)
+                            {
+                                <li @key="hit.Step.Task.Id">
+                                    <button type="button" class="pv-row @(hit.Step.Waits ? "pv-amber" : null)" data-find-hit="@hit.Step.Task.Id" @onclick="() => State.Show(project.Id, hit.Subject.Key, hit.Step.Task.Id)">
+                                        <span class="pv-row-title"><i class="pv-dot" data-dot="@Dot(hit.Step.Task)"></i>@hit.Step.Label · @hit.Step.Task.Title</span>
+                                        <span class="pv-row-note">@Clock(hit.Step.Task.UpdatedAt) · @NameOf(hit.Subject) · @T["Status_" + hit.Step.Task.Status]</span>
+                                    </button>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    @if (!Found(project).Any())
+                    {
+                        <p class="pv-note" data-find-none>@T["Find_None"]</p>
+                    }
                 </div>
             }
         </aside>
@@ -973,11 +1011,51 @@
     private static IEnumerable<TaskStep> Running(ProjectBoard project) =>
         project.Subjects.SelectMany(subject => subject.Steps).Where(step => step.Kind == StepKind.Active).Take(3);
 
+    private static readonly string[] FindFilters = ["All", "Active", "Waiting", "Done"];
+    private string findFilter = "All";
+    private ElementReference findBox;
+    private bool focusFind;
+
+    // Ctrl+K leads to « Retrouver » from anywhere in the view; a task thread that covers it is closed first.
+    private Task OnKeyAsync(KeyboardEventArgs key)
+    {
+        if (key.CtrlKey && string.Equals(key.Key, "k", StringComparison.OrdinalIgnoreCase) && Selected is not null)
+        {
+            focusFind = true;
+            State.Open(null);
+            StateHasChanged();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusFind && findBox.Context is not null)
+        {
+            focusFind = false;
+            await findBox.FocusAsync();
+        }
+    }
+
+    private string Day(DateTimeOffset moment) =>
+        TimeZoneInfo.ConvertTime(moment, Time.LocalTimeZone).ToString("ddd d MMM", System.Globalization.CultureInfo.CurrentCulture);
+
+    private bool Filtered(TaskStep step) => findFilter switch
+    {
+        "Active" => step.Kind == StepKind.Active && !step.Waits,
+        "Waiting" => step.Waits,
+        "Done" => step.Kind == StepKind.Done,
+        _ => true,
+    };
+
     private IEnumerable<(SubjectBoard Subject, TaskStep Step)> Found(ProjectBoard project)
     {
         var words = find.Trim();
         return project.Subjects
             .SelectMany(subject => subject.Steps.Select(step => (subject, step)))
+            .Where(item => Filtered(item.step))
             .Where(item => words.Length == 0
                 || item.step.Task.Title.Contains(words, StringComparison.CurrentCultureIgnoreCase)
                 || item.step.Task.Summary?.Contains(words, StringComparison.CurrentCultureIgnoreCase) == true)
