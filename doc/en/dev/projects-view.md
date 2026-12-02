@@ -294,6 +294,26 @@ Work item 39, after mock-up 3.
 Provisional choices: mock-up 4 shows no right column when no task is open; "Find" stays there, because the
 search has no other place. Ctrl+K is heard by the view itself, not by Windows: the view must have the focus.
 
+## All projects and To handle
+
+Work item 40, after mock-up 2.
+
+- **All projects.** Each card carries the sign of the project (its two letters), its name, its folder, pills
+  (what waits in amber, what is in progress, what is done), the tasks in progress with one square per
+  sub-task, then "Thread" with the time and the last sentence. A sort by activity or by name; "General" stays
+  last. The card of a folder with no project has the buttons "Assign to a project" and "Make a project"; a
+  dashed card makes a "New project". The three lead to the "Projects" page.
+- **To handle.** The right column of "All projects", and the page of the rail: one card per task that waits,
+  with its state, since when, its project and its subject, and "See" which opens its thread.
+- **Offer of General.** The card of the panel carries the header "Jarvis suggests".
+- **Days.** The days (status bar, thread, Find) are written in the language of the assistant.
+- **Captures.** `design/screenshots/capture.cjs` switches to French, gives the user a name and adds two
+  projects before taking the pictures.
+
+Not done: "Allow" and "Refuse" right on a card of "To handle" (they are on the panel of the fan and in the
+confirmation window); the large card of the offer in the thread of the subject (mock-up 4), the offer stays
+in the panel; the errors in "To handle", the view only knows what waits.
+
 ## Slice `Projects/View`
 
 | File | Role |

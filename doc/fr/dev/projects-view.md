@@ -297,6 +297,28 @@ Choix provisoires : la maquette 4 ne montre pas de colonne de droite quand aucun
 garde « Retrouver » à cet endroit, parce que la recherche n'a pas d'autre place. Ctrl+K est écouté par la vue
 elle-même, pas par Windows : il faut que la vue ait le focus.
 
+## Tous les projets et À traiter
+
+Chantier 40, d'après la maquette 2.
+
+- **Tous les projets.** Chaque carte porte le pictogramme du projet (ses deux lettres), son nom, son dossier,
+  des pastilles (ce qui attend en ambre, ce qui est en cours, ce qui est terminé), les tâches en cours avec un
+  carré par sous-tâche, puis « Fil » avec l'heure et la dernière phrase. Un tri par activité ou par nom ;
+  « Général » reste le dernier. La carte d'un dossier sans projet a les boutons « Assigner à un projet » et
+  « Créer un projet » ; une carte en pointillé fait un « Nouveau projet ». Les trois mènent à la page
+  « Projets ».
+- **À traiter.** La colonne de droite de « Tous les projets », et la page du rail : une carte par tâche qui
+  attend, avec son état, depuis quand, son projet et son sujet, et « Voir » qui ouvre son fil.
+- **Proposition de Général.** La carte du panneau porte l'en-tête « Jarvis propose ».
+- **Jours.** Les jours (barre d'état, fil, Retrouver) sont écrits dans la langue de l'assistant.
+- **Captures.** `design/screenshots/capture.cjs` passe en français, donne un nom à l'utilisateur et ajoute
+  deux projets avant de prendre les images.
+
+Pas fait : « Autoriser » et « Refuser » directement sur une carte d'« À traiter » (ils sont sur le panneau de
+l'éventail et dans la fenêtre de confirmation) ; la grande carte de la proposition dans le fil du sujet
+(maquette 4), la proposition reste dans le panneau ; les erreurs dans « À traiter », la vue ne connaît que ce
+qui attend.
+
 ## Tranche `Projects/View`
 
 | Fichier | Rôle |

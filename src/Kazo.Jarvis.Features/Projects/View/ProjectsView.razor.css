@@ -1060,3 +1060,234 @@
     min-height: 6rem;
     overflow-y: auto;
 }
+
+/* Work item 40: « Tous les projets » keeps the right column for what waits (mock-up 2). */
+.pv-wide[data-projects-all] {
+    grid-column: 2 / 4;
+}
+
+.pv-wide-head .pv-sort {
+    margin-left: auto;
+}
+
+.pv-sort {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--jarvis-text-muted);
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+}
+
+.pv-sort-choice {
+    border: none;
+    background: transparent;
+    color: var(--jarvis-cyan);
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+}
+
+.pv-sort-choice option {
+    background: #06202e;
+}
+
+.pv-badge-inline {
+    position: static;
+}
+
+.pv-cards {
+    grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+    align-items: stretch;
+}
+
+.pv-card {
+    gap: 0.45rem;
+    min-height: 9rem;
+    padding: 0.8rem 0.9rem;
+    border-left-width: 1px;
+    border-color: rgba(95, 230, 255, 0.27);
+}
+
+.pv-card.pv-amber {
+    border-color: rgba(255, 179, 71, 0.53);
+}
+
+.pv-card-top {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+}
+
+.pv-card-sign {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    border: 1px solid var(--jarvis-cyan);
+    border-radius: 4px;
+    color: var(--jarvis-cyan);
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.pv-card-names {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.pv-card-name {
+    font-size: 1.05rem;
+}
+
+.pv-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.pv-pill {
+    padding: 0 0.5rem;
+    border: 1px solid var(--jarvis-line-strong);
+    border-radius: 0.7rem;
+    color: var(--jarvis-text-muted);
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.68rem;
+}
+
+.pv-pill[data-pill="amber"] {
+    border-color: var(--jarvis-amber);
+    color: var(--jarvis-amber);
+}
+
+.pv-pill[data-pill="active"] {
+    border-color: var(--jarvis-cyan);
+    color: var(--jarvis-cyan);
+}
+
+.pv-card-run {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.pv-card-run-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pv-squares {
+    display: flex;
+    gap: 2px;
+}
+
+.pv-squares i {
+    width: 0.4rem;
+    height: 0.4rem;
+    background: var(--jarvis-grey);
+}
+
+.pv-squares i[data-dot="done"] {
+    background: var(--jarvis-green);
+}
+
+.pv-squares i[data-dot="active"] {
+    background: var(--jarvis-cyan);
+}
+
+.pv-squares i[data-dot="amber"] {
+    background: var(--jarvis-amber);
+}
+
+.pv-card-thread {
+    margin-top: auto;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--jarvis-line);
+    color: var(--jarvis-cyan);
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+}
+
+.pv-card-warn {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+    color: var(--jarvis-amber);
+}
+
+.pv-card-last {
+    font-family: var(--jarvis-font-body);
+    font-size: 0.85rem;
+}
+
+.pv-card-folderless {
+    cursor: pointer;
+}
+
+.pv-card-new {
+    align-items: center;
+    justify-content: center;
+    border-style: dashed;
+    background: none;
+    color: var(--jarvis-text-muted);
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+}
+
+.pv-card-new:hover {
+    color: var(--jarvis-cyan);
+}
+
+/* What waits: a card per task, with what it is, since when, where, and the word that opens it. */
+.pv-waits {
+    gap: 0.6rem;
+}
+
+.pv-wait {
+    gap: 0.35rem;
+    padding: 0.7rem 0.8rem;
+    background: rgba(40, 28, 8, 0.35);
+}
+
+.pv-wait-open {
+    display: inline-block;
+    border-color: var(--jarvis-amber);
+    color: var(--jarvis-amber);
+}
+
+.pv-wide[data-projects-attention] .pv-waits {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+}
+
+.pv-offer-head {
+    margin-top: 0;
+    color: var(--jarvis-cyan);
+}
+
+.pv-card {
+    box-sizing: border-box;
+}
+
+.pv-pill[hidden] {
+    display: none;
+}
+
+.pv-write .pv-input-agent {
+    flex: 0 1 auto;
+    width: auto;
+    max-width: 12rem;
+}

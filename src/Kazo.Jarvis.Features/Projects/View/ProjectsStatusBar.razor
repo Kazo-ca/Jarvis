@@ -181,7 +181,7 @@
 
     private Task OpenSettingsAsync() => Bus.PublishAsync(new SettingsWindowRequested()).AsTask();
 
-    private string Clock() => Time.GetLocalNow().ToString("ddd d MMM · HH:mm", CultureInfo.CurrentCulture);
+    private string Clock() => Time.GetLocalNow().ToString("ddd d MMM · HH:mm", Services.GetService<Kazo.Jarvis.Kernel.Localization.IAssistantLanguageReader>()?.Current.Culture ?? CultureInfo.CurrentUICulture);
 
     private static string Money(decimal value) => value.ToString("0.00", CultureInfo.CurrentCulture) + " $";
 }

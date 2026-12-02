@@ -43,24 +43,13 @@
         <section class="pv-wide" data-projects-attention>
             <div class="pv-wide-head">
                 @OrbSlot
-                <h2 class="pv-heading">@T["Attention"]</h2>
-            </div>
-            @if (overview.Attention.Count == 0)
-            {
-                <p class="pv-empty" data-projects-nothing>@T["NothingWaits"]</p>
-            }
-            <ul class="pv-list">
-                @foreach (var item in overview.Attention)
+                <h2 class="pv-heading">◆ @T["Attention"]</h2>
+                @if (overview.Attention.Count > 0)
                 {
-                    <li @key="item.Step.Task.Id">
-                        <button type="button" class="pv-row pv-amber" data-attention="@item.Step.Task.Id"
-                                @onclick="() => State.Show(item.Project.Id, item.Subject.Key, item.Step.Task.Id)">
-                            <span class="pv-row-title">@item.Step.Task.Title</span>
-                            <span class="pv-row-note">@NameOf(item.Project) › @NameOf(item.Subject) · @T["Status_" + item.Step.Task.Status] · @Clock(item.Step.Task.UpdatedAt)</span>
-                        </button>
-                    </li>
+                    <span class="pv-badge pv-badge-inline">@overview.Attention.Count</span>
                 }
-            </ul>
+            </div>
+            @AttentionList
         </section>
     }
     else if (Selected is not { } project)
@@ -68,25 +57,54 @@
         <section class="pv-wide" data-projects-all>
             <div class="pv-wide-head">
                 @OrbSlot
-                <h2 class="pv-heading">@T["AllProjects"]</h2>
+                <h2 class="pv-heading">▦ @T["AllProjects"]</h2>
+                <label class="pv-sort">
+                    <span>@T["Sort"]</span>
+                    <select class="pv-sort-choice" data-projects-sort aria-label="@T["Sort"]" value="@sort" @onchange="e => sort = e.Value?.ToString() ?? SortActivity">
+                        <option value="@SortActivity">@T["Sort_Activity"]</option>
+                        <option value="@SortName">@T["Sort_Name"]</option>
+                    </select>
+                </label>
             </div>
             <div class="pv-cards">
-                @foreach (var card in overview.Projects)
+                @foreach (var card in Sorted())
                 {
+                    var active = card.Subjects.Sum(item => item.Active);
+                    var done = card.Subjects.Sum(item => item.Done);
                     <button type="button" class="pv-card @(card.Waiting > 0 ? "pv-amber" : null)" @key="card.Id" data-project-card="@card.Id" @onclick="() => State.Show(card.Id)">
-                        <span class="pv-card-name">@NameOf(card)</span>
-                        @if (card.Folder is { } folder)
-                        {
-                            <span class="pv-card-folder">@folder</span>
-                        }
-                        <span class="pv-card-line" data-card-waiting>@T[card.Waiting == 1 ? "OneWaiting" : "Waiting", card.Waiting]</span>
+                        <span class="pv-card-top">
+                            <span class="pv-card-sign" aria-hidden="true">@(card.General ? "💬" : Initials(card.Name))</span>
+                            <span class="pv-card-names">
+                                <span class="pv-card-name">@NameOf(card)</span>
+                                <span class="pv-card-folder">@(card.Folder ?? T["General_Note"])</span>
+                            </span>
+                        </span>
+                        <span class="pv-pills">
+                            <span class="pv-pill" data-card-waiting data-pill="@(card.Waiting > 0 ? "amber" : "none")" hidden="@(card.Waiting == 0)">@T[card.Waiting == 1 ? "OneWaiting" : "Waiting", card.Waiting]</span>
+                            <span class="pv-pill" data-pill="@(active > 0 ? "active" : "none")">@(active == 0 ? T["Pill_Idle"] : T["Pill_Active", active])</span>
+                            @if (done > 0)
+                            {
+                                <span class="pv-pill" data-pill="none">@T["Pill_Done", done]</span>
+                            }
+                        </span>
                         @foreach (var running in Running(card))
                         {
-                            <span class="pv-card-line" data-card-running="@running.Task.Id">● @running.Task.Title@(running.SubTasks.Count > 0 ? $" · {running.SubTasksEnded}/{running.SubTasks.Count}" : null)</span>
+                            <span class="pv-card-line pv-card-run" data-card-running="@running.Task.Id">
+                                <i class="pv-dot" data-dot="@Dot(running.Task)"></i>
+                                <span class="pv-card-run-title">@running.Task.Title</span>
+                                @* One square per sub-task, lit when it ended. *@
+                                <span class="pv-squares" aria-label="@($"{running.SubTasksEnded}/{running.SubTasks.Count}")">
+                                    @foreach (var child in running.SubTasks)
+                                    {
+                                        <i @key="child.Id" data-dot="@Dot(child)"></i>
+                                    }
+                                </span>
+                            </span>
                         }
                         @if (card.Last is { } last)
                         {
-                            <span class="pv-card-last" data-card-last>@Clock(last.Line.At) · @Sentence(last.Line)</span>
+                            <span class="pv-card-thread">@T["Card_Thread", Moment(last.Line.At)]</span>
+                            <span class="pv-card-last" data-card-last>« @Sentence(last.Line) »</span>
                         }
                         else
                         {
@@ -96,14 +114,29 @@
                 }
                 @foreach (var folder in overview.FoldersWithoutProject)
                 {
-                    <button type="button" class="pv-card pv-amber" @key="@("folder:" + folder)" data-folder-card="@folder" @onclick="NewProjectAsync">
-                        <span class="pv-card-name">@T["FolderWithoutProject"]</span>
-                        <span class="pv-card-folder">@folder</span>
-                        <span class="pv-card-line">@T["FolderWithoutProject_Choose"]</span>
-                    </button>
+                    @* A folder a session works in and that has no project: the page of the projects assigns it or makes its project. *@
+                    <div class="pv-card pv-amber pv-card-folderless" @key="@("folder:" + folder)" data-folder-card="@folder" @onclick="NewProjectAsync">
+                        <span class="pv-card-thread pv-card-warn">● @T["FolderWithoutProject"]</span>
+                        <span class="pv-card-name">@T["FolderWithoutProject_Works", folder]</span>
+                        <span class="pv-offer-actions">
+                            <button type="button" class="pv-offer-button" data-folder-assign @onclick="NewProjectAsync" @onclick:stopPropagation="true">@T["FolderWithoutProject_Assign"]</button>
+                            <button type="button" class="pv-offer-button" data-folder-create @onclick="NewProjectAsync" @onclick:stopPropagation="true">@T["FolderWithoutProject_Create"]</button>
+                        </span>
+                    </div>
                 }
+                <button type="button" class="pv-card pv-card-new" data-project-new @onclick="NewProjectAsync">+ @T["NewProject"]</button>
             </div>
         </section>
+        <aside class="pv-side" data-projects-all-attention>
+            <p class="pv-label pv-card-head">
+                <span>◆ @T["Attention"]</span>
+                @if (overview.Attention.Count > 0)
+                {
+                    <span class="pv-badge pv-badge-inline pv-task-x">@overview.Attention.Count</span>
+                }
+            </p>
+            @AttentionList
+        </aside>
     }
     else
     {
@@ -148,6 +181,7 @@
                 @foreach (var offer in Offers())
                 {
                     <div class="pv-offer" data-offer="@offer.Subject" @key="@("offer:" + offer.Subject)">
+                        <p class="pv-label pv-offer-head">◇ @T["Offer_Head"]</p>
                         <p class="pv-offer-title">@T["Offer_Title", offer.Name]</p>
                         <p class="pv-offer-why">@T["Offer_Why", offer.Tasks, offer.Messages, options.OfferDays]</p>
                         <label class="pv-offer-field">
@@ -587,6 +621,42 @@
     private Kazo.Jarvis.Kernel.Desktop.IOrbDock? orbDock;
     private Kazo.Jarvis.Kernel.Desktop.IWindowFrame? frame;
     private IDisposable? orbHold;
+
+    // The days are written in the language of the assistant, like the texts of the view.
+    private System.Globalization.CultureInfo Spoken =>
+        Services.GetService<Kazo.Jarvis.Kernel.Localization.IAssistantLanguageReader>()?.Current.Culture ?? System.Globalization.CultureInfo.CurrentUICulture;
+
+    private const string SortActivity = "activity";
+    private const string SortName = "name";
+    private string sort = SortActivity;
+
+    // « Général » stays last whatever the order: it is not a project the user made.
+    private IEnumerable<ProjectBoard> Sorted() => overview.Projects
+        .OrderBy(card => card.General)
+        .ThenByDescending(card => sort == SortActivity ? card.Subjects.Select(item => item.UpdatedAt).DefaultIfEmpty().Max() : default)
+        .ThenBy(card => card.Name, StringComparer.CurrentCultureIgnoreCase);
+
+    // What waits for the user: a card per task, the longest wait first, one click opens its thread.
+    private RenderFragment AttentionList => @<text>
+        @if (overview.Attention.Count == 0)
+        {
+            <p class="pv-empty" data-projects-nothing>@T["NothingWaits"]</p>
+        }
+        <ul class="pv-list pv-waits">
+            @foreach (var item in overview.Attention)
+            {
+                <li @key="item.Step.Task.Id">
+                    <button type="button" class="pv-row pv-amber pv-wait" data-attention="@item.Step.Task.Id"
+                            @onclick="() => State.Show(item.Project.Id, item.Subject.Key, item.Step.Task.Id)">
+                        <span class="pv-card-thread pv-card-warn pv-card-head"><span>● @T["Status_" + item.Step.Task.Status]</span><span class="pv-card-time">@Moment(item.Step.Task.UpdatedAt)</span></span>
+                        <span class="pv-row-title">@item.Step.Task.Title</span>
+                        <span class="pv-row-note">@NameOf(item.Project) › @NameOf(item.Subject) · @Worker(item.Step.Task)</span>
+                        <span class="pv-offer-actions"><span class="pv-offer-button pv-wait-open">@T["Attention_Open"]</span></span>
+                    </button>
+                </li>
+            }
+        </ul>
+    </text>;
 
     private RenderFragment OrbSlot => @<text>
         @if (orbFace is not null && orbHold is not null)
@@ -1040,7 +1110,7 @@
     }
 
     private string Day(DateTimeOffset moment) =>
-        TimeZoneInfo.ConvertTime(moment, Time.LocalTimeZone).ToString("ddd d MMM", System.Globalization.CultureInfo.CurrentCulture);
+        TimeZoneInfo.ConvertTime(moment, Time.LocalTimeZone).ToString("ddd d MMM", Spoken);
 
     private bool Filtered(TaskStep step) => findFilter switch
     {
@@ -1113,7 +1183,7 @@
     {
         var local = TimeZoneInfo.ConvertTime(moment, Time.LocalTimeZone);
         var today = TimeZoneInfo.ConvertTime(Time.GetUtcNow(), Time.LocalTimeZone).Date;
-        return local.Date == today ? Clock(moment) : local.ToString("m", System.Globalization.CultureInfo.CurrentCulture) + " " + Clock(moment);
+        return local.Date == today ? Clock(moment) : local.ToString("m", Spoken) + " " + Clock(moment);
     }
 
     private static readonly TimeSpan Silence = TimeSpan.FromHours(1);
@@ -1123,7 +1193,7 @@
         var local = TimeZoneInfo.ConvertTime(at, Time.LocalTimeZone);
         if (before is not { } last || TimeZoneInfo.ConvertTime(last, Time.LocalTimeZone).Date != local.Date)
         {
-            return local.ToString("ddd d MMM", System.Globalization.CultureInfo.CurrentCulture);
+            return local.ToString("ddd d MMM", Spoken);
         }
 
         return at - last >= Silence ? Clock(at) : null;
