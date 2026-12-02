@@ -26,12 +26,25 @@ public enum ActivationSource
     /// starts listening at rest: it never cancels listening and never interrupts.
     /// </summary>
     Call,
+
+    /// <summary>
+    /// A tap on the orb of a paired phone (ADR 0029, section 1): like <see cref="Click"/>, but Jarvis listens to the
+    /// phone named by <see cref="ActivationRequested.Device"/>, and neither the mute nor a missing microphone of the
+    /// PC refuses it (section 3).
+    /// </summary>
+    Phone,
 }
 
 /// <summary>Wake word, hotkey or click: starts listening, cancels it, or interrupts Jarvis.</summary>
 /// <param name="Source">Who asked.</param>
 public sealed record ActivationRequested(ActivationSource Source) : AssistantInput
 {
+    /// <summary>
+    /// The paired device that listens and speaks for the turn this activation starts (ADR 0029, section 2), or
+    /// <see langword="null"/> for the PC.
+    /// </summary>
+    public string? Device { get; init; }
+
     /// <summary>
     /// The thread of a subject the user speaks in (ADR 0026, sections 4 and 7): the turn that starts carries it,
     /// like a text written there. <see langword="null"/> for the wake word, the hotkey and the orb.
@@ -53,6 +66,20 @@ public sealed record TextSubmitted(string Text) : AssistantInput
 /// </summary>
 /// <param name="Text">The text to say.</param>
 public sealed record AnnouncementSubmitted(string Text) : AssistantInput;
+
+/// <summary>
+/// A recording made on a paired phone and sent with "Send" (ADR 0029, section 1): at rest, a new spoken turn that
+/// listens to no microphone, whatever the mute of the PC (section 6); ignored otherwise, like a text.
+/// </summary>
+/// <param name="Samples">The recording, 16 kHz mono (<see cref="Kazo.Jarvis.Kernel.Audio.MicrophoneFormat"/>).</param>
+/// <param name="Device">The paired phone that recorded it, where the answer is said.</param>
+public sealed record RecordingSubmitted(float[] Samples, string Device) : AssistantInput;
+
+/// <summary>
+/// Stop Jarvis (ADR 0029, section 1): cancels the listening, or interrupts the answer (US1.12) without listening
+/// again; ignored at rest.
+/// </summary>
+public sealed record StopRequested : AssistantInput;
 
 /// <summary>The end of the utterance was detected; transcription and the model follow.</summary>
 /// <param name="Turn">The turn listened to.</param>

@@ -28,6 +28,10 @@ La vue des projets (double-clic sur l'orbe) : un projet, son sujet, la bande des
 
 ![Vue des projets](design/screenshots/projects-subject.png)
 
+Le téléphone (application Android, dans sa version web sur l'hôte de test) : l'orbe du PC, un texte écrit et sa réponse.
+
+<img src="design/screenshots/phone.png" alt="L'écran du téléphone" width="300">
+
 ## Pour aller plus loin
 
 - Document de conception : [doc/fr/dev/plans/design.md](doc/fr/dev/plans/design.md)

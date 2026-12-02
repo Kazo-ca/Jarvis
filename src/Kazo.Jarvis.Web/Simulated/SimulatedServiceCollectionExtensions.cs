@@ -40,6 +40,8 @@ public static class SimulatedServiceCollectionExtensions
         services.TryAddSingleton<SimulatedTaskFanSurface>();
         services.TryAddSingleton<ITaskFanSurface>(provider => provider.GetRequiredService<SimulatedTaskFanSurface>());
         services.TryAddSingleton<IPointerTimings>(provider => provider.GetRequiredService<SimulatedTaskFanSurface>());
+        services.TryAddSingleton<SimulatedUserActivity>();
+        services.TryAddSingleton<IUserActivity>(provider => provider.GetRequiredService<SimulatedUserActivity>());
         services.TryAddSingleton<OverlayDialogService>();
         services.TryAddSingleton<IDialogService>(provider => provider.GetRequiredService<OverlayDialogService>());
         services.TryAddSingleton<IWindowFrame>(provider => provider.GetRequiredService<OverlayDialogService>());
@@ -86,6 +88,12 @@ public static class SimulatedServiceCollectionExtensions
         services.TryAddSingleton<Kazo.Jarvis.Kernel.ClaudeCode.IClaudeUserSettings>(provider => provider.GetRequiredService<SimulatedClaudeUserSettings>());
         services.TryAddSingleton<SimulatedLocalServer>();
         services.TryAddSingleton<Kazo.Jarvis.Kernel.LocalServer.ILocalServer>(provider => provider.GetRequiredService<SimulatedLocalServer>());
+
+        // The phone link (ADR 0028, section 4): a phone server that is this host itself, and one phone already paired
+        // in the real registry of the pairing slice.
+        services.TryAddSingleton<SimulatedPhoneServer>();
+        services.TryAddSingleton<Kazo.Jarvis.Kernel.PhoneLink.IPhoneServer>(provider => provider.GetRequiredService<SimulatedPhoneServer>());
+        services.AddHostedService<SimulatedPhone>();
 
         // Sessions started by Jarvis (stage2/12-claude-code-tasks): a scripted Claude Code that asks its
         // permissions through the same contract as the real approve tool.

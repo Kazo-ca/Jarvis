@@ -27,6 +27,10 @@
     <!-- Version checked in Kazo Bar; uses WebView2CompositionControl. -->
     <PackageVersion Include="Microsoft.AspNetCore.Components.WebView.Wpf" Version="10.0.110" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.Web" Version="10.0.15" />
+    <!-- Phone link (ADR 0028, section 3): the SignalR client of the phone, in Mobile.UI. -->
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.15" />
+    <!-- Pairing a phone (ADR 0028, section 3; US4.2): the code QR drawn as SVG on the phones page. MIT, managed only. -->
+    <PackageVersion Include="QRCoder" Version="1.9.0" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
     <!-- Kernel: logging of the bus and of the state machine (abstractions only, ADR 0002, section 4). -->
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />

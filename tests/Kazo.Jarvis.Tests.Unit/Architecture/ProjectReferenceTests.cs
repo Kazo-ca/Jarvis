@@ -16,6 +16,9 @@ public sealed partial class ProjectReferenceTests
     private const string Windows = "Kazo.Jarvis.Windows";
     private const string Web = "Kazo.Jarvis.Web";
     private const string Updater = "Kazo.Jarvis.Updater";
+    private const string MobileUi = "Kazo.Jarvis.Mobile.UI";
+    private const string MobileServer = "Kazo.Jarvis.Mobile.Server";
+    private const string Mobile = "Kazo.Jarvis.Mobile";
 
     /// <summary>
     /// The only project references allowed for each product project. Hosts sit at the top; Features and
@@ -26,8 +29,14 @@ public sealed partial class ProjectReferenceTests
         [Kernel] = [],
         [Features] = [Kernel],
         [Adapters] = [Kernel],
-        [Windows] = [Kernel, Features, Adapters],
-        [Web] = [Kernel, Features],
+        [Windows] = [Kernel, Features, Adapters, MobileServer],
+        [Web] = [Kernel, Features, MobileUi, MobileServer],
+
+        // The phone (ADR 0028, section 1): its slices see the kernel and the display components of Features; the
+        // hub of the PC side is mounted by the hosts that open the phone server; the MAUI host shows the phone slices.
+        [MobileUi] = [Kernel, Features],
+        [MobileServer] = [Kernel, Features],
+        [Mobile] = [Kernel, Features, MobileUi],
 
         // Replaces files and starts the application again; nothing else (ADR 0001, section 3).
         [Updater] = [],

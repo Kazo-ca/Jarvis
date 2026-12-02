@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Title" xml:space="preserve"><value>Settings</value></data>
+  <data name="Back" xml:space="preserve"><value>Back</value></data>
+  <data name="AudioSource" xml:space="preserve"><value>Audio source</value></data>
+  <data name="CallMode" xml:space="preserve"><value>Audio mode of a call</value></data>
+  <data name="CallMode_Communication" xml:space="preserve"><value>Telecommunication (recommended: car, Bluetooth headsets)</value></data>
+  <data name="CallMode_Media" xml:space="preserve"><value>Media</value></data>
+  <data name="CallOutput" xml:space="preserve"><value>Output at the start of a call</value></data>
+  <data name="Output_Earpiece" xml:space="preserve"><value>Earpiece</value></data>
+  <data name="Output_Speaker" xml:space="preserve"><value>Speaker</value></data>
+  <data name="Output_Bluetooth" xml:space="preserve"><value>Bluetooth</value></data>
+  <data name="Saved" xml:space="preserve"><value>Saved.</value></data>
+  <data name="Journal" xml:space="preserve"><value>Diagnostic log</value></data>
+  <data name="Notifications" xml:space="preserve"><value>Notifications</value></data>
+  <data name="Notifications_On" xml:space="preserve"><value>On: the approval requests and the announcements of the PC arrive with the screen off.</value></data>
+  <data name="Notifications_PermissionDenied" xml:space="preserve"><value>Turned off on this phone: the requests of the PC show only in the open app. Turn them on in the settings of Android, under Apps, Jarvis, Notifications.</value></data>
+  <data name="Notifications_NotSupported" xml:space="preserve"><value>This screen gets no notification: the requests of the PC show here, while it is open.</value></data>
+  <data name="Addresses" xml:space="preserve"><value>Addresses of the PC</value></data>
+  <data name="AddressesHint" xml:space="preserve"><value>Tried in turn when one does not answer: the local network at home, the VPN (such as Tailscale) away. The PC adds its new addresses by itself.</value></data>
+  <data name="AddressInUse" xml:space="preserve"><value>in use</value></data>
+  <data name="AddressRemove" xml:space="preserve"><value>Remove {0}</value></data>
+  <data name="AddressNew" xml:space="preserve"><value>New address</value></data>
+  <data name="AddressPlaceholder" xml:space="preserve"><value>Address of the PC on the VPN, such as pc.tailnet.ts.net</value></data>
+  <data name="AddressAdd" xml:space="preserve"><value>Add</value></data>
+  <data name="AddressNotAnAddress" xml:space="preserve"><value>This is not an address.</value></data>
+</root>

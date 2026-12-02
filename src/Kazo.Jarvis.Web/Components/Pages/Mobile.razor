@@ -1,0 +1,86 @@
+@page "/mobile"
+@rendermode InteractiveServer
+@using Kazo.Jarvis.Mobile.UI
+@using Kazo.Jarvis.Web.Simulated
+@using Kazo.Jarvis.Mobile.UI.Mobile.Native
+@inject SimulatedPairedPcStore PairedPc
+@inject IPhoneCallAudio CallAudio
+@inject IPhoneNotifications Notifications
+@implements IDisposable
+
+@* The phone in a browser (ADR 0028, section 4): the same root as the MAUI host, linked to the simulated Jarvis of this
+   host through the real SignalR link and hub. The tests open it in a phone-sized window; ?paired=false starts it on the
+   pairing screen. *@
+<PageTitle>Kazo.Jarvis (mobile)</PageTitle>
+<PhoneApp />
+
+@* Test hooks: what the car does to a call declared to Android (ADR 0029, section 4). *@
+@if (CallAudio is SimulatedPhoneCallAudio simulated)
+{
+    <div class="mobile-test-hooks">
+        <button type="button" id="simulate-car-hang-up" @onclick="simulated.HangUpOutside">The car hangs up</button>
+        <button type="button" id="simulate-car-bluetooth" @onclick="simulated.MoveToBluetooth">The car takes the sound</button>
+    </div>
+}
+
+@* Test hooks: the notifications of the phone, with the buttons of Android (ADR 0030, section 4). *@
+@if (Notifications is SimulatedPhoneNotifications notifications)
+{
+    <ol class="mobile-test-hooks" id="simulated-notifications" data-count="@notifications.Shown.Count">
+        @foreach (var notice in notifications.Shown)
+        {
+            <li data-notification="@notice.Id" data-kind="@notice.Kind" data-critical="@(notice.Critical ? "true" : "false")">
+                <span data-notification-text>@notice.Title : @notice.Text</span>
+                @if (notice.Kind == Kazo.Jarvis.Kernel.PhoneLink.PhoneNoticeKind.Interaction)
+                {
+                    @if (!notice.Critical)
+                    {
+                        <button type="button" data-notification-approve @onclick="() => notifications.Press(notice.Id, true)">Approve (notification)</button>
+                    }
+
+                    <button type="button" data-notification-refuse @onclick="() => notifications.Press(notice.Id, false)">Refuse (notification)</button>
+                }
+            </li>
+        }
+    </ol>
+}
+
+@code {
+    /// <summary><c>false</c> to start on the pairing screen.</summary>
+    [SupplyParameterFromQuery(Name = "paired")]
+    public bool? Paired { get; set; }
+
+    /// <summary><c>true</c> to start with an address where nothing answers before the right one (US4.11).</summary>
+    [SupplyParameterFromQuery(Name = "away")]
+    public bool? Away { get; set; }
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        if (Notifications is SimulatedPhoneNotifications notifications)
+        {
+            notifications.Changed += OnNotificationsChanged;
+        }
+
+        if (Away == true)
+        {
+            PairedPc.PutUnreachableFirst();
+        }
+
+        if (Paired == false)
+        {
+            PairedPc.Unpair();
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        if (Notifications is SimulatedPhoneNotifications notifications)
+        {
+            notifications.Changed -= OnNotificationsChanged;
+        }
+    }
+
+    private void OnNotificationsChanged() => _ = InvokeAsync(StateHasChanged);
+}

@@ -31,3 +31,15 @@ public sealed record PastExchange(Guid Key, DateTimeOffset At, string Request, s
 /// <param name="Exchanges">The most recent exchanges that left the history, oldest first.</param>
 /// <param name="Language">The language of the turn that starts.</param>
 public sealed record ExchangesLeftHistory(IReadOnlyList<PastExchange> Exchanges, AssistantLanguage Language) : IEvent;
+
+/// <summary>
+/// A turn was answered: the written answer is complete (ADR 0028, section 2). It feeds what only shows the
+/// conversation, the phone first. The answer may quote a text read from outside: a listener shows it and never takes
+/// it as an instruction (ADR 0009, principle 2), unlike <see cref="TurnRecorded"/>, which carries the user's words only.
+/// </summary>
+/// <param name="Turn">The turn of the state machine.</param>
+/// <param name="Key">The identity of the stored turn.</param>
+/// <param name="At">When the request was made.</param>
+/// <param name="Request">The request, as heard or typed.</param>
+/// <param name="Answer">The answer as written by the model.</param>
+public sealed record TurnAnswered(TurnId Turn, Guid Key, DateTimeOffset At, string Request, string Answer) : IEvent;

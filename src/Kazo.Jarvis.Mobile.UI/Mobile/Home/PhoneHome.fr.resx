@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Link_Stopped" xml:space="preserve"><value>Non connecté</value></data>
+  <data name="Link_Connecting" xml:space="preserve"><value>Connexion au PC…</value></data>
+  <data name="Link_Connected" xml:space="preserve"><value>Connecté au PC</value></data>
+  <data name="Link_Reconnecting" xml:space="preserve"><value>Lien perdu, reconnexion…</value></data>
+  <data name="Link_Unreachable" xml:space="preserve"><value>PC injoignable, nouvel essai</value></data>
+  <data name="Placeholder" xml:space="preserve"><value>Écrire à Jarvis</value></data>
+  <data name="Send" xml:space="preserve"><value>Envoyer</value></data>
+  <data name="Refused" xml:space="preserve"><value>Le PC n'a pas pris le texte. Il est resté dans le champ.</value></data>
+  <data name="Talk" xml:space="preserve"><value>Touchez l'orbe pour enregistrer un message</value></data>
+  <data name="TalkInCall" xml:space="preserve"><value>Touchez l'orbe pour couper Jarvis ou reparler</value></data>
+  <data name="Recording" xml:space="preserve"><value>Enregistrement… {0}</value></data>
+  <data name="Recorded" xml:space="preserve"><value>Enregistré : {0}</value></data>
+  <data name="RecordingSend" xml:space="preserve"><value>Envoyer</value></data>
+  <data name="RecordingCancel" xml:space="preserve"><value>Annuler</value></data>
+  <data name="RecordingRefused" xml:space="preserve"><value>Jarvis est occupé ou le PC n'a pas pris l'enregistrement. Il est gardé : touchez Envoyer de nouveau.</value></data>
+  <data name="CallStart" xml:space="preserve"><value>Appeler Jarvis</value></data>
+  <data name="CallEnd" xml:space="preserve"><value>Raccrocher</value></data>
+  <data name="CallOnThisPhone" xml:space="preserve"><value>Appel en cours</value></data>
+  <data name="CallElsewhere" xml:space="preserve"><value>Un appel est en cours sur le PC</value></data>
+  <data name="CallListening" xml:space="preserve"><value>Jarvis vous écoute</value></data>
+  <data name="Output_Earpiece" xml:space="preserve"><value>Combiné</value></data>
+  <data name="Output_Speaker" xml:space="preserve"><value>Haut-parleur</value></data>
+  <data name="Output_Bluetooth" xml:space="preserve"><value>Bluetooth</value></data>
+  <data name="OutputsUnavailable" xml:space="preserve"><value>Le choix de la sortie n'est pas disponible dans la version web.</value></data>
+  <data name="Mic_NotSupported" xml:space="preserve"><value>Micro : non disponible dans ce navigateur.</value></data>
+  <data name="Mic_PermissionDenied" xml:space="preserve"><value>Micro refusé : autorisez-le dans les réglages du téléphone.</value></data>
+  <data name="Mic_InsecurePage" xml:space="preserve"><value>Micro : le navigateur ne le donne qu'à une page en HTTPS.</value></data>
+  <data name="Mic_NoDevice" xml:space="preserve"><value>Micro : aucun ne peut être ouvert.</value></data>
+  <data name="Settings" xml:space="preserve"><value>Paramètres</value></data>
+  <data name="Forget" xml:space="preserve"><value>Changer de PC</value></data>
+  <data name="Link_NotPaired" xml:space="preserve"><value>Non jumelé</value></data>
+  <data name="RequestKind" xml:space="preserve"><value>Interaction requise</value></data>
+  <data name="RequestApprove" xml:space="preserve"><value>Approuver</value></data>
+  <data name="RequestRefuse" xml:space="preserve"><value>Refuser</value></data>
+  <data name="RequestNotTaken" xml:space="preserve"><value>Le PC n'a pas pris la réponse : la demande est peut-être déjà fermée, ou le PC n'est pas joint.</value></data>
+</root>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Title" xml:space="preserve"><value>Pair with your PC</value></data>
+  <data name="Intro" xml:space="preserve"><value>On the PC, open Settings, Phones, then Pair a phone. Scan the code shown, or type the address and the code.</value></data>
+  <data name="Scan" xml:space="preserve"><value>Scan the QR code</value></data>
+  <data name="ScanUnavailable" xml:space="preserve"><value>Not available in the web version: type the address and the code.</value></data>
+  <data name="Address" xml:space="preserve"><value>Address of the PC</value></data>
+  <data name="Code" xml:space="preserve"><value>Code (6 digits)</value></data>
+  <data name="Pair" xml:space="preserve"><value>Pair</value></data>
+  <data name="Busy" xml:space="preserve"><value>Pairing…</value></data>
+  <data name="Problem_Incomplete" xml:space="preserve"><value>This is not a Jarvis address or code.</value></data>
+  <data name="Problem_WrongCode" xml:space="preserve"><value>The PC refused the code. It may have expired: ask for a new one on the PC.</value></data>
+  <data name="Problem_Unreachable" xml:space="preserve"><value>The PC does not answer. Check that the phone is on the same network or on the VPN, and that the server is open on the PC.</value></data>
+  <data name="Problem_WrongCertificate" xml:space="preserve"><value>The computer that answered is not the one of the QR code. Nothing was sent to it.</value></data>
+  <data name="Journal" xml:space="preserve"><value>Diagnostic log</value></data>
+</root>

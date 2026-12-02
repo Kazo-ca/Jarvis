@@ -1,0 +1,61 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!--
+    The Android host (ADR 0003, section 4; ADR 0028): MAUI Blazor Hybrid showing the phone slices of Mobile.UI. Only
+    start-up and Android code here. Not part of Kazo.Jarvis.slnx: it needs the maui-android workload and the Android
+    SDK, which the main Linux build does not have; the "Android" CI job builds it (ADR 0028, section 6).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Kazo.Jarvis.Mobile</RootNamespace>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <EnableDefaultCssItems>false</EnableDefaultCssItems>
+    <SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
+    <SatelliteResourceLanguages>en;fr</SatelliteResourceLanguages>
+
+    <ApplicationTitle>Jarvis</ApplicationTitle>
+    <!-- Provisional (work item stage4/1-mobile-skeleton): the identity of the app on Android. -->
+    <ApplicationId>ca.kazo.jarvis</ApplicationId>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+  </PropertyGroup>
+
+  <!-- Cleartext HTTP in Debug only (see AndroidManifest.xml). -->
+  <PropertyGroup>
+    <AndroidManifestPlaceholders Condition="'$(Configuration)' == 'Debug'">usesCleartextTraffic=true</AndroidManifestPlaceholders>
+    <AndroidManifestPlaceholders Condition="'$(Configuration)' != 'Debug'">usesCleartextTraffic=false</AndroidManifestPlaceholders>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <MauiIcon Include="Resources\AppIcon\appicon.svg" Color="#05070D" />
+  </ItemGroup>
+
+  <!-- The MAUI packages follow the installed workload ($(MauiVersion)), not the central versions of src/. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MauiVersion)" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.15" />
+    <!-- The code QR of the pairing (US4.2): the scanner screen of Google Play services, no camera permission. -->
+    <PackageReference Include="Xamarin.GooglePlayServices.Code.Scanner" Version="116.1.0.17" />
+    <!--
+      The scanner brings newer AndroidX libraries than MAUI; their "-ktx" companions, still at the MAUI versions, would
+      define the same classes twice (D8 fails). They are lifted to the versions the scanner brings.
+    -->
+    <PackageReference Include="Xamarin.AndroidX.Fragment.Ktx" Version="1.9.0" />
+    <PackageReference Include="Xamarin.AndroidX.Lifecycle.LiveData" Version="2.11.0.1" />
+    <PackageReference Include="Xamarin.AndroidX.Lifecycle.LiveData.Core.Ktx" Version="2.11.0.1" />
+    <PackageReference Include="Xamarin.AndroidX.Collection.Ktx" Version="1.6.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kazo.Jarvis.Kernel\Kazo.Jarvis.Kernel.csproj" />
+    <ProjectReference Include="..\Kazo.Jarvis.Features\Kazo.Jarvis.Features.csproj" />
+    <ProjectReference Include="..\Kazo.Jarvis.Mobile.UI\Kazo.Jarvis.Mobile.UI.csproj" />
+  </ItemGroup>
+
+</Project>

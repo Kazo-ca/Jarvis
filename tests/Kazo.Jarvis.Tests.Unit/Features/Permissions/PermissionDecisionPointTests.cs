@@ -176,6 +176,9 @@ public sealed class PermissionDecisionPointTests
     [TestCase(ActionClass.Sensitive, ConfirmationChannels.Click)]
     [TestCase(ActionClass.Sensitive, ConfirmationChannels.Voice)]
     [TestCase(ActionClass.Critical, ConfirmationChannels.Click)]
+    [TestCase(ActionClass.Sensitive, ConfirmationChannels.Phone)]
+    [TestCase(ActionClass.Sensitive, ConfirmationChannels.PhoneApp)]
+    [TestCase(ActionClass.Critical, ConfirmationChannels.PhoneApp)]
     public async Task An_agreement_through_an_accepted_channel_allows_the_call_and_the_channel_is_logged(ActionClass actionClass, string channel)
     {
         var asked = WithConfirmation(new ConfirmationOutcome(ConfirmationAnswer.Approved, channel));
@@ -212,6 +215,18 @@ public sealed class PermissionDecisionPointTests
             Assert.That(decision, Is.EqualTo(PermissionDecision.Deny(DenialCause.Refused, ActionClass.Critical) with { Channel = ConfirmationChannels.Voice }));
             Assert.That((await LogAsync()).Single().Channel, Is.EqualTo(ConfirmationChannels.Voice), "The rejected agreement is logged with its channel.");
         });
+    }
+
+    [Test]
+    public async Task A_critical_call_is_never_approved_from_the_notification_of_a_phone()
+    {
+        // ADR 0030, section 4: the open app of the phone only, whatever the confirmation slice answers.
+        WithConfirmation(new ConfirmationOutcome(ConfirmationAnswer.Approved, ConfirmationChannels.Phone));
+        registry.Register(new FakeTool("erase_notes") { DeclaredClass = ActionClass.Critical });
+
+        var decision = await AskAsync("erase_notes");
+
+        Assert.That(decision, Is.EqualTo(PermissionDecision.Deny(DenialCause.Refused, ActionClass.Critical) with { Channel = ConfirmationChannels.Phone }));
     }
 
     [Test]

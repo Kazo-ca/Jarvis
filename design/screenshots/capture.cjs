@@ -127,5 +127,37 @@ await view.locator("[data-thread-message='answer'][data-thread-pending='false']"
 await page.locator('#jarvis-root[data-phase="Idle"]').waitFor({ timeout: 60000 });
 await view.screenshot({ path: shot('projects-thread') });
 
+// The phone (ADR 0028): the /mobile page in a phone-sized window, linked to this host, after a typed text.
+const phone = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await phone.goto(base + '/mobile');
+await phone.locator('[data-phone-home][data-link-status="Connected"]').waitFor({ timeout: 30000 });
+await page.locator('#jarvis-root[data-phase="Idle"]').waitFor({ timeout: 60000 });
+await phone.locator('[data-phone-text]').fill('Good evening, Jarvis.');
+await phone.locator('[data-phone-send]').click();
+await phone.locator('[data-phone-answer]').last().waitFor({ timeout: 60000 });
+await phone.waitForTimeout(500);
+await phone.screenshot({ path: shot('phone') });
+
+// The journal of the phone (stage4/x-diagnostics): from the settings, what the phone noted about the link.
+await phone.locator('[data-phone-settings-open]').click();
+await phone.locator('[data-phone-settings] [data-phone-journal-open]').click();
+await phone.locator('[data-phone-journal-line]').first().waitFor();
+await phone.waitForTimeout(500);
+await phone.screenshot({ path: shot('phone-journal') });
+
+// Pairing (stage4/2-pairing): the « Phones » page with the code QR, and the pairing screen of the phone.
+await page.locator('#open-settings').click();
+await settings.locator("[data-settings-page='Mobile.Phones']").click();
+await settings.locator('[data-phones-open]').check();
+await settings.locator('[data-phones-server][data-phones-listening="true"]').waitFor();
+await settings.locator('[data-phones-pair]').click();
+await settings.locator('[data-phones-qr] svg').waitFor();
+await settings.screenshot({ path: shot('phones-settings') });
+const pairing = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await pairing.goto(base + '/mobile?paired=false');
+await pairing.locator('[data-phone-pairing]').waitFor({ timeout: 30000 });
+await pairing.locator('[data-pairing-address]').fill('192.168.1.20');
+await pairing.screenshot({ path: shot('phone-pairing') });
+
 await browser.close();
 })();

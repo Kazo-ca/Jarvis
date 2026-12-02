@@ -1,0 +1,164 @@
+@using Kazo.Jarvis.Mobile.UI.Mobile.Native
+@using Kazo.Jarvis.Mobile.UI.Mobile.Diagnostics
+@inject IPhoneSettings Settings
+@inject PhoneJournalDoor JournalDoor
+@inject IPhoneNotifications Notifications
+@inject IPairedPcStore PairedPc
+@inject Kazo.Jarvis.Mobile.UI.Mobile.Link.IPcLink Link
+@inject IStringLocalizer<PhoneSettings> T
+@implements IDisposable
+
+@* The settings kept on the phone (ADR 0029, section 4): the "Audio source" section, the audio mode of a call and the
+   output it starts on. The rest of the settings stays on the PC. *@
+<section class="phone-settings" data-phone-settings>
+    <header class="phone-settings-header">
+        <button type="button" class="phone-settings-back" data-phone-settings-back @onclick="Close">@T["Back"]</button>
+        <h1 class="phone-settings-title">@T["Title"]</h1>
+    </header>
+
+    <fieldset class="phone-settings-section" data-phone-audio-source>
+        <legend>@T["AudioSource"]</legend>
+
+        <p class="phone-settings-label">@T["CallMode"]</p>
+        @foreach (var mode in Enum.GetValues<PhoneCallAudioMode>())
+        {
+            <label class="phone-settings-choice">
+                <input type="radio" name="call-mode" data-phone-call-mode="@mode"
+                       checked="@(audio.CallMode == mode)" @onchange="() => SaveAsync(audio with { CallMode = mode })" />
+                @T["CallMode_" + mode]
+            </label>
+        }
+
+        <p class="phone-settings-label">@T["CallOutput"]</p>
+        @foreach (var output in Enum.GetValues<PhoneAudioOutput>())
+        {
+            <label class="phone-settings-choice">
+                <input type="radio" name="call-output" data-phone-call-output="@output"
+                       checked="@(audio.CallOutput == output)" @onchange="() => SaveAsync(audio with { CallOutput = output })" />
+                @T["Output_" + output]
+            </label>
+        }
+    </fieldset>
+
+    @* For a test that goes wrong: what the phone noted about the link and the audio. *@
+    <button type="button" class="phone-settings-journal" data-phone-journal-open @onclick="JournalDoor.Open">@T["Journal"]</button>
+    @* ADR 0030, section 6: notifications refused by the user (permission, channel turned off) are said here; the request
+       stays visible in the open app. *@
+    <fieldset class="phone-settings-section" data-phone-notifications="@(notifications?.IsAvailable == true ? "on" : notifications?.Reason ?? "")">
+        <legend>@T["Notifications"]</legend>
+        <p class="phone-settings-label">
+            @(notifications is null ? "" : notifications.IsAvailable ? T["Notifications_On"] : T["Notifications_" + notifications.Reason])
+        </p>
+    </fieldset>
+
+    @* US4.11: every address of the PC, tried in turn when one does not answer (the local network at home, the VPN away),
+       and an address to add by hand, such as the Tailscale name of the PC. *@
+    @if (pc is not null)
+    {
+        <fieldset class="phone-settings-section" data-phone-addresses>
+            <legend>@T["Addresses"]</legend>
+            <p class="phone-settings-label">@T["AddressesHint"]</p>
+            <ul class="phone-settings-addresses">
+                @foreach (var address in pc.Addresses)
+                {
+                    <li class="phone-settings-address" data-phone-address="@address" data-in-use="@(Link.Address == address && Link.Status == Kazo.Jarvis.Mobile.UI.Mobile.Link.PcLinkStatus.Connected ? "true" : "false")">
+                        <span class="phone-settings-address-text">@address.Authority</span>
+                        @if (Link.Address == address && Link.Status == Kazo.Jarvis.Mobile.UI.Mobile.Link.PcLinkStatus.Connected)
+                        {
+                            <span class="phone-settings-address-in-use">@T["AddressInUse"]</span>
+                        }
+                        @if (pc.Addresses.Count > 1)
+                        {
+                            <button type="button" class="phone-settings-address-remove" data-phone-address-remove
+                                    aria-label="@T["AddressRemove", address.Authority]" @onclick="() => RemoveAddressAsync(address)">×</button>
+                        }
+                    </li>
+                }
+            </ul>
+            <form class="phone-settings-address-add" @onsubmit="AddAddressAsync">
+                <input type="text" class="phone-settings-address-input" data-phone-address-new aria-label="@T["AddressNew"]"
+                       placeholder="@T["AddressPlaceholder"]" @bind="newAddress" @bind:event="oninput" />
+                <button type="submit" class="phone-settings-journal" data-phone-address-add disabled="@string.IsNullOrWhiteSpace(newAddress)">@T["AddressAdd"]</button>
+            </form>
+            @if (addressProblem)
+            {
+                <p class="phone-settings-problem" role="alert" data-phone-address-problem>@T["AddressNotAnAddress"]</p>
+            }
+        </fieldset>
+    }
+
+    @if (saved)
+    {
+        <p class="phone-settings-saved" role="status" data-phone-settings-saved>@T["Saved"]</p>
+    }
+</section>
+
+@code {
+    private PhoneAudioSettings audio = PhoneAudioSettings.Default;
+    private bool saved;
+    private NativeAvailability? notifications;
+    private PairedPc? pc;
+    private string newAddress = string.Empty;
+    private bool addressProblem;
+
+    /// <summary>Called when the user goes back to the first screen.</summary>
+    [Parameter]
+    public EventCallback Closed { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        audio = await Settings.ReadAudioAsync();
+        notifications = await Notifications.CheckAsync();
+        pc = await PairedPc.ReadAsync();
+        Link.Changed += OnLinkChanged;
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => Link.Changed -= OnLinkChanged;
+
+    private void OnLinkChanged() => _ = InvokeAsync(async () =>
+    {
+        pc = await PairedPc.ReadAsync();
+        StateHasChanged();
+    });
+
+    private async Task AddAddressAsync()
+    {
+        if (pc is null)
+        {
+            return;
+        }
+
+        if (!Kazo.Jarvis.Mobile.UI.Mobile.Pairing.PcPairingClient.TryReadAddress(newAddress, out var address))
+        {
+            addressProblem = true;
+            return;
+        }
+
+        addressProblem = false;
+        newAddress = string.Empty;
+        pc = pc.With([address]);
+        await PairedPc.SaveAsync(pc);
+    }
+
+    private async Task RemoveAddressAsync(Uri address)
+    {
+        if (pc is null)
+        {
+            return;
+        }
+
+        pc = pc.Without(address);
+        await PairedPc.SaveAsync(pc);
+    }
+
+    private async Task SaveAsync(PhoneAudioSettings changed)
+    {
+        audio = changed;
+        await Settings.SaveAudioAsync(changed);
+        saved = true;
+    }
+
+    private Task Close() => Closed.InvokeAsync();
+}

@@ -1,0 +1,211 @@
+@using System.Globalization
+@using Kazo.Jarvis.Kernel.PhoneLink
+@using QRCoder
+@inject ISettingsStore Settings
+@inject PhoneRegistry Phones
+@inject PhonePairing Pairing
+@inject TimeProvider Time
+@inject IServiceProvider Services
+@inject IStringLocalizer<PhonesSettingsPage> T
+@implements IDisposable
+
+@* The « Téléphones » page (US4.1 to US4.3; ADR 0028, section 3): the server the phones reach, closed by default;
+   pairing by a code QR that carries the addresses, a one-time code and the fingerprint of the certificate; the list
+   of the paired phones, each revoked in one click. *@
+<SettingsFrame Title="@T["Title"]" Description="@T["Description"]">
+    <SettingsField Label="@T["ServerLabel"]" Hint="@T["ServerHint"]">
+        <label class="phones-check">
+            <input type="checkbox" data-phones-open checked="@options.Open" @onchange="ChangeOpenAsync" />
+            @T["Open"]
+        </label>
+        <p class="phones-state" data-phones-server data-phones-listening="@(server.Listening ? "true" : "false")">
+            @ServerText
+        </p>
+        @if (server.Problem is not null && options.Open)
+        {
+            <p class="phones-problem" role="alert" data-phones-server-problem>@T["Server_Problem", server.Port]</p>
+        }
+        <ul class="phones-notes">
+            <li>@T["Note_Network"]</li>
+            <li>@T["Note_Token"]</li>
+        </ul>
+    </SettingsField>
+
+    <SettingsField Label="@T["PortLabel"]" Hint="@T["PortHint"]">
+        <input type="number" class="phones-number" data-phones-port aria-label="@T["PortLabel"]" min="1024" max="65535" step="1"
+               value="@options.Port.ToString(CultureInfo.InvariantCulture)" @onchange="ChangePortAsync" />
+        @if (problem is not null)
+        {
+            <p class="phones-problem" role="alert" data-phones-problem>@problem</p>
+        }
+    </SettingsField>
+
+    <SettingsField Label="@T["NoticeLabel"]" Hint="@T["NoticeHint"]">
+        <input type="number" class="phones-number" data-phones-notice-delay aria-label="@T["NoticeLabel"]" min="0" max="@PhoneNoticeOptions.MaxInactivityMinutes" step="1"
+               value="@notices.InactivityMinutes.ToString(CultureInfo.InvariantCulture)" @onchange="ChangeNoticeDelayAsync" />
+        @if (noticeProblem is not null)
+        {
+            <p class="phones-problem" role="alert" data-phones-notice-problem>@noticeProblem</p>
+        }
+    </SettingsField>
+
+    <SettingsField Label="@T["PairLabel"]" Hint="@T["PairHint"]">
+        <div class="phones-block" data-phones-pairing>
+            @if (Pairing.Current is { } invitation && server.Listening)
+            {
+                <div class="phones-qr" data-phones-qr role="img" aria-label="@T["QrLabel"]">@QrOf(invitation)</div>
+                <p class="phones-code" data-phones-code="@invitation.Digits">@T["Code", Spaced(invitation.Digits)]</p>
+                <p class="phones-note" data-phones-addresses>@T["Addresses", string.Join(", ", server.Addresses.Select(address => address.Authority))]</p>
+                <p class="phones-note" data-phones-until>@T["Until", invitation.Until.ToLocalTime().ToString("t", CultureInfo.CurrentCulture)]</p>
+                <button type="button" class="phones-button" data-phones-cancel @onclick="Pairing.Cancel">@T["Cancel"]</button>
+            }
+            else
+            {
+                <button type="button" class="phones-button" data-phones-pair disabled="@(!server.Listening)" @onclick="StartPairing">@T["Pair"]</button>
+                @if (!server.Listening)
+                {
+                    <p class="phones-note" data-phones-pair-closed>@T["PairClosed"]</p>
+                }
+            }
+        </div>
+    </SettingsField>
+
+    <SettingsField Label="@T["ListLabel"]" Hint="@T["ListHint"]">
+        @if (Phones.Phones.Count == 0)
+        {
+            <p class="phones-note" data-phones-none>@T["None"]</p>
+        }
+        else
+        {
+            <ul class="phones-list" data-phones-list>
+                @foreach (var phone in Phones.Phones)
+                {
+                    <li class="phones-item" data-phone="@phone.Name">
+                        <span class="phones-name">@phone.Name</span>
+                        <span class="phones-note">@T["PairedAt", phone.PairedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)]</span>
+                        <span class="phones-note" data-phone-seen>@(phone.LastSeen is { } seen ? T["LastSeen", seen.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)] : T["NeverSeen"])</span>
+                        <button type="button" class="phones-button" data-phone-revoke @onclick="() => RevokeAsync(phone.Id)">@T["Revoke"]</button>
+                    </li>
+                }
+            </ul>
+        }
+    </SettingsField>
+</SettingsFrame>
+
+@code {
+    private PhoneServerOptions options = new();
+    private PhoneNoticeOptions notices = new();
+    private string? noticeProblem;
+    private IPhoneServer? phoneServer;
+    private PhoneServerStatus server = PhoneServerStatus.Closed(PhoneServerOptions.DefaultPort);
+    private string? problem;
+    private ITimer? ticker;
+
+    private string ServerText => server.Listening
+        ? T["Server_Listening", string.Join(", ", server.Addresses.Select(address => address.Authority))]
+        : phoneServer is null ? T["Server_None"] : options.Open ? T["Server_Starting"] : T["Server_Closed"];
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        options = Settings.Read(PhoneServerOptions.Section);
+        notices = Settings.Read(PhoneNoticeOptions.Section);
+
+        // A host without a phone server still shows the page: it says so.
+        phoneServer = Services.GetService(typeof(IPhoneServer)) as IPhoneServer;
+        if (phoneServer is not null)
+        {
+            phoneServer.Changed += OnChanged;
+            server = phoneServer.Status;
+        }
+
+        Phones.Changed += OnChanged;
+        Pairing.Changed += OnChanged;
+
+        // The code dies after five minutes: the page checks each few seconds.
+        ticker = Time.CreateTimer(_ => OnChanged(), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        if (phoneServer is not null)
+        {
+            phoneServer.Changed -= OnChanged;
+        }
+
+        Phones.Changed -= OnChanged;
+        Pairing.Changed -= OnChanged;
+        ticker?.Dispose();
+    }
+
+    private void OnChanged() => _ = InvokeAsync(() =>
+    {
+        if (phoneServer is not null)
+        {
+            server = phoneServer.Status;
+        }
+
+        StateHasChanged();
+    });
+
+    private Task ChangeOpenAsync(ChangeEventArgs e) => WriteAsync(options with { Open = e.Value is true });
+
+    private Task ChangePortAsync(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var port))
+        {
+            problem = T["NotANumber"];
+            return Task.CompletedTask;
+        }
+
+        return WriteAsync(options with { Port = port });
+    }
+
+    private async Task WriteAsync(PhoneServerOptions changed)
+    {
+        var written = await Settings.WriteAsync(PhoneServerOptions.Section, changed);
+        problem = written.Outcome switch
+        {
+            SettingsWriteOutcome.Saved => null,
+            SettingsWriteOutcome.ReadOnly => T["SaveFailed"],
+            _ => string.Join(" ", written.Problems),
+        };
+        options = Settings.Read(PhoneServerOptions.Section);
+    }
+
+    // The delay without activity at the PC before the phones are notified (ADR 0030, section 3).
+    private async Task ChangeNoticeDelayAsync(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var minutes))
+        {
+            noticeProblem = T["NoticeNotANumber"];
+            return;
+        }
+
+        var written = await Settings.WriteAsync(PhoneNoticeOptions.Section, notices with { InactivityMinutes = minutes });
+        noticeProblem = written.Outcome switch
+        {
+            SettingsWriteOutcome.Saved => null,
+            SettingsWriteOutcome.ReadOnly => T["SaveFailed"],
+            _ => string.Join(" ", written.Problems),
+        };
+        notices = Settings.Read(PhoneNoticeOptions.Section);
+    }
+
+    private void StartPairing() => Pairing.Start();
+
+    private async Task RevokeAsync(string id) => await Phones.RevokeAsync(id);
+
+    private static string Spaced(string digits) => digits.Length == 6 ? digits[..3] + " " + digits[3..] : digits;
+
+    // The code QR as SVG, drawn in C# (QRCoder): the invitation carries the addresses, the code and the fingerprint.
+    private MarkupString QrOf(PairingCode code)
+    {
+        var text = PhonePairingContract.QrText(new PairingInvitation(server.Addresses, code.Digits, server.Fingerprint));
+        using var generator = new QRCodeGenerator();
+        using var data = generator.CreateQrCode(text, QRCodeGenerator.ECCLevel.M);
+        var svg = new SvgQRCode(data).GetGraphic(6, "#000000", "#ffffff", drawQuietZones: true);
+        return new MarkupString(svg);
+    }
+}

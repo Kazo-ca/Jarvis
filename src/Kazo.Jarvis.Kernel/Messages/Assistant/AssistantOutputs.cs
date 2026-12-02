@@ -33,6 +33,18 @@ public sealed record TurnStarted(TurnId Turn, TurnInput Input, string? Text) : I
 {
     /// <summary>The thread of a subject a typed request was written in (ADR 0026, section 4), or <see langword="null"/>.</summary>
     public Kazo.Jarvis.Kernel.Conversation.ThreadAddress? Thread { get; init; }
+
+    /// <summary>
+    /// The paired device that listens and speaks for this turn (ADR 0029, section 2), or <see langword="null"/> for
+    /// the PC: the voice slices read its microphone and play on its output (<see cref="Kazo.Jarvis.Kernel.Audio.IDeviceAudio"/>).
+    /// </summary>
+    public string? Device { get; init; }
+
+    /// <summary>
+    /// The recording sent by a phone for this spoken turn (ADR 0029, section 1), 16 kHz mono, or
+    /// <see langword="null"/>: the transcription then listens to no microphone.
+    /// </summary>
+    public float[]? Recording { get; init; }
 }
 
 /// <summary>Why a turn was cancelled.</summary>

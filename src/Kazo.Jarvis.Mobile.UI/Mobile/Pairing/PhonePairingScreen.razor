@@ -1,0 +1,124 @@
+@using Kazo.Jarvis.Mobile.UI.Mobile.Native
+@using Kazo.Jarvis.Mobile.UI.Mobile.Diagnostics
+@inject PcPairingClient Pairing
+@inject PhoneJournalDoor JournalDoor
+@inject IQrScanner Scanner
+@inject Microsoft.Extensions.Logging.ILogger<PhonePairingScreen> Logger
+@inject IStringLocalizer<PhonePairingScreen> T
+
+@* The pairing of the phone (US4.2): scan the code QR shown by the « Phones » page of the PC, or type its address and
+   its code. Once the PC accepts the phone, the link reaches it by itself (the store raises Changed). The scan button
+   is greyed with its reason where there is no camera, as every native function (ADR 0028, section 5). *@
+<main class="pairing" data-phone-pairing>
+    <h1 class="pairing-title">@T["Title"]</h1>
+    <p class="pairing-intro">@T["Intro"]</p>
+
+    <button class="pairing-scan"
+            type="button"
+            data-pairing-scan
+            disabled="@(!Scanner.Availability.IsAvailable || busy)"
+            @onclick="ScanAsync">
+        @T["Scan"]
+    </button>
+    @if (!Scanner.Availability.IsAvailable)
+    {
+        <p class="pairing-unavailable" data-pairing-scan-unavailable>@T["ScanUnavailable"]</p>
+    }
+
+    <form class="pairing-typed" @onsubmit="PairTypedAsync">
+        <label class="pairing-field">
+            <span>@T["Address"]</span>
+            <input type="text"
+                   inputmode="url"
+                   autocomplete="off"
+                   data-pairing-address
+                   placeholder="192.168.1.20:@PhoneServerOptions.DefaultPort"
+                   @bind="address"
+                   @bind:event="oninput" />
+        </label>
+        <label class="pairing-field">
+            <span>@T["Code"]</span>
+            <input type="text"
+                   inputmode="numeric"
+                   autocomplete="one-time-code"
+                   maxlength="6"
+                   data-pairing-code
+                   @bind="code"
+                   @bind:event="oninput" />
+        </label>
+        <button class="pairing-submit" type="submit" data-pairing-submit disabled="@(!CanPair)">@T["Pair"]</button>
+    </form>
+
+    @if (busy)
+    {
+        <p class="pairing-status" role="status" data-pairing-busy>@T["Busy"]</p>
+    }
+    else if (outcome is { } done && done != PcPairingOutcome.Paired)
+    {
+        <p class="pairing-problem" role="alert" data-pairing-problem="@done">@T["Problem_" + done]</p>
+    }
+
+    @* For a pairing that fails: what the phone noted about each address it tried. *@
+    <button type="button" class="pairing-journal" data-phone-journal-open @onclick="JournalDoor.Open">@T["Journal"]</button>
+</main>
+
+@code {
+    private string address = string.Empty;
+    private string code = string.Empty;
+    private bool busy;
+    private PcPairingOutcome? outcome;
+
+    private bool CanPair => !busy && !string.IsNullOrWhiteSpace(address) && code.Trim().Length == 6;
+
+    private async Task ScanAsync()
+    {
+        var text = await Scanner.ScanAsync();
+        if (text is null)
+        {
+            return;
+        }
+
+        if (!PhonePairingContract.TryReadQr(text, out var invitation) || invitation is null)
+        {
+            // Never the text itself: a real invitation holds the pairing code.
+            Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(Logger, "The code read ({Length} characters) is not a pairing invitation of Jarvis.", text.Length);
+            outcome = PcPairingOutcome.Incomplete;
+            return;
+        }
+
+        await PairAsync(invitation);
+    }
+
+    private async Task PairTypedAsync()
+    {
+        if (!CanPair)
+        {
+            return;
+        }
+
+        if (!PcPairingClient.TryReadAddress(address, out var typed))
+        {
+            Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(Logger, "The typed text « {Typed} » is not an address.", address);
+            outcome = PcPairingOutcome.Incomplete;
+            return;
+        }
+
+        // Typed: no fingerprint, the certificate seen at this first request is the one kept.
+        await PairAsync(new PairingInvitation([typed], code.Trim(), null));
+    }
+
+    private async Task PairAsync(PairingInvitation invitation)
+    {
+        busy = true;
+        outcome = null;
+        StateHasChanged();
+        try
+        {
+            outcome = await Pairing.PairAsync(invitation);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

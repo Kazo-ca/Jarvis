@@ -33,6 +33,9 @@ free number is given in the [project memory](../../memory/README.md).
 | [0025](0025-task-agents-and-their-memories.md) | One agent per kind of task: Markdown files, sorting by the Jarvis agent, memory per agent and per project (completes 0017 and 0019) | Accepted |
 | [0026](0026-projects-subjects-and-their-threads.md) | The view of projects, subjects and their threads: project rail, subject thread and task thread, "T3>" answers, Général project, opened by the double click of ADR 0027 (completes 0013 and 0025) | Accepted |
 | [0027](0027-orb-gestures.md) | Gestures on the orb: left click to listen, right click for the fan, double click for the projects view (replaces section 3 of 0010) | Accepted |
+| [0028](0028-android-app-and-mobile-web-version.md) | The Android app, its web version and the bridge to native functions: RCL `Kazo.Jarvis.Mobile.UI`, `IPcLink` contract, SignalR, `/mobile` pages of the Web host (completes 0003) | Accepted |
+| [0029](0029-phone-voice.md) | The voice on the phone: recorded message ("Send" / "Cancel"), call mode ("Phone" icon, telecommunication audio mode, speaker / earpiece / Bluetooth), microphone and output per device (`IDeviceAudio`), only the device that listened speaks, voice as PCM (completes 0005, 0025 and 0028) | Accepted |
+| [0030](0030-phone-service-and-notifications.md) | The phone's kept service and its notifications: foreground service from launch until "Quit", interaction requests and announcements notified after 5 minutes without activity at the PC, "Approve" / "Refuse" from the notification except security home automation, approved in the open app (completes 0009, 0023, 0024 and 0028) | Accepted |
 | [0031](0031-projects-window-and-orb-slot.md) | The window of the projects view: a real window in the style of Jarvis, status bar, floating orb hidden and drawn in the view (completes 0026 and 0027) | Accepted |
 
 The first nine ADRs are those of stage 1, listed in the

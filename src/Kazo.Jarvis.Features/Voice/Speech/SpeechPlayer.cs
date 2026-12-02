@@ -26,8 +26,14 @@ namespace Kazo.Jarvis.Features.Voice.Speech;
 /// In a typed turn it is the only thing said: the conversation ends that turn itself, and the player then only
 /// closes its queue.
 /// </para>
+/// <para>
+/// The voice of a turn started by a paired phone (<see cref="TurnStarted.Device"/>) plays only on that phone
+/// (<see cref="IDeviceAudio"/>, ADR 0029, section 5): the PC stays silent. A phone that is gone loses the voice; the
+/// written answer still reaches it.
+/// </para>
 /// </summary>
 public sealed class SpeechPlayer :
+    IEventHandler<TurnStarted>,
     IEventHandler<SentenceToSpeak>,
     IEventHandler<AnswerSentencesEnded>,
     IEventHandler<ConfirmationQuestionToSay>,
@@ -48,6 +54,7 @@ public sealed class SpeechPlayer :
     private readonly IMessageBus bus;
     private readonly TimeProvider time;
     private readonly ILogger logger;
+    private readonly IDeviceAudio? devices;
     private readonly Lock gate = new();
     private TurnSpeech? current;
 
@@ -56,6 +63,9 @@ public sealed class SpeechPlayer :
 
     /// <summary>The last confirmation request closed: only one is open at a time, so one identifier is enough.</summary>
     private Guid closedQuestion;
+
+    /// <summary>The last turn started and the device it speaks on (<see langword="null"/> for the PC).</summary>
+    private (TurnId Turn, string? Device) lastStarted = (TurnId.None, null);
 
     /// <summary>Creates the player.</summary>
     /// <param name="selection">The voice of each language.</param>
@@ -66,6 +76,7 @@ public sealed class SpeechPlayer :
     /// <param name="bus">The bus, for the messages of the state machine.</param>
     /// <param name="time">Clock of the level steps.</param>
     /// <param name="logger">Log of the failures.</param>
+    /// <param name="devices">The outputs of the paired phones, when the host links phones (ADR 0029).</param>
     public SpeechPlayer(
         IVoiceSelection selection,
         IEnumerable<ISpeechEngine> engines,
@@ -74,7 +85,8 @@ public sealed class SpeechPlayer :
         IAssistantLanguageReader language,
         IMessageBus bus,
         TimeProvider time,
-        ILogger<SpeechPlayer>? logger = null)
+        ILogger<SpeechPlayer>? logger = null,
+        IDeviceAudio? devices = null)
     {
         this.selection = selection;
         this.engines = [.. engines];
@@ -84,6 +96,7 @@ public sealed class SpeechPlayer :
         this.bus = bus;
         this.time = time;
         this.logger = logger ?? NullLogger<SpeechPlayer>.Instance;
+        this.devices = devices;
     }
 
     /// <summary>The speech of the turn running now, or <see langword="null"/>; for the tests.</summary>
@@ -100,6 +113,19 @@ public sealed class SpeechPlayer :
 
     /// <summary>The speech of the last turn started, kept after it ends; for the tests.</summary>
     internal Task LastSpeech { get; private set; } = Task.CompletedTask;
+
+    /// <inheritdoc />
+    public ValueTask HandleAsync(TurnStarted message, CancellationToken cancellationToken)
+    {
+        // Only where the voice goes: the speech of a turn starts with its first sentence.
+        ArgumentNullException.ThrowIfNull(message);
+        lock (gate)
+        {
+            lastStarted = (message.Turn, message.Device);
+        }
+
+        return ValueTask.CompletedTask;
+    }
 
     /// <inheritdoc />
     public ValueTask HandleAsync(SentenceToSpeak message, CancellationToken cancellationToken)
@@ -239,7 +265,7 @@ public sealed class SpeechPlayer :
         // Stop net (US1.12): the clip playing is cut by its token and by StopAll, the queue is dropped.
         speech.Sentences.Writer.TryComplete();
         speech.Cancel.Cancel();
-        playback.StopAll();
+        speech.Playback.StopAll();
         levels.Report(SoundOrigin.Voice, 0);
     }
 
@@ -268,7 +294,7 @@ public sealed class SpeechPlayer :
                 closedUpTo = Math.Max(closedUpTo, replaced.Turn.Value);
             }
 
-            speech = new TurnSpeech(turn);
+            speech = new TurnSpeech(turn, PlaybackOf(turn));
             current = speech;
             speech.Work = Task.Run(() => SpeakAsync(speech));
             LastSpeech = speech.Work;
@@ -306,7 +332,7 @@ public sealed class SpeechPlayer :
                     await bus.PublishAsync(new FirstSentenceReady(speech.Turn), CancellationToken.None).ConfigureAwait(false);
                 }
 
-                await PlayAsync(clip, token).ConfigureAwait(false);
+                await PlayAsync(speech.Playback, clip, token).ConfigureAwait(false);
             }
 
             // Lets a synthesis failure through: the reader ended because the writer completed with it.
@@ -368,7 +394,7 @@ public sealed class SpeechPlayer :
 
         try
         {
-            await PlayAsync(clip, only.Token).ConfigureAwait(false);
+            await PlayAsync(speech.Playback, clip, only.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
@@ -440,11 +466,11 @@ public sealed class SpeechPlayer :
     }
 
     /// <summary>Plays one clip and sends its level to the orb at the pace of the sound.</summary>
-    private async Task PlayAsync(AudioClip clip, CancellationToken token)
+    private async Task PlayAsync(IAudioPlayback output, AudioClip clip, CancellationToken token)
     {
         var envelope = VoiceEnvelope.Compute(clip);
         var started = time.GetTimestamp();
-        var playing = playback.PlayAsync(clip, token).AsTask();
+        var playing = output.PlayAsync(clip, token).AsTask();
         var step = TimeSpan.FromSeconds(1.0 / VoiceEnvelope.StepsPerSecond);
         // The first level goes out with the sound, even for a clip that ends at once.
         do
@@ -463,6 +489,12 @@ public sealed class SpeechPlayer :
         levels.Report(SoundOrigin.Voice, 0);
         await playing.ConfigureAwait(false);
     }
+
+    /// <summary>The output of <paramref name="turn"/>: the PC's, or its phone's; nowhere for a phone that is gone. Called under the gate.</summary>
+    private IAudioPlayback PlaybackOf(TurnId turn) =>
+        lastStarted.Turn == turn && lastStarted.Device is { } device
+            ? devices?.PlaybackOf(device) ?? NoPlayback.Instance
+            : playback;
 
     /// <summary>Ends the turn if it is still the current one; <see langword="false"/> when it was cancelled meanwhile.</summary>
     private bool Close(TurnSpeech speech)
@@ -491,9 +523,12 @@ public sealed class SpeechPlayer :
     private sealed record Sentence(string Text, ConfirmationQuestionToSay? Question);
 
     /// <summary>The speech of one turn: its sentences in order and its cancellation.</summary>
-    private sealed class TurnSpeech(TurnId turn)
+    private sealed class TurnSpeech(TurnId turn, IAudioPlayback playback)
     {
         public TurnId Turn { get; } = turn;
+
+        /// <summary>Where the voice of the turn plays (ADR 0029, section 5).</summary>
+        public IAudioPlayback Playback { get; } = playback;
 
         public Channel<Sentence> Sentences { get; } = Channel.CreateUnbounded<Sentence>(new UnboundedChannelOptions { SingleReader = true });
 
@@ -506,5 +541,25 @@ public sealed class SpeechPlayer :
 
         /// <summary>The conversation ended the turn itself (typed turn): the player publishes no end of turn.</summary>
         public volatile bool EndedElsewhere;
+    }
+
+    /// <summary>The output of a phone that is gone (ADR 0029, section 5, provisional): the voice is lost, the PC stays silent.</summary>
+    private sealed class NoPlayback : IAudioPlayback
+    {
+        public static readonly NoPlayback Instance = new();
+
+        public string? SelectedOutput => null;
+
+        public IReadOnlyList<AudioDevice> ListOutputs() => [];
+
+        public void SelectOutput(string? deviceId)
+        {
+        }
+
+        public ValueTask PlayAsync(AudioClip clip, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
+
+        public void StopAll()
+        {
+        }
     }
 }

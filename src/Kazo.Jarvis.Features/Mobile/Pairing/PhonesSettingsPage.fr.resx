@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Title" xml:space="preserve"><value>Téléphones</value></data>
+  <data name="Description" xml:space="preserve"><value>L'application Android joint Jarvis par ce serveur, sur le réseau local ou un VPN.</value></data>
+  <data name="ServerLabel" xml:space="preserve"><value>Serveur pour les téléphones</value></data>
+  <data name="ServerHint" xml:space="preserve"><value>Fermé par défaut. Ouvrez-le pour jumeler un téléphone ou pour vous en servir.</value></data>
+  <data name="Open" xml:space="preserve"><value>Ouvrir le serveur sur le réseau local</value></data>
+  <data name="Server_Listening" xml:space="preserve"><value>À l'écoute sur {0}.</value></data>
+  <data name="Server_Closed" xml:space="preserve"><value>Fermé : aucun téléphone ne peut joindre Jarvis.</value></data>
+  <data name="Server_Starting" xml:space="preserve"><value>Ouverture…</value></data>
+  <data name="Server_None" xml:space="preserve"><value>Cette version de Jarvis n'a pas de serveur pour les téléphones.</value></data>
+  <data name="Server_Problem" xml:space="preserve"><value>Le serveur n'a pas pu écouter sur le port {0}. Un autre programme s'en sert peut-être : choisissez un autre port.</value></data>
+  <data name="Note_Network" xml:space="preserve"><value>Seules les adresses du réseau local et d'un VPN sont acceptées ; rien n'est joignable depuis Internet.</value></data>
+  <data name="Note_Token" xml:space="preserve"><value>Chaque téléphone a son propre jeton. Révoquer un téléphone ferme ses liens tout de suite.</value></data>
+  <data name="PortLabel" xml:space="preserve"><value>Port</value></data>
+  <data name="PortHint" xml:space="preserve"><value>De 1024 à 65535, le même sur toutes les adresses du PC.</value></data>
+  <data name="NotANumber" xml:space="preserve"><value>Le port est un nombre entier.</value></data>
+  <data name="SaveFailed" xml:space="preserve"><value>Le fichier des réglages n'a pas pu être écrit.</value></data>
+  <data name="NoticeLabel" xml:space="preserve"><value>Notifications du téléphone</value></data>
+  <data name="NoticeHint" xml:space="preserve"><value>Minutes sans clavier, souris ni demande au PC avant que les téléphones reçoivent les demandes d'accord et les annonces. 0 notifie tout de suite.</value></data>
+  <data name="NoticeNotANumber" xml:space="preserve"><value>Le délai est un nombre entier de minutes.</value></data>
+  <data name="PairLabel" xml:space="preserve"><value>Jumeler un téléphone</value></data>
+  <data name="PairHint" xml:space="preserve"><value>Lisez le code avec l'application Jarvis, ou tapez l'adresse et le code.</value></data>
+  <data name="Pair" xml:space="preserve"><value>Jumeler un téléphone</value></data>
+  <data name="PairClosed" xml:space="preserve"><value>Ouvrez d'abord le serveur.</value></data>
+  <data name="QrLabel" xml:space="preserve"><value>Code QR pour jumeler un téléphone</value></data>
+  <data name="Code" xml:space="preserve"><value>Code : {0}</value></data>
+  <data name="Addresses" xml:space="preserve"><value>Adresse : {0}</value></data>
+  <data name="Until" xml:space="preserve"><value>Valable jusqu'à {0}, pour un seul téléphone.</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Annuler</value></data>
+  <data name="ListLabel" xml:space="preserve"><value>Téléphones jumelés</value></data>
+  <data name="ListHint" xml:space="preserve"><value>Un téléphone révoqué doit être jumelé de nouveau.</value></data>
+  <data name="None" xml:space="preserve"><value>Aucun téléphone n'est jumelé.</value></data>
+  <data name="PairedAt" xml:space="preserve"><value>Jumelé le {0}</value></data>
+  <data name="LastSeen" xml:space="preserve"><value>Dernier lien le {0}</value></data>
+  <data name="NeverSeen" xml:space="preserve"><value>Jamais relié encore</value></data>
+  <data name="Revoke" xml:space="preserve"><value>Révoquer</value></data>
+</root>

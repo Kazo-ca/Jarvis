@@ -7,7 +7,8 @@ namespace Kazo.Jarvis.Features.Conversation.Dialogue;
 /// <summary>
 /// During a call, Jarvis listens to what follows without « Hey Jarvis » (ADR 0025, sections 12 and 13, point 3):
 /// when a spoken turn ends and Jarvis is at rest, listening starts again. The mute of the microphone and the orb
-/// keep their rules (ADR 0005): the activation is an ordinary one, refused while the microphone is muted. A turn
+/// keep their rules (ADR 0005): the activation is an ordinary one, refused while the microphone is muted, unless the
+/// call comes from a paired phone, which listens with its own microphone (ADR 0029, sections 2 and 6). A turn
 /// the user cancelled, or a typed one, does not start listening: the user then speaks when they want, with the
 /// wake word or a click.
 /// </summary>
@@ -70,7 +71,7 @@ public sealed class CallListener : IEventHandler<TurnStarted>, IEventHandler<Tur
         var answered = message.Previous.Phase is AssistantPhase.Thinking or AssistantPhase.Speaking
             && message.Current.Phase == AssistantPhase.Idle
             && message.Current.Fault is null
-            && !message.Current.MicrophoneMuted
+            && (call.Device is not null || !message.Current.MicrophoneMuted)
             && IsSpoken(message.Previous.CurrentTurn);
         return answered ? ListenAsync() : ValueTask.CompletedTask;
     }
@@ -87,7 +88,8 @@ public sealed class CallListener : IEventHandler<TurnStarted>, IEventHandler<Tur
     {
         if (call.Listens)
         {
-            await bus.PublishAsync<AssistantInput>(new ActivationRequested(ActivationSource.Call), CancellationToken.None).ConfigureAwait(false);
+            // A call from a phone listens to that phone again (ADR 0029, section 2).
+            await bus.PublishAsync<AssistantInput>(new ActivationRequested(ActivationSource.Call) { Device = call.Device }, CancellationToken.None).ConfigureAwait(false);
         }
     }
 }

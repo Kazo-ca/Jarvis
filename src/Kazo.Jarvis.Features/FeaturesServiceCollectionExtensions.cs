@@ -33,6 +33,8 @@ using Kazo.Jarvis.Features.Tools.Calculator;
 using Kazo.Jarvis.Features.Tools.Catalog;
 using Kazo.Jarvis.Features.Tools.Clock;
 using Kazo.Jarvis.Features.Tools.Files;
+using Kazo.Jarvis.Features.Mobile.Link;
+using Kazo.Jarvis.Features.Mobile.Pairing;
 using Kazo.Jarvis.Features.Tools.Web;
 using Kazo.Jarvis.Features.Voice.Speech;
 using Kazo.Jarvis.Features.Voice.TestVoice;
@@ -167,6 +169,11 @@ public static class FeaturesServiceCollectionExtensions
         // Projects view (stage2/24-projects-view, ADR 0026): a double click on the orb opens the projects, their
         // subjects and their tasks over the whole screen.
         services.AddProjectsViewSlice();
+
+        // Phone link, PC side (stage4/1-mobile-skeleton, ADR 0028): what the phone shows and sends, without the network;
+        // the hosts that open the phone server map its hub.
+        services.AddPhoneLinkSlice();
+        services.AddPhonePairingSlice();
 
         // Other slices arrive with the next work items.
         return services;
