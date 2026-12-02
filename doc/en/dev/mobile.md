@@ -219,14 +219,82 @@ too (test buttons of the Web host's `/mobile` page).
    declare it.
 2. The "number" shown is `sip:jarvis`, the caller name "Jarvis".
 3. A wired headset counts as the earpiece, as in Android's Phone app.
-4. The call is not tied to the kept service yet (next work item): screen off or the app in the background may cut the
-   microphone on some Android versions.
+4. The call was not tied to the kept service; it is since work item 5 (`microphone` type during the call).
 
 ### Checks on a real phone (work item 4)
 
 In the car: the call of Jarvis shows on the Android Auto screen and in Bluetooth, the sound goes through the car, the
 car's button hangs up and the PC sees it. Outside the car: a Bluetooth headset takes the call, its button hangs up; a
 real incoming call during the call of Jarvis. Look for `Telecom:` in the log.
+
+## Work item 5: the kept service and the notifications
+
+Work item `stage4/5-phone-notifications`. Decision: [ADR 0030](adr/0030-phone-service-and-notifications.md).
+
+**PC side**
+
+- `IUserActivity` (`Kernel/Desktop`): the time since the last activity at the PC. The Windows host reads it from
+  Windows (`GetLastInputInfo`, `SystemUserActivity`); the Web host simulates it ("Leave the PC" button of the home
+  page).
+- `PhoneNoticeDesk` (`Features/Mobile/Link`): follows the open request (`IOpenConfirmations`) and the announcements
+  (`AnnouncementToSay`), counts a turn started at the PC as activity (not a turn of the phone, nor an announcement),
+  and sends `Notify` to the phones once the PC has been idle for the delay; a closed request goes out as `Withdraw`.
+  It checks every 15 seconds.
+- The delay is set on the "Phones" page of the PC (section `Mobile.Notifications` of `config.json`, 5 minutes by
+  default, 0 notifies at once).
+- The hub gains `AnswerConfirmation(id, approved, inApp)`; the snapshot carries the open request.
+- **Logs:** `Phone notices:` (request opened, waiting with the idle time and the delay, sent, withdrawn, announcement
+  too old, answer from a phone and whether the PC took it).
+
+**Phone side**
+
+- `IPcLink` gains `OpenRequest` and `AnswerConfirmationAsync`; `SignalRPcLink` shows and removes the notifications,
+  and sends "Approve" or "Refuse" pressed in a notification to the PC.
+- `IPhoneNotifications`: Android (`AndroidPhoneNotifications`, three channels: link, requests, announcements; buttons
+  through `NoticeActionReceiver`), browser (none), simulated (the `/mobile` page of the Web host, with the buttons).
+- The home screen shows the open request with "Approve" and "Refuse"; the settings screen says when notifications are
+  refused.
+- Android: `JarvisLinkService`, a foreground service started by `MainActivity`, with the permanent notification
+  ("Connected to <PC>", "PC unreachable, trying again…", "Not paired") and "Quit". The link is a singleton that
+  belongs to the service, no longer to the screen. Permissions `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`,
+  `FOREGROUND_SERVICE_MICROPHONE`, `POST_NOTIFICATIONS` (asked at first launch on Android 13 and later).
+- **Logs:** `Notices:` (link), `Notifications:` (Android), `Kept service:` (service), with the identity of each
+  request, to follow it from the PC to the phone and back.
+
+Playwright tests: a request typed on the phone waits while the PC is in use (the app shows it, no notification),
+goes to the phone when the user leaves the PC, and is approved from the notification; a critical request has only
+"Refuse" in the notification and is approved in the open app.
+
+### Deviations from ADR 0030
+
+1. Two channels in the log rather than one: `phone` (the notification, enough for "Sensitive") and `phone-app` (the
+   open app, a strong channel that also approves "Critical"). The decision point checks the channel itself, as for
+   the voice (ADR 0023, section 4); a single `phone` channel would have made it trust the confirmation slice.
+2. `AnswerConfirmation` carries a third argument, `inApp`.
+3. No `IPhoneLinkService` contract: only Android has a service, started by `MainActivity`; the browser and the
+   simulated host need none.
+
+### Provisional choices of work item 5
+
+1. The notification of a critical request carries "Refuse" (refusing needs no strong channel); "Approve" is not there.
+2. The phone screen shows the open request as soon as it opens, even while the PC is in use: the badge of the orb
+   changes and the phone reads the snapshot again. Only the notification waits for the PC to be idle.
+3. Every closed request goes out as `Withdraw` to every phone, notified or not, so the app's screen removes it too.
+4. A text typed on the phone is taken as a turn of the phone when a turn with the same text starts within 10 seconds.
+5. A notification button pressed after Android killed the app is lost (log `Jarvis.Notices`): the request stays open
+   on the PC and in the app.
+6. "Quit" closes the link, removes the notifications and ends the process of the app.
+7. The texts of the Android notifications are in French or English, in the language of the phone.
+
+### Checks on a real phone (work item 5)
+
+The service holds for hours with the screen off and after Wi-Fi is lost and back; Android does not kill it
+(especially on phones with aggressive battery saving); the permanent notification says the state of the link;
+"Quit" closes everything. A request arrives with the screen off after 5 minutes without activity at the PC;
+"Approve" asks to unlock; "Refuse" works locked; a critical request opens the app. The microphone stays open with the
+screen off during a call (`microphone` type). Look for `Kept service:`, `Notifications:` and `Notices:` in the
+phone's log, `Phone notices:` in the PC's. Measure the battery over a day.
+
 ## Diagnostics: the logs (work item `stage4/x-diagnostics`)
 
 Nothing of stage 4 has run on a real phone or on Windows yet. This work item adds no feature: it makes a failed try

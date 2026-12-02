@@ -34,6 +34,9 @@ internal static class WindowsHostServiceCollectionExtensions
         services.TryAddSingleton<FanWindowService>();
         services.TryAddSingleton<ITaskFanSurface>(provider => provider.GetRequiredService<FanWindowService>());
         services.TryAddSingleton<IPointerTimings, SystemPointerTimings>();
+
+        // The activity at the PC, for the notifications of the phones (ADR 0030, section 3).
+        services.TryAddSingleton<IUserActivity, SystemUserActivity>();
         services.TryAddSingleton<WindowDialogService>();
         services.TryAddSingleton<IDialogService>(provider => provider.GetRequiredService<WindowDialogService>());
         services.TryAddSingleton<IGlobalHotkey, Win32GlobalHotkey>();

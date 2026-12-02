@@ -227,14 +227,84 @@ sur le PC (boutons de test de la page `/mobile` de l'hôte Web).
    déclare pas.
 2. Le « numéro » affiché est `sip:jarvis`, le nom de l'appelant « Jarvis ».
 3. Un casque filaire compte comme le combiné, comme dans l'application Téléphone d'Android.
-4. L'appel n'est pas encore lié au service maintenu (chantier suivant) : l'écran éteint ou l'appli en arrière-plan
-   peuvent couper le micro sur certaines versions d'Android.
+4. L'appel n'était pas lié au service maintenu ; c'est fait au chantier 5 (type `microphone` pendant l'appel).
 
 ### Vérifications sur un vrai téléphone (chantier 4)
 
 Dans la voiture : l'appel de Jarvis apparaît sur l'écran d'Android Auto et dans le Bluetooth, le son passe par la
 voiture, le bouton de la voiture raccroche et le PC le voit. Hors de la voiture : un casque Bluetooth prend l'appel,
 son bouton raccroche ; un vrai appel entrant pendant l'appel de Jarvis. Chercher `Telecom:` dans le journal.
+
+## Chantier 5 : le service maintenu et les notifications
+
+Chantier `stage4/5-phone-notifications`. Décision : [ADR 0030](adr/0030-phone-service-and-notifications.md).
+
+**Côté PC**
+
+- `IUserActivity` (`Kernel/Desktop`) : le temps depuis la dernière activité au PC. L'hôte Windows le lit de Windows
+  (`GetLastInputInfo`, `SystemUserActivity`) ; l'hôte Web le simule (bouton « Leave the PC » de la page d'accueil).
+- `PhoneNoticeDesk` (`Features/Mobile/Link`) : suit la demande ouverte (`IOpenConfirmations`) et les annonces
+  (`AnnouncementToSay`), compte comme activité un tour commencé au PC (pas un tour du téléphone, ni une annonce), et
+  envoie `Notify` aux téléphones une fois le PC inactif depuis le délai ; une demande fermée part en `Withdraw`. Il
+  vérifie toutes les 15 secondes.
+- Le délai se règle dans la page « Téléphones » du PC (section `Mobile.Notifications` de `config.json`, 5 minutes par
+  défaut, 0 notifie tout de suite).
+- Le hub gagne `AnswerConfirmation(id, approved, inApp)` ; l'instantané porte la demande ouverte.
+- **Journaux :** `Phone notices:` (demande ouverte, attente avec le temps d'inactivité et le délai, envoi, retrait,
+  annonce trop vieille, réponse d'un téléphone et si le PC l'a prise).
+
+**Côté téléphone**
+
+- `IPcLink` gagne `OpenRequest` et `AnswerConfirmationAsync` ; `SignalRPcLink` affiche et retire les notifications, et
+  envoie au PC « Approuver » ou « Refuser » pressé dans une notification.
+- `IPhoneNotifications` : Android (`AndroidPhoneNotifications`, trois canaux : lien, demandes, annonces ; boutons par
+  `NoticeActionReceiver`), navigateur (aucune), simulé (page `/mobile` de l'hôte Web, avec les boutons).
+- L'écran d'accueil montre la demande ouverte avec « Approuver » et « Refuser » ; l'écran des paramètres dit si les
+  notifications sont refusées.
+- Android : `JarvisLinkService`, service au premier plan démarré par `MainActivity`, avec la notification permanente
+  (« Connecté à <PC> », « PC injoignable, nouvel essai… », « Non jumelé ») et « Quitter ». Le lien est un singleton
+  qui appartient au service, plus à l'écran. Permissions `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`,
+  `FOREGROUND_SERVICE_MICROPHONE`, `POST_NOTIFICATIONS` (demandée au premier lancement sur Android 13 et plus).
+- **Journaux :** `Notices:` (lien), `Notifications:` (Android), `Kept service:` (service), avec l'identité de chaque
+  demande pour suivre son trajet du PC au téléphone et retour.
+
+Tests Playwright : une demande tapée sur le téléphone attend pendant que le PC est utilisé (l'appli la montre, aucune
+notification), part au téléphone quand l'utilisateur quitte le PC, et s'approuve depuis la notification ; une demande
+critique n'a que « Refuser » dans la notification et s'approuve dans l'appli ouverte.
+
+### Écarts avec l'ADR 0030
+
+1. Deux canaux au journal plutôt qu'un : `phone` (la notification, suffit pour « Sensible ») et `phone-app` (l'appli
+   ouverte, canal fort qui approuve aussi « Critique »). Le point de décision vérifie le canal lui-même, comme pour la
+   voix (ADR 0023, section 4) ; un seul canal `phone` l'aurait obligé à croire la tranche de confirmation.
+2. `AnswerConfirmation` porte un troisième argument, `inApp`.
+3. Pas de contrat `IPhoneLinkService` : seul Android a un service, démarré par `MainActivity` ; le navigateur et le
+   simulé n'en ont pas besoin.
+
+### Choix provisoires du chantier 5
+
+1. La notification d'une demande critique porte « Refuser » (refuser ne demande pas de canal fort) ; « Approuver » n'y
+   est pas.
+2. L'écran du téléphone montre la demande ouverte dès qu'elle s'ouvre, même PC actif : le badge de l'orbe change, et
+   le téléphone relit l'instantané. Seule la notification attend l'inactivité.
+3. Toute demande fermée part en `Withdraw` à tous les téléphones, notifiée ou non, pour que l'écran de l'appli la
+   retire aussi.
+4. Un texte tapé sur le téléphone est reconnu comme tour du téléphone s'il démarre dans les 10 secondes avec le même
+   texte.
+5. Un bouton de notification pressé quand Android a tué l'appli est perdu (journal `Jarvis.Notices`) : la demande
+   reste ouverte sur le PC et dans l'appli.
+6. « Quitter » ferme le lien, retire les notifications et termine le processus de l'appli.
+7. Les textes des notifications Android sont en français ou en anglais selon la langue du téléphone.
+
+### Vérifications sur un vrai téléphone (chantier 5)
+
+Le service tient écran éteint plusieurs heures et après la perte puis le retour du Wi-Fi ; Android ne le tue pas
+(surtout sur les téléphones à économie d'énergie agressive) ; la notification permanente dit l'état du lien ;
+« Quitter » ferme tout. Une demande arrive écran éteint après 5 minutes sans activité au PC ; « Approuver » demande
+de déverrouiller ; « Refuser » marche verrouillé ; une demande critique ouvre l'appli. Le micro reste ouvert écran
+éteint pendant un appel (type `microphone`). Chercher `Kept service:`, `Notifications:` et `Notices:` dans le journal
+du téléphone, `Phone notices:` dans celui du PC. Mesurer la batterie sur une journée.
+
 ## Diagnostic : les journaux (chantier `stage4/x-diagnostics`)
 
 Rien de l'étape 4 n'a encore tourné sur un vrai téléphone ni sur Windows. Ce chantier n'ajoute aucune fonction : il

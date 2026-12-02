@@ -303,6 +303,50 @@ public sealed class ConfirmationDeskTests
     }
 
     [Test]
+    public async Task A_sensitive_request_is_approved_from_the_notification_of_a_phone()
+    {
+        var asking = Ask(ActionClass.Sensitive, Typed);
+        var open = await OpenAsync();
+
+        Assert.That(desk.AnswerFromPhone(open.Id, true, "Pixel", inApp: false), Is.True);
+        Assert.That(await asking, Is.EqualTo(new ConfirmationOutcome(ConfirmationAnswer.Approved, ConfirmationChannels.Phone)));
+    }
+
+    [Test]
+    public async Task A_critical_request_is_not_approved_from_a_notification_but_is_from_the_open_app()
+    {
+        var asking = Ask(ActionClass.Critical, Typed);
+        var open = await OpenAsync();
+
+        Assert.That(desk.AnswerFromPhone(open.Id, true, "Pixel", inApp: false), Is.False, "ADR 0030, section 4.");
+        Assert.That(asking.IsCompleted, Is.False);
+
+        Assert.That(desk.AnswerFromPhone(open.Id, true, "Pixel", inApp: true), Is.True);
+        Assert.That(await asking, Is.EqualTo(new ConfirmationOutcome(ConfirmationAnswer.Approved, ConfirmationChannels.PhoneApp)));
+    }
+
+    [Test]
+    public async Task A_critical_request_is_refused_from_a_notification()
+    {
+        var asking = Ask(ActionClass.Critical, Typed);
+        var open = await OpenAsync();
+
+        Assert.That(desk.AnswerFromPhone(open.Id, false, "Pixel", inApp: false), Is.True);
+        Assert.That(await asking, Is.EqualTo(new ConfirmationOutcome(ConfirmationAnswer.Refused, ConfirmationChannels.Phone)));
+    }
+
+    [Test]
+    public async Task A_phone_answer_for_a_closed_request_is_ignored()
+    {
+        var asking = Ask(ActionClass.Sensitive, Typed);
+        var open = await OpenAsync();
+        desk.Click(open.Id, false);
+        await asking;
+
+        Assert.That(desk.AnswerFromPhone(open.Id, true, "Pixel", inApp: true), Is.False);
+    }
+
+    [Test]
     public async Task Only_one_request_is_open_at_a_time_and_the_next_one_waits()
     {
         var first = Ask(ActionClass.Sensitive, Typed, "Première.");

@@ -16,4 +16,8 @@
   <data name="Output_Bluetooth" xml:space="preserve"><value>Bluetooth</value></data>
   <data name="Saved" xml:space="preserve"><value>Saved.</value></data>
   <data name="Journal" xml:space="preserve"><value>Diagnostic log</value></data>
+  <data name="Notifications" xml:space="preserve"><value>Notifications</value></data>
+  <data name="Notifications_On" xml:space="preserve"><value>On: the approval requests and the announcements of the PC arrive with the screen off.</value></data>
+  <data name="Notifications_PermissionDenied" xml:space="preserve"><value>Turned off on this phone: the requests of the PC show only in the open app. Turn them on in the settings of Android, under Apps, Jarvis, Notifications.</value></data>
+  <data name="Notifications_NotSupported" xml:space="preserve"><value>This screen gets no notification: the requests of the PC show here, while it is open.</value></data>
 </root>

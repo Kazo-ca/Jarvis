@@ -87,6 +87,36 @@ internal static class NativeMethods
     public static void BringToTop(IntPtr window) =>
         SetWindowPos(window, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
 
+    /// <summary>
+    /// The time since the last keyboard or mouse input of the session (ADR 0030, section 3), or <see langword="null"/>
+    /// when Windows does not say. <c>GetTickCount</c> and the tick of the last input wrap together after 49.7 days, so
+    /// the unsigned difference stays right.
+    /// </summary>
+    public static TimeSpan? SinceLastInput()
+    {
+        var info = new LastInputInfo { Size = (uint)Marshal.SizeOf<LastInputInfo>() };
+        if (!GetLastInputInfo(ref info))
+        {
+            return null;
+        }
+
+        return TimeSpan.FromMilliseconds(unchecked(GetTickCount() - info.Time));
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetLastInputInfo(ref LastInputInfo info);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetTickCount();
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct LastInputInfo
+    {
+        public uint Size;
+        public uint Time;
+    }
+
     /// <summary>The double-click time of the system, in milliseconds (500 by default).</summary>
     [DllImport("user32.dll")]
     public static extern uint GetDoubleClickTime();

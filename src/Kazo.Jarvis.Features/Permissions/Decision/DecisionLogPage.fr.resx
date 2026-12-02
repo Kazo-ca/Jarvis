@@ -66,6 +66,12 @@
   <data name="Channel_voice" xml:space="preserve">
     <value>réponse à voix haute</value>
   </data>
+  <data name="Channel_phone" xml:space="preserve">
+    <value>réponse depuis la notification d'un téléphone</value>
+  </data>
+  <data name="Channel_phone-app" xml:space="preserve">
+    <value>réponse dans l'appli d'un téléphone</value>
+  </data>
   <data name="Channel_click" xml:space="preserve">
     <value>réponse par clic</value>
   </data>

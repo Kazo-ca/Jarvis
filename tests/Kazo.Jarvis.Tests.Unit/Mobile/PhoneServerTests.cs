@@ -57,6 +57,7 @@ public sealed class PhoneServerTests
             .AddSingleton<IAssistantStateReader, IdleState>()
             .AddSingleton<PhoneLinkDesk>()
             .AddSingleton<PhoneVoiceDesk>()
+            .AddSingleton<PhoneNoticeDesk>()
             .AddSingleton<PhoneRegistry>()
             .AddSingleton<IPairedPhones>(provider => provider.GetRequiredService<PhoneRegistry>())
             .AddSingleton<PhonePairing>()

@@ -21,6 +21,7 @@ public sealed partial class PhoneLinkHub : Hub
     private readonly PhoneConnections connections;
     private readonly PhoneVoiceChannel channel;
     private readonly ILogger logger;
+    private readonly PhoneNoticeDesk notices;
 
     /// <summary>Creates the hub for one call.</summary>
     /// <param name="desk">The PC side of the link.</param>
@@ -28,9 +29,11 @@ public sealed partial class PhoneLinkHub : Hub
     /// <param name="voice">The PC side of the phone voice (ADR 0029).</param>
     /// <param name="connections">The open links of each phone, closed when their phone is revoked.</param>
     /// <param name="channel">The voice sent to the phones, told when a sentence was played.</param>
+    /// <param name="notices">The notifications of the phones, which take their answers (ADR 0030).</param>
     /// <param name="logger">Logs who connects, what is asked and what the phone itself reports; never a token.</param>
-    public PhoneLinkHub(PhoneLinkDesk desk, IPairedPhones phones, PhoneVoiceDesk voice, PhoneConnections connections, PhoneVoiceChannel channel, ILogger<PhoneLinkHub>? logger = null)
+    public PhoneLinkHub(PhoneLinkDesk desk, IPairedPhones phones, PhoneVoiceDesk voice, PhoneConnections connections, PhoneVoiceChannel channel, PhoneNoticeDesk notices, ILogger<PhoneLinkHub>? logger = null)
     {
+        this.notices = notices;
         this.logger = logger ?? NullLogger<PhoneLinkHub>.Instance;
         this.channel = channel;
         this.desk = desk;
@@ -77,7 +80,7 @@ public sealed partial class PhoneLinkHub : Hub
     [HubMethodName(PhoneLinkContract.GetSnapshot)]
     public PhoneSnapshot GetSnapshot()
     {
-        return desk.Snapshot(Phone);
+        return desk.Snapshot(Phone) with { OpenRequest = notices.OpenRequest };
     }
 
     /// <summary>A text typed on the phone.</summary>
@@ -87,6 +90,13 @@ public sealed partial class PhoneLinkHub : Hub
     public async Task<bool> SubmitText(string text)
     {
         EnsurePaired();
+
+        // A turn typed on the phone is not activity at the PC (ADR 0030, section 3).
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            notices.TypedOnPhone(text);
+        }
+
         var taken = await desk.SubmitTextAsync(text, Context.ConnectionAborted).ConfigureAwait(false);
         LogAsked(Phone, PhoneLinkContract.SubmitText, taken ? $"taken ({text?.Length ?? 0} characters)" : "refused (Jarvis is busy, or the text is empty)");
         return taken;
@@ -149,6 +159,21 @@ public sealed partial class PhoneLinkHub : Hub
     /// <param name="played">Whether it was played to the end.</param>
     [HubMethodName(PhoneLinkContract.VoicePlayed)]
     public void VoicePlayed(Guid clip, bool played) => channel.Played(Phone, clip, played);
+
+    /// <summary>"Approve" or "Refuse" for the open request (ADR 0030, section 4).</summary>
+    /// <param name="id">The request shown on the phone.</param>
+    /// <param name="approved">Approve or refuse.</param>
+    /// <param name="inApp">Whether it comes from the open app rather than from the notification.</param>
+    /// <returns>Whether the PC took it; <see langword="false"/> when the request is no longer open.</returns>
+    [HubMethodName(PhoneLinkContract.AnswerConfirmation)]
+    public bool AnswerConfirmation(Guid id, bool approved, bool inApp)
+    {
+        EnsurePaired();
+        var phone = (PhoneIdentity)Context.Items[nameof(IPairedPhones)]!;
+        var taken = notices.Answer(id, approved, phone.Name, inApp);
+        LogAsked(Phone, PhoneLinkContract.AnswerConfirmation, $"{(approved ? "approve" : "refuse")} {id} {(inApp ? "in the app" : "from the notification")}: {(taken ? "taken" : "no longer open")}");
+        return taken;
+    }
 
     /// <summary>
     /// Lines of the phone's own log (connection, audio, errors), written into the log of the PC so that one file tells

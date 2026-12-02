@@ -110,6 +110,18 @@ public static class PhoneLinkContract
     /// </summary>
     public const string UtteranceFormat = "pcm-s16le-16000-mono";
 
+    /// <summary>PC → phones: a request or an announcement to notify (ADR 0030, section 5), a <see cref="PhoneNotice"/>.</summary>
+    public const string Notify = "Notify";
+
+    /// <summary>PC → phones: the request is closed; its notification is removed (ADR 0030, section 2).</summary>
+    public const string Withdraw = "Withdraw";
+
+    /// <summary>
+    /// Phone → PC: "Approve" or "Refuse" for the open request (ADR 0030, section 4), with whether it comes from the open
+    /// app. Returns <see langword="false"/> when the PC did not take it.
+    /// </summary>
+    public const string AnswerConfirmation = "AnswerConfirmation";
+
     /// <summary>The length of a block of the utterance stream. Provisional (work item stage4/3-phone-voice).</summary>
     public const int UtteranceBlockMilliseconds = 100;
 }
@@ -193,7 +205,28 @@ public sealed record PhoneSnapshot(PhoneOrbState Orb, IReadOnlyList<PhoneExchang
 {
     /// <summary>The call now, as this phone sees it (ADR 0029, section 4).</summary>
     public PhoneCallState Call { get; init; } = PhoneCallState.None;
+
+    /// <summary>The request waiting for the user, shown in the app's screen (ADR 0030, section 5), or <see langword="null"/>.</summary>
+    public PhoneNotice? OpenRequest { get; init; }
 }
+
+/// <summary>The kind of a notification of the phone (ADR 0030, section 2), one Android channel each.</summary>
+public enum PhoneNoticeKind
+{
+    /// <summary>A request that waits for the user's approval.</summary>
+    Interaction,
+
+    /// <summary>Something Jarvis tells without being asked: a session ended, a task done.</summary>
+    Announcement,
+}
+
+/// <summary>A notification for the phone (ADR 0030, section 5).</summary>
+/// <param name="Id">The identity: the request's for an interaction, so an answer and a withdrawal find it.</param>
+/// <param name="Kind">Interaction or announcement.</param>
+/// <param name="Title">The title: who asks, or "Jarvis".</param>
+/// <param name="Text">The summary or the sentence, in the language of the assistant. Shown, never obeyed.</param>
+/// <param name="Critical">Whether it is security home automation, approved in the open app only (section 4).</param>
+public sealed record PhoneNotice(Guid Id, PhoneNoticeKind Kind, string Title, string Text, bool Critical);
 
 /// <summary>The call, as one phone sees it (ADR 0029, section 4; US5.7).</summary>
 /// <param name="Active">Whether a call goes on.</param>

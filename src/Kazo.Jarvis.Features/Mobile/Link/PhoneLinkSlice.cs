@@ -24,10 +24,17 @@ public static class PhoneLinkSlice
         services.TryAddSingleton<Kazo.Jarvis.Kernel.Audio.IDeviceAudio>(Voice);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<Kazo.Jarvis.Kernel.Messages.Assistant.TurnStarted>, PhoneVoiceDesk>(Voice));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<AssistantStateChanged>, PhoneVoiceDesk>(Voice));
+
+        // The notifications of the phones (ADR 0030): the open request and the announcements, once the PC is idle.
+        services.TryAddSingleton<PhoneNoticeDesk>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<Kazo.Jarvis.Kernel.Messages.Assistant.TurnStarted>, PhoneNoticeDesk>(Notices));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<AnnouncementToSay>, PhoneNoticeDesk>(Notices));
         return services;
     }
 
     private static PhoneLinkDesk Desk(IServiceProvider services) => services.GetRequiredService<PhoneLinkDesk>();
+
+    private static PhoneNoticeDesk Notices(IServiceProvider services) => services.GetRequiredService<PhoneNoticeDesk>();
 
     private static PhoneVoiceDesk Voice(IServiceProvider services) => services.GetRequiredService<PhoneVoiceDesk>();
 }
