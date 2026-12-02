@@ -47,7 +47,7 @@ public sealed partial class PhoneLinkHub : Hub
         var phone = await phones.FindAsync(token, Context.ConnectionAborted).ConfigureAwait(false);
         if (phone is null)
         {
-            LogRefused(http?.Connection.RemoteIpAddress, string.IsNullOrEmpty(token) ? "it sent no token" : "its token is unknown (revoked, or paired with another PC)");
+            LogRefused(PhoneNetwork.Shown(http?.Connection.RemoteIpAddress), string.IsNullOrEmpty(token) ? "it sent no token" : "its token is unknown (revoked, or paired with another PC)");
             Context.Abort();
             return;
         }
@@ -55,7 +55,7 @@ public sealed partial class PhoneLinkHub : Hub
         Context.Items[nameof(IPairedPhones)] = phone;
         connections.Add(phone.Id, Context);
         voice.Connected(phone.Id);
-        LogConnected(phone.Name, phone.Id, Context.ConnectionId, http?.Connection.RemoteIpAddress, Context.Features.Get<IHttpTransportFeature>()?.TransportType.ToString() ?? "?", connections.Count);
+        LogConnected(phone.Name, phone.Id, Context.ConnectionId, PhoneNetwork.Shown(http?.Connection.RemoteIpAddress), Context.Features.Get<IHttpTransportFeature>()?.TransportType.ToString() ?? "?", connections.Count);
         await base.OnConnectedAsync().ConfigureAwait(false);
     }
 
@@ -195,10 +195,10 @@ public sealed partial class PhoneLinkHub : Hub
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "A phone link from {Remote} was refused: {Reason}.")]
-    private partial void LogRefused(System.Net.IPAddress? remote, string reason);
+    private partial void LogRefused(string remote, string reason);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Phone « {Name} » ({Phone}) connected: link {Connection} from {Remote} over {Transport}; {Open} link(s) open.")]
-    private partial void LogConnected(string name, string phone, string connection, System.Net.IPAddress? remote, string transport, int open);
+    private partial void LogConnected(string name, string phone, string connection, string remote, string transport, int open);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Phone {Phone} disconnected: link {Connection}, {Cause}; {Open} link(s) open.")]
     private partial void LogDisconnected(Exception? exception, string phone, string connection, string cause, int open);

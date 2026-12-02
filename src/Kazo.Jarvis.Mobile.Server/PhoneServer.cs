@@ -262,7 +262,7 @@ public sealed partial class PhoneServer : IPhoneServer, IHostedService, IAsyncDi
         {
             if (logger is not null)
             {
-                LogOutsider(logger, context.Connection.RemoteIpAddress);
+                LogOutsider(logger, PhoneNetwork.Shown(context.Connection.RemoteIpAddress));
             }
 
             context.Abort();
@@ -288,7 +288,7 @@ public sealed partial class PhoneServer : IPhoneServer, IHostedService, IAsyncDi
         {
             if (logger is not null)
             {
-                LogRequest(logger, context.Request.Method, context.Request.Path, context.Response.StatusCode, context.Connection.RemoteIpAddress);
+                LogRequest(logger, context.Request.Method, context.Request.Path, context.Response.StatusCode, PhoneNetwork.Shown(context.Connection.RemoteIpAddress));
             }
         }
     }
@@ -299,7 +299,7 @@ public sealed partial class PhoneServer : IPhoneServer, IHostedService, IAsyncDi
     {
         if (logger is not null)
         {
-            LogConnection(logger, connection.ConnectionId, connection.RemoteEndPoint);
+            LogConnection(logger, connection.ConnectionId, PhoneNetwork.Shown(connection.RemoteEndPoint));
         }
 
         await next(connection).ConfigureAwait(false);
@@ -314,11 +314,11 @@ public sealed partial class PhoneServer : IPhoneServer, IHostedService, IAsyncDi
 
         if (!connection.Items.ContainsKey(TlsDone))
         {
-            LogTlsFailed(logger, connection.ConnectionId, connection.RemoteEndPoint);
+            LogTlsFailed(logger, connection.ConnectionId, PhoneNetwork.Shown(connection.RemoteEndPoint));
         }
         else if (!connection.Items.ContainsKey(Asked))
         {
-            LogNothingAsked(logger, connection.ConnectionId, connection.RemoteEndPoint);
+            LogNothingAsked(logger, connection.ConnectionId, PhoneNetwork.Shown(connection.RemoteEndPoint));
         }
     }
 
@@ -350,22 +350,22 @@ public sealed partial class PhoneServer : IPhoneServer, IHostedService, IAsyncDi
     private static partial void LogFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "A caller from {Address} was cut: neither the local network nor a VPN.")]
-    private static partial void LogOutsider(ILogger logger, IPAddress? address);
+    private static partial void LogOutsider(ILogger logger, string address);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Connection {Connection} from {Remote}.")]
-    private static partial void LogConnection(ILogger logger, string connection, EndPoint? remote);
+    private static partial void LogConnection(ILogger logger, string connection, string remote);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Connection {Connection}: TLS done ({Protocol}).")]
     private static partial void LogTlsDone(ILogger logger, string connection, string protocol);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Connection {Connection} from {Remote} ended before TLS was done: the caller does not speak HTTPS, or it refused the certificate of the PC.")]
-    private static partial void LogTlsFailed(ILogger logger, string connection, EndPoint? remote);
+    private static partial void LogTlsFailed(ILogger logger, string connection, string remote);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Connection {Connection} from {Remote} closed after TLS without asking anything: most likely the caller refused the certificate of the PC (a phone paired with another certificate must be paired again).")]
-    private static partial void LogNothingAsked(ILogger logger, string connection, EndPoint? remote);
+    private static partial void LogNothingAsked(ILogger logger, string connection, string remote);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{Method} {Path} -> {Status} for {Remote}.")]
-    private static partial void LogRequest(ILogger logger, string method, string path, int status, IPAddress? remote);
+    private static partial void LogRequest(ILogger logger, string method, string path, int status, string remote);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The phone server could not listen on port {Port}.")]
     private static partial void LogNotListening(ILogger logger, int port, Exception exception);

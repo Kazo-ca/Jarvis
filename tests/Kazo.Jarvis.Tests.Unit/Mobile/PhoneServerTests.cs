@@ -340,6 +340,15 @@ public sealed class PhoneServerTests
         Assert.That(PhoneNetwork.IsAllowed(IPAddress.Parse(address)), Is.EqualTo(allowed));
     }
 
+    [TestCase("::ffff:192.168.1.20", "192.168.1.20")]
+    [TestCase("192.168.1.20", "192.168.1.20")]
+    [TestCase("fe80::1", "fe80::1")]
+    public void The_log_shows_a_caller_the_way_the_user_knows_its_address(string address, string shown)
+    {
+        Assert.That(PhoneNetwork.Shown(IPAddress.Parse(address)), Is.EqualTo(shown));
+        Assert.That(PhoneNetwork.Shown(new IPEndPoint(IPAddress.Parse(address), 51000)), Is.EqualTo(shown + ":51000"));
+    }
+
     [Test]
     public void Nobody_without_an_address_may_call()
     {
