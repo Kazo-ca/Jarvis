@@ -6,6 +6,15 @@ namespace Kazo.Jarvis.Mobile.UI.Mobile.Native.Browser;
 /// </summary>
 public sealed class BrowserCallAudio : IPhoneCallAudio
 {
+    // A browser never tells: nothing outside the page ends its call nor moves its sound.
+#pragma warning disable CS0067
+    /// <inheritdoc />
+    public event Action? EndedOutside;
+
+    /// <inheritdoc />
+    public event Action? OutputsChanged;
+#pragma warning restore CS0067
+
     /// <inheritdoc />
     public PhoneAudioOutput? Current => null;
 
