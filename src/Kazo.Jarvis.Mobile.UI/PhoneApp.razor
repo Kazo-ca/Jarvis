@@ -1,0 +1,34 @@
+@using Kazo.Jarvis.Mobile.UI.Mobile.Home
+@using Kazo.Jarvis.Mobile.UI.Mobile.Pairing
+@implements IDisposable
+@inject IPcLink Link
+
+@* The root of the phone screen, shown by the MAUI host and by the Web host on /mobile: the pairing screen while no PC
+   is paired (US4.2), the home screen once one is. It starts the link; the link follows a PC paired or forgotten. *@
+@if (Link.Status == PcLinkStatus.NotPaired)
+{
+    <PhonePairingScreen />
+}
+else
+{
+    <PhoneHome />
+}
+
+@code {
+    /// <inheritdoc />
+    protected override void OnInitialized() => Link.Changed += OnChanged;
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Link.StartAsync();
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => Link.Changed -= OnChanged;
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+}

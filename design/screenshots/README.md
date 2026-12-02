@@ -23,3 +23,5 @@ Run the script against a host that was just started: the host keeps its tasks an
 | [projects-task-log.png](projects-task-log.png) | Projects view: the thread of a task Jarvis started, its files written and its full log |
 | [projects-page.png](projects-page.png) | "Projects" page of the settings |
 | [phone.png](phone.png) | The phone in a browser (`/mobile`, ADR 0028): orb of the PC, a typed text and its answer |
+| [phones-settings.png](phones-settings.png) | "Phones" page of the settings: the server open, the QR code and the one-time code of the pairing |
+| [phone-pairing.png](phone-pairing.png) | The pairing screen of the phone in a browser (`/mobile?paired=false`): scan greyed in the web version |

@@ -29,7 +29,7 @@ public sealed partial class ProjectReferenceTests
         [Kernel] = [],
         [Features] = [Kernel],
         [Adapters] = [Kernel],
-        [Windows] = [Kernel, Features, Adapters],
+        [Windows] = [Kernel, Features, Adapters, MobileServer],
         [Web] = [Kernel, Features, MobileUi, MobileServer],
 
         // The phone (ADR 0028, section 1): its slices see the kernel and the display components of Features; the

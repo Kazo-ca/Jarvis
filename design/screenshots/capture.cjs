@@ -112,5 +112,19 @@ await phone.locator('[data-phone-answer]').last().waitFor({ timeout: 60000 });
 await phone.waitForTimeout(500);
 await phone.screenshot({ path: shot('phone') });
 
+// Pairing (stage4/2-pairing): the « Phones » page with the code QR, and the pairing screen of the phone.
+await page.locator('#open-settings').click();
+await settings.locator("[data-settings-page='Mobile.Phones']").click();
+await settings.locator('[data-phones-open]').check();
+await settings.locator('[data-phones-server][data-phones-listening="true"]').waitFor();
+await settings.locator('[data-phones-pair]').click();
+await settings.locator('[data-phones-qr] svg').waitFor();
+await settings.screenshot({ path: shot('phones-settings') });
+const pairing = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await pairing.goto(base + '/mobile?paired=false');
+await pairing.locator('[data-phone-pairing]').waitFor({ timeout: 30000 });
+await pairing.locator('[data-pairing-address]').fill('192.168.1.20');
+await pairing.screenshot({ path: shot('phone-pairing') });
+
 await browser.close();
 })();

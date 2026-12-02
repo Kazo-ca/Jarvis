@@ -10,7 +10,14 @@
     color: var(--jarvis-text, #d8f6ff);
 }
 
+.phone-top {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
 .phone-link {
+    flex: 1;
     border-radius: 8px;
     padding: 6px 10px;
     font-size: 0.85rem;
@@ -107,4 +114,13 @@
 
 .phone-send:disabled {
     opacity: 0.4;
+}
+
+.phone-forget {
+    padding: 6px 10px;
+    border: 1px solid rgba(0, 200, 255, 0.35);
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font-size: 0.8rem;
 }

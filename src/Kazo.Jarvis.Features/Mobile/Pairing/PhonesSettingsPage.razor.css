@@ -1,0 +1,93 @@
+.phones-check {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.phones-state,
+.phones-code {
+    margin: 0;
+}
+
+.phones-code {
+    font-size: 1.4rem;
+    letter-spacing: 0.1em;
+}
+
+.phones-note {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--jarvis-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.phones-problem {
+    margin: 0;
+    color: var(--jarvis-red);
+}
+
+.phones-notes {
+    width: 100%;
+    margin: 0;
+    padding-left: 1.2rem;
+    font-size: 0.85rem;
+    color: var(--jarvis-text-muted);
+}
+
+.phones-number {
+    width: 7rem;
+}
+
+.phones-block {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    align-items: flex-start;
+}
+
+/* The code QR stays black on white whatever the theme: phone cameras read it best that way. */
+.phones-qr {
+    width: 220px;
+    height: 220px;
+    background: #ffffff;
+}
+
+.phones-qr ::deep svg {
+    width: 100%;
+    height: 100%;
+}
+
+.phones-list {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.phones-item {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: center;
+    padding: 0.4rem 0;
+    border-bottom: 1px solid var(--jarvis-line);
+}
+
+.phones-name {
+    font-weight: 600;
+}
+
+.phones-button {
+    padding: 0.35rem 0.8rem;
+    border: 1px solid var(--jarvis-line);
+    background: transparent;
+    color: var(--jarvis-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.phones-button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}

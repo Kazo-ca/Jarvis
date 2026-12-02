@@ -1,12 +1,13 @@
 # L'application Android et sa version web
 
-Chantier `stage4/1-mobile-skeleton`. Décision : [ADR 0028](adr/0028-android-app-and-mobile-web-version.md).
-Récits : US4.4, US4.6 et US4.12 du [document de conception](plans/design.md#étape-4--application-mobile-android),
-en partie.
+Chantiers `stage4/1-mobile-skeleton` et `stage4/2-pairing`. Décision : [ADR 0028](adr/0028-android-app-and-mobile-web-version.md).
+Récits : US4.1 à US4.3 (jumelage), US4.4, US4.6 et US4.12 du
+[document de conception](plans/design.md#étape-4--application-mobile-android), en partie.
 
 Ce premier chantier monte les projets du téléphone et le lien avec le PC : le téléphone montre l'orbe du PC,
 envoie un texte, reçoit la réponse écrite et dit s'il joint le PC. Rien de natif encore : la voix, les
-notifications, le jumelage et le service maintenu viennent aux chantiers suivants.
+notifications et le service maintenu viennent aux chantiers suivants. Le second chantier ajoute le jumelage par code
+QR et le serveur du PC ouvert au réseau local (section « Le jumelage »).
 
 ## Ce qui est construit
 
@@ -23,11 +24,11 @@ PhoneHome ── IPcLink ── SignalRPcLink ══ SignalR ══► PhoneLink
 
 | Projet | Contenu |
 | --- | --- |
-| `Kazo.Jarvis.Mobile.UI` | `Mobile/Link` (`IPcLink`, `SignalRPcLink`, `PcLinkOptions`), `Mobile/Home` (`PhoneHome`), `Mobile/Texts` (`DeviceLanguage`) |
-| `Kazo.Jarvis.Mobile.Server` | `PhoneLinkHub`, `PhoneLinkBroadcast`, `AddJarvisPhoneLinkServer`, `MapJarvisPhoneLink` |
-| `Kazo.Jarvis.Mobile` | Hôte MAUI Blazor Hybrid pour Android : une `BlazorWebView` qui montre `PhoneHome` |
-| `Kazo.Jarvis.Features` | Tranche `Mobile/Link` : `PhoneLinkDesk` |
-| `Kazo.Jarvis.Kernel` | `PhoneLink/PhoneLinkContract` (chemin, méthodes, `PhoneOrbState`, `PhoneExchange`, `PhoneSnapshot`), `PhoneLink/IPairedPhones`, message `TurnAnswered` |
+| `Kazo.Jarvis.Mobile.UI` | `PhoneApp` (écran de jumelage ou accueil), `Mobile/Link` (`IPcLink`, `SignalRPcLink`, `PinnedCertificate`), `Mobile/Home` (`PhoneHome`), `Mobile/Pairing` (`PhonePairingScreen`, `PcPairingClient`), `Mobile/Native` (`NativeAvailability`, `IPairedPcStore`, `IQrScanner`, `IDeviceName`), `Mobile/Texts` (`DeviceLanguage`) |
+| `Kazo.Jarvis.Mobile.Server` | `PhoneLinkHub`, `PhoneLinkBroadcast`, `PhoneConnections`, `PhonePairingEndpoint`, `PhoneServer` (le serveur de l'hôte Windows), `PhoneServerCertificate`, `PhoneNetwork` |
+| `Kazo.Jarvis.Mobile` | Hôte MAUI Blazor Hybrid pour Android : une `BlazorWebView` qui montre `PhoneApp` ; `SecurePairedPcStore`, `MauiDeviceName`, `GoogleQrScanner` |
+| `Kazo.Jarvis.Features` | Tranches `Mobile/Link` (`PhoneLinkDesk`) et `Mobile/Pairing` (`PhoneRegistry`, `PhonePairing`, page « Téléphones ») |
+| `Kazo.Jarvis.Kernel` | `PhoneLink/PhoneLinkContract`, `PhoneLink/PhonePairingContract`, `PhoneLink/IPairedPhones`, `PhoneLink/IPhoneServer`, `PhoneLink/PhoneServerOptions`, message `TurnAnswered` |
 
 ## Écart avec l'ADR 0028
 
@@ -47,14 +48,55 @@ une instruction (ADR 0009, principe 2).
 ## La version web
 
 L'hôte Web de test sert le téléphone sous `/mobile` (page `Components/Pages/Mobile.razor`). Le `SignalRPcLink` de
-cette page joint le hub du même hôte avec le jeton du téléphone simulé (`SimulatedPairedPhones`) : le lien réel est
-donc testé. Pour la voir : `dotnet run --project src/Kazo.Jarvis.Web`, puis http://localhost:5180/mobile dans un
+cette page joint le hub du même hôte avec le jeton du téléphone simulé (`SimulatedPhone`, ajouté au vrai registre au
+démarrage) : le lien réel est donc testé. `/mobile?paired=false` ouvre l'écran de jumelage ; le jumelage passe par la
+vraie requête de jumelage du même hôte, en HTTP (le serveur HTTPS est testé à part). Pour la voir : `dotnet run --project src/Kazo.Jarvis.Web`, puis http://localhost:5180/mobile dans un
 navigateur réduit à la taille d'un téléphone.
 
 Tests Playwright : `MobileTests` (fenêtre de 412 × 915, tactile) : le téléphone joint le PC et montre l'orbe ; un
 texte reçoit sa réponse écrite ; l'orbe du téléphone suit le PC et une demande parlée sur le PC apparaît sur le
 téléphone. Tests unitaires : `PhoneLinkDeskTests`, et `PhoneDisplayComponentsTests` pour la règle de l'ADR 0028,
 section 1 (composants d'affichage permis : `Orb`, `OrbLight`, `OrbHighQuality`).
+
+## Le jumelage (chantier 2)
+
+```
+PC : Réglages › Téléphones                               Téléphone : écran de jumelage
+[x] Ouvrir le serveur ──► PhoneServer (Windows)           Scanner le code QR (Android) ─┐
+    HTTPS, certificat du coffre, réseau local et VPN      ou adresse + code tapés ──────┤
+[Jumeler un téléphone] ──► code QR :                                                    ▼
+    adresses, code à 6 chiffres (5 min), empreinte ──► POST /phone-pair (code, nom du téléphone)
+                                                         certificat vérifié par son empreinte
+PhoneRegistry : empreinte SHA-256 du jeton au coffre ◄── jeton propre au téléphone ─► stockage sécurisé
+Liste des téléphones, « Révoquer » ──► liens fermés aussitôt (PhoneConnections)
+```
+
+- **Serveur du PC** (`PhoneServer`, hôte Windows) : un second Kestrel, distinct du serveur local des hooks, **fermé
+  par défaut** (`Mobile.Server.Open`), port 47822 réglable. Ouvert, il écoute sur toutes les adresses du PC mais
+  coupe toute connexion qui ne vient pas du réseau local, d'un VPN (100.64.0.0/10, adresses IPv6 locales) ou du PC
+  lui-même (`PhoneNetwork`). Il ne sert que le hub et la requête de jumelage. Un port pris est dit sur la page, il
+  n'arrête pas Jarvis.
+- **Certificat** : fait par Jarvis à la première ouverture (ECDSA P-256, 20 ans), gardé dans le coffre
+  (`Mobile.ServerCertificate`). Le téléphone ne fait confiance qu'au certificat dont il a reçu l'empreinte SHA-256,
+  pour HTTP et pour le WebSocket (`PinnedCertificate`). Une adresse tapée sans code QR garde le certificat vu à la
+  première requête.
+- **Jetons** : un par téléphone, tiré au jumelage et envoyé une seule fois. Le PC ne garde que son empreinte SHA-256
+  au coffre (`Mobile.Phone.<id>`), comparée en temps fixe ; la liste (nom, date, dernière visite) est dans
+  `config.json` (`Mobile.Phones`). La dernière visite s'écrit au plus une fois par heure.
+- **Code** : 6 chiffres, valable 5 minutes, un seul téléphone, mort après 5 essais faux. La requête de jumelage ne dit
+  jamais si un code est en cours.
+- **Révocation** (US4.3) : le jeton n'ouvre plus rien et les liens ouverts de ce téléphone sont fermés aussitôt.
+- **Téléphone** : `PhoneApp` montre l'écran de jumelage tant qu'aucun PC n'est gardé, puis l'accueil ; le lien suit un
+  PC jumelé ou oublié sans redémarrer. Le bouton « Changer de PC » de l'accueil oublie le PC (après une révocation).
+- **Fonctions natives** : `IPairedPcStore` (Android : `SecureStorage` ; Web : mémoire du circuit), `IQrScanner`
+  (Android : lecteur de code de Google Play services, sans permission caméra pour l'application ; Web : indisponible,
+  bouton grisé avec sa raison), `IDeviceName` (Android : nom de l'appareil).
+
+Tests : `PhonePairingTests` (registre et code), `PhoneServerTests` (serveur HTTPS réel sur la machine : fermé par
+défaut, certificat gardé, jumelage, mauvais code, mauvais certificat refusé avant l'envoi du code, révocation,
+filtre d'adresses, port pris), `PcPairingClientTests` (adresse tapée), et Playwright `PhonePairingTests` (page
+« Téléphones » et téléphone dans une fenêtre de téléphone : jumelage, révocation, mauvais code, bouton de lecture
+grisé).
 
 ## L'APK
 
@@ -63,14 +105,14 @@ travail `maui-android`, construit l'APK de débogage et le garde comme artefact 
 (14 jours). Sur le PC : `dotnet workload install maui-android`, puis
 `dotnet build src/Kazo.Jarvis.Mobile -c Debug`, ou Visual Studio avec la charge de travail MAUI.
 
-Pour essayer l'APK sans jumelage : lancer l'hôte Web de test sur le PC, puis l'application dans l'émulateur
-Android, qui joint le PC à l'adresse `10.0.2.2`.
+Pour essayer l'APK avec l'hôte Web de test : le lancer sur le PC, ouvrir sa page « Téléphones », cocher « Ouvrir »,
+demander un code, puis dans l'émulateur Android taper l'adresse `http://10.0.2.2:5180` et le code. HTTP en clair
+n'est permis que dans l'APK de débogage.
 
 ## Choix provisoires de ce chantier
 
-1. Adresse et jeton du PC lus dans les préférences Android (`pc.address`, `pc.token`), par défaut
-   `http://10.0.2.2:5180` et le jeton du téléphone simulé, en attendant le jumelage par code QR (US4.2).
-2. HTTP en clair permis sur Android (`usesCleartextTraffic`) en attendant HTTPS au jumelage.
+1. ~~Adresse et jeton du PC dans les préférences Android~~ : remplacé par le jumelage (chantier 2).
+2. ~~HTTP en clair permis sur Android~~ : seulement dans l'APK de débogage depuis le chantier 2.
 3. Identité de l'application : `ca.kazo.jarvis`, titre « Jarvis », icône provisoire.
 4. Orbe du téléphone en version légère, immobile au repos (batterie).
 5. Textes du téléphone dans la langue de l'appareil (français, sinon anglais) ; dans l'hôte Web, la langue du PC
@@ -78,11 +120,26 @@ Android, qui joint le PC à l'adresse `10.0.2.2`.
 6. Le PC garde les 20 derniers échanges pour un téléphone qui se connecte ; l'historique stocké viendra plus tard.
 7. Nouvel essai toutes les 3 secondes, sans fin, quand le PC ne répond pas ; le texte en cours reste dans le champ.
 8. Une demande en attente compte pour une décision sur l'orbe du téléphone.
-9. Le serveur du PC ouvert au réseau local (second écouteur Kestrel, fermé par défaut) n'est **pas encore** dans
-   l'hôte Windows : il vient avec le jumelage.
+9. ~~Le serveur du PC n'est pas encore dans l'hôte Windows~~ : fait au chantier 2.
+
+## Choix provisoires du chantier 2
+
+1. Port 47822 par défaut (à côté du serveur local, 47821).
+2. Certificat ECDSA P-256 valable 20 ans ; un certificat illisible est remplacé, et les téléphones doivent alors être
+   jumelés de nouveau.
+3. Plages permises : 10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10 (Tailscale et autres VPN), fe80::/10,
+   fc00::/7 et le PC lui-même. Une connexion d'ailleurs est coupée sans réponse.
+4. Code de 6 chiffres, 5 minutes, 5 essais.
+5. Le nom du téléphone vient de l'appareil (60 caractères au plus) ; le nom du PC est son nom de machine.
+6. Une adresse tapée sans `https://` prend HTTPS et le port 47822 ; sans code QR, le premier certificat vu est gardé.
+7. « Changer de PC » oublie le PC sans confirmation.
+8. Lecture du code QR par le lecteur de Google Play services (`Xamarin.GooglePlayServices.Code.Scanner`) ; sans
+   Google Play, le jumelage se tape.
 
 ## Vérifications sur un vrai téléphone
 
-Rien n'a tourné sur Android : le conteneur de l'agent n'a pas le SDK Android. À vérifier avec Benoit : l'APK de la
-CI s'installe, l'application démarre, l'orbe s'affiche et s'anime, le lien joint l'hôte Web de test depuis
-l'émulateur.
+Rien n'a tourné sur Android ni sur Windows : le conteneur de l'agent n'a ni le SDK Android ni Windows. À vérifier
+avec Benoit : l'APK de la CI s'installe, l'application démarre sur l'écran de jumelage, le lecteur de code QR s'ouvre
+et lit le code de la page « Téléphones » de l'hôte Windows, le pare-feu de Windows laisse passer le port 47822 (une
+invite peut s'afficher à la première ouverture), le téléphone joint le PC en HTTPS par le Wi-Fi puis par le VPN, et
+une révocation le coupe aussitôt.

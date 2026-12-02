@@ -12,4 +12,6 @@
   <data name="Placeholder" xml:space="preserve"><value>Écrire à Jarvis</value></data>
   <data name="Send" xml:space="preserve"><value>Envoyer</value></data>
   <data name="Refused" xml:space="preserve"><value>Le PC n'a pas pris le texte. Il est resté dans le champ.</value></data>
+  <data name="Forget" xml:space="preserve"><value>Changer de PC</value></data>
+  <data name="Link_NotPaired" xml:space="preserve"><value>Non jumelé</value></data>
 </root>

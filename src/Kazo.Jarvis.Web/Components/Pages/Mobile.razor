@@ -1,8 +1,26 @@
 @page "/mobile"
 @rendermode InteractiveServer
-@using Kazo.Jarvis.Mobile.UI.Mobile.Home
+@using Kazo.Jarvis.Mobile.UI
+@using Kazo.Jarvis.Web.Simulated
+@inject SimulatedPairedPcStore PairedPc
 
-@* The phone in a browser (ADR 0028, section 4): the same component as the MAUI host, linked to the simulated Jarvis
-   of this host through the real SignalR link and hub. The tests open it in a phone-sized window. *@
+@* The phone in a browser (ADR 0028, section 4): the same root as the MAUI host, linked to the simulated Jarvis of this
+   host through the real SignalR link and hub. The tests open it in a phone-sized window; ?paired=false starts it on the
+   pairing screen. *@
 <PageTitle>Kazo.Jarvis (mobile)</PageTitle>
-<PhoneHome />
+<PhoneApp />
+
+@code {
+    /// <summary><c>false</c> to start on the pairing screen.</summary>
+    [SupplyParameterFromQuery(Name = "paired")]
+    public bool? Paired { get; set; }
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        if (Paired == false)
+        {
+            PairedPc.Unpair();
+        }
+    }
+}
