@@ -2,7 +2,7 @@
 
 ## Statut
 
-Proposé le 2026-12-02 (chantier `stage4/adr-0029-phone-voice`), d'après les réponses de Benoit du même jour aux
+**Accepté** par Benoit le 2026-12-02 (« a », tel quel). Proposé le même jour (chantier `stage4/adr-0029-phone-voice`), d'après les réponses de Benoit du même jour aux
 quatre questions du chantier et à deux précisions (format de l'enregistrement, section 3 ; mode appel, section 4).
 Les points marqués « provisoire » sont des choix d'application qu'il peut changer.
 
