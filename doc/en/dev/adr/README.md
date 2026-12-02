@@ -34,7 +34,7 @@ free number is given in the [project memory](../../memory/README.md).
 | [0026](0026-projects-subjects-and-their-threads.md) | The view of projects, subjects and their threads: project rail, subject thread and task thread, "T3>" answers, Général project, opened by the double click of ADR 0027 (completes 0013 and 0025) | Accepted |
 | [0027](0027-orb-gestures.md) | Gestures on the orb: left click to listen, right click for the fan, double click for the projects view (replaces section 3 of 0010) | Accepted |
 | [0028](0028-android-app-and-mobile-web-version.md) | The Android app, its web version and the bridge to native functions: RCL `Kazo.Jarvis.Mobile.UI`, `IPcLink` contract, SignalR, `/mobile` pages of the Web host (completes 0003) | Accepted |
-| [0029](0029-phone-voice.md) | The voice on the phone: tap the orb, end of utterance found by the PC, microphone and output per device (`IDeviceAudio`), only the device that listened speaks, voice as PCM (completes 0005 and 0028) | Proposed |
+| [0029](0029-phone-voice.md) | The voice on the phone: recorded message ("Send" / "Cancel"), live call ("Call" mode started from the phone), microphone and output per device (`IDeviceAudio`), only the device that listened speaks, voice as PCM (completes 0005, 0025 and 0028) | Proposed |
 
 The first nine ADRs are those of stage 1, listed in the
 [design document](../plans/design.md#working-method-and-first-adrs).
