@@ -63,4 +63,10 @@
   <data name="OutOfRange" xml:space="preserve">
     <value>Cette valeur est hors des limites : rien n'a été changé.</value>
   </data>
+  <data name="UserNameLabel" xml:space="preserve">
+    <value>Votre nom dans les fils</value>
+  </data>
+  <data name="UserNameHint" xml:space="preserve">
+    <value>Affiché devant ce que vous écrivez. Vide : le nom de votre session Windows.</value>
+  </data>
 </root>

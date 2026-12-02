@@ -260,6 +260,28 @@ Un double-clic sur l'orbe de la vue ferme la vue : `ProjectsViewOpener` ferme la
 Choix provisoires : l'orbe de la vue fait 7 rem (112 px) de côté, plus petite que l'orbe flottante ; si une
 autre application passe devant la vue, l'orbe flottante ne revient pas.
 
+## Le panneau du projet et le centre
+
+Chantier 38, d'après la maquette 3.
+
+- **Panneau du projet.** La pastille dit « Agent : » et le nom du projet. La carte du fil du projet porte une
+  puce « Projet », l'heure du dernier mouvement et sa phrase entre guillemets, avec qui l'a dite. Chaque sujet
+  a un point de couleur (ambre s'il attend, cyan s'il travaille, vert s'il est terminé). « + Nouveau sujet » et
+  « Archives » sont au pied du panneau, qui reste en bas.
+- **Centre.** Sous le titre, une ligne dit « Sujet · Fil du sujet · Démarré » et l'heure (le jour aussi si ce
+  n'est pas aujourd'hui). « Tout voir » est à droite du titre des tâches. Dans le fil, une ligne centrée dit le
+  jour quand il change, et l'heure après plus d'une heure de silence. Les messages de l'utilisateur portent son
+  nom : celui de la page « Vue des projets » (`ProjectsViewOptions.UserName`), sinon celui de la session
+  Windows. La saisie est un seul champ : le micro (« Parler ») à gauche, l'agent qui répond et « Envoyer » à
+  droite.
+
+Pas fait, faute de donnée : le dépôt à côté du dossier, la branche et la PR d'un sujet. Jarvis ne lit pas
+encore Git ; il faudrait un contrat du noyau pour cela.
+
+Choix provisoires : le nom vide prend celui de la session Windows ; une heure de silence fait une ligne
+d'heure ; la pastille de l'agent porte le nom du projet, parce qu'un seul agent « Projet » sert tous les
+projets (ADR 0025).
+
 ## Tranche `Projects/View`
 
 | Fichier | Rôle |

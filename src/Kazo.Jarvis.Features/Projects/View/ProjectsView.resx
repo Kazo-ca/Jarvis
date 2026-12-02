@@ -318,4 +318,19 @@
   <data name="Archives" xml:space="preserve">
     <value>Archives · {0}</value>
   </data>
+  <data name="Agent_Named" xml:space="preserve">
+    <value>Agent: {0}</value>
+  </data>
+  <data name="Chip_Project" xml:space="preserve">
+    <value>Project</value>
+  </data>
+  <data name="Chip_Subject" xml:space="preserve">
+    <value>Subject</value>
+  </data>
+  <data name="SubjectThread" xml:space="preserve">
+    <value>Thread of the subject</value>
+  </data>
+  <data name="Started" xml:space="preserve">
+    <value>Started {0}</value>
+  </data>
 </root>

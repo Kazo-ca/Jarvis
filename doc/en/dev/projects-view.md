@@ -258,6 +258,28 @@ already on the screen and the host can hold the orb; minimized, it brings it bac
 Provisional choices: the orb of the view is 7 rem (112 px) wide, smaller than the floating orb; if another
 application comes in front of the view, the floating orb does not come back.
 
+## The project panel and the centre
+
+Work item 38, after mock-up 3.
+
+- **Project panel.** The pill says "Agent:" and the name of the project. The card of the project thread has a
+  "Project" chip, the time of the last move and its sentence in quotes, with who said it. Each subject has a
+  coloured dot (amber when it waits, cyan when it works, green when it ended). "+ New subject" and "Archives"
+  are at the foot of the panel, which stays at the bottom.
+- **Centre.** Under the title, a line says "Subject · Thread of the subject · Started" and the time (the day
+  too when it is not today). "Show all" is on the right of the title of the tasks. In the thread, a centred
+  line says the day when it changes, and the time after more than an hour of silence. The messages of the user
+  carry their name: the one of the "Projects view" page (`ProjectsViewOptions.UserName`), else the one of the
+  Windows session. The input is one field: the microphone ("Speak") on the left, the agent that answers and
+  "Send" on the right.
+
+Not done, for lack of data: the repository next to the folder, the branch and the PR of a subject. Jarvis does
+not read Git yet; a kernel contract would be needed for that.
+
+Provisional choices: a blank name takes the one of the Windows session; an hour of silence makes a time line;
+the pill of the agent carries the name of the project, because a single "Project" agent serves every project
+(ADR 0025).
+
 ## Slice `Projects/View`
 
 | File | Role |
