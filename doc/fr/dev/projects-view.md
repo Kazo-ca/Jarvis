@@ -215,6 +215,16 @@ ADR 0026, section 5. Le fil d'une tâche montre **les fichiers qu'elle a écrits
 
 Le dossier de la tranche s'appelle `Journal` et non `Log` : `.gitignore` écarte tout dossier `log/`.
 
+## Habillage
+
+L'allure de la vue suit les maquettes de l'ADR 0026 ([ADR 0031](adr/0031-projects-window-and-orb-slot.md),
+section 4) : fond bleu nuit avec une trame, panneaux à coins marqués, étiquettes en petites capitales
+espacées, étiquettes de tâche pleines et colorées par état (vert faite, cyan en cours, ambre en attente).
+Tout est dans `ProjectsView.razor.css` ; les coins des panneaux sont des couches de fond, sans élément ajouté.
+Fait au chantier 35 : l'habillage commun. Restent la barre d'état et la fenêtre (36), l'orbe dans la vue
+(37), puis les éléments manquants du panneau, du centre, de la colonne de droite et de « Tous les projets »
+(38 à 40).
+
 ## Tranche `Projects/View`
 
 | Fichier | Rôle |

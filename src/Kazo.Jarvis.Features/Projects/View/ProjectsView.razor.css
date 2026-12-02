@@ -1,44 +1,72 @@
-/* The projects view (ADR 0026, section 7): a rail, the panel of the project, the centre and a side column. */
+/* The projects view (ADR 0026, section 7): a rail, the panel of the project, the centre and a side column.
+   Its look follows the mockups of the ADR (ADR 0031, section 4): night-blue background with a grid, panels
+   with marked corners, labels in small spaced capitals. */
 .pv {
+    position: relative;
     display: grid;
-    grid-template-columns: 3.6rem minmax(14rem, 19rem) minmax(0, 1fr) minmax(14rem, 20rem);
-    gap: 0.8rem;
+    grid-template-columns: 4rem minmax(14rem, 19rem) minmax(0, 1fr) minmax(14rem, 22rem);
+    gap: 0.9rem;
     min-height: 100%;
     height: 100%;
+    padding: 1rem 1.25rem;
+    box-sizing: border-box;
     color: var(--jarvis-text);
     font-family: var(--jarvis-font-body);
+    background:
+        repeating-linear-gradient(0deg, rgba(95, 230, 255, 0.03) 0 1px, transparent 1px 3px),
+        radial-gradient(ellipse at 50% 0%, #0f3550 0, transparent 60%),
+        radial-gradient(ellipse at 50% 120%, #0a2a3d 0, transparent 60%),
+        #050b14;
 }
 
 .pv-rail {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.6rem;
     padding: 0.6rem 0;
-    border-right: 1px solid var(--jarvis-line);
+    border: 1px solid var(--jarvis-line);
+    border-radius: 4px;
+    background: rgba(6, 24, 38, 0.4);
 }
 
 .pv-rail-item {
     position: relative;
-    width: 2.6rem;
-    height: 2.6rem;
-    border: 1px solid var(--jarvis-line);
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid rgba(95, 230, 255, 0.27);
     border-radius: 0.5rem;
-    background: var(--jarvis-panel);
-    color: var(--jarvis-text-muted);
-    font-family: var(--jarvis-font-display);
-    font-size: 0.85rem;
+    background: rgba(10, 35, 51, 0.67);
+    color: var(--jarvis-cyan);
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.75rem;
+    font-weight: 500;
     cursor: pointer;
 }
 
 .pv-rail-item[aria-current="page"] {
     border-color: var(--jarvis-cyan);
-    color: var(--jarvis-cyan);
+    background: #0e3a55;
+    box-shadow: 0 0 0 1px var(--jarvis-cyan), 0 0 14px rgba(95, 230, 255, 0.33);
+}
+
+/* The mark on the left of the entry that is open. */
+.pv-rail-item[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    left: -0.7rem;
+    top: 0.5rem;
+    bottom: 0.5rem;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--jarvis-cyan);
 }
 
 .pv-rail-add {
     margin-top: auto;
     border-style: dashed;
+    color: var(--jarvis-text-muted);
+    font-size: 1.1rem;
 }
 
 .pv-rail-separator {
@@ -51,18 +79,25 @@
     top: -0.4rem;
     right: -0.4rem;
     min-width: 1.1rem;
-    padding: 0 0.25rem;
+    padding: 0 0.3rem;
     border-radius: 0.6rem;
     background: var(--jarvis-amber);
-    color: var(--jarvis-background);
-    font-size: 0.7rem;
+    color: #1a1000;
+    font-family: var(--jarvis-font-body);
+    font-size: 0.65rem;
+    font-weight: 700;
     line-height: 1.1rem;
     text-align: center;
+    box-shadow: 0 0 8px var(--jarvis-amber);
 }
 
 .pv-wide {
     grid-column: 2 / -1;
-    padding: 0.6rem 0.4rem;
+    padding: 0.9rem;
+    border: 1px solid rgba(95, 230, 255, 0.27);
+    border-radius: 4px;
+    background: linear-gradient(180deg, rgba(11, 42, 62, 0.33), rgba(6, 24, 38, 0.27));
+    box-shadow: inset 0 0 40px rgba(43, 184, 224, 0.07);
     overflow: auto;
 }
 
@@ -73,9 +108,21 @@
     flex-direction: column;
     gap: 0.5rem;
     min-width: 0;
-    padding: 0.8rem;
-    border: 1px solid var(--jarvis-line);
-    background: var(--jarvis-panel);
+    padding: 0.9rem;
+    border: 1px solid rgba(95, 230, 255, 0.27);
+    border-radius: 4px;
+    /* The four marked corners are background layers, so that the panel needs no extra element for them. */
+    background:
+        linear-gradient(var(--jarvis-cyan), var(--jarvis-cyan)) top left / 14px 2px no-repeat,
+        linear-gradient(var(--jarvis-cyan), var(--jarvis-cyan)) top left / 2px 14px no-repeat,
+        linear-gradient(var(--jarvis-cyan), var(--jarvis-cyan)) top right / 14px 2px no-repeat,
+        linear-gradient(var(--jarvis-cyan), var(--jarvis-cyan)) top right / 2px 14px no-repeat,
+        linear-gradient(var(--jarvis-cyan), var(--jarvis-cyan)) bottom left / 14px 2px no-repeat,
+        linear-gradient(var(--jarvis-cyan), var(--jarvis-cyan)) bottom left / 2px 14px no-repeat,
+        linear-gradient(var(--jarvis-cyan), var(--jarvis-cyan)) bottom right / 14px 2px no-repeat,
+        linear-gradient(var(--jarvis-cyan), var(--jarvis-cyan)) bottom right / 2px 14px no-repeat,
+        linear-gradient(180deg, rgba(11, 42, 62, 0.33), rgba(6, 24, 38, 0.27));
+    box-shadow: inset 0 0 40px rgba(43, 184, 224, 0.07);
     overflow: auto;
 }
 
@@ -84,27 +131,41 @@
 .pv-centre-title,
 .pv-side-title {
     margin: 0;
-    font-family: var(--jarvis-font-display);
-    letter-spacing: 0.06em;
 }
 
 .pv-heading {
-    margin-bottom: 0.8rem;
-    font-size: 1.1rem;
+    margin-bottom: 0.9rem;
+    padding-bottom: 0.7rem;
+    border-bottom: 1px solid var(--jarvis-line);
+    color: var(--jarvis-cyan);
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.25em;
     text-transform: uppercase;
 }
 
 .pv-panel-name {
-    font-size: 1rem;
+    color: var(--jarvis-cyan);
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.82rem;
+    font-weight: 500;
+    letter-spacing: 0.22em;
     text-transform: uppercase;
 }
 
 .pv-centre-title {
+    color: #fff;
+    font-family: var(--jarvis-font-body);
     font-size: 1.3rem;
+    font-weight: 600;
 }
 
 .pv-side-title {
-    font-size: 1rem;
+    color: #fff;
+    font-family: var(--jarvis-font-body);
+    font-size: 1.05rem;
+    font-weight: 600;
 }
 
 .pv-panel-folder,
@@ -119,23 +180,52 @@
     overflow-wrap: anywhere;
 }
 
-.pv-panel-agent {
-    color: var(--jarvis-violet);
-}
-
-.pv-label {
-    margin: 0.5rem 0 0;
-    color: var(--jarvis-text-muted);
+.pv-crumb {
     font-family: var(--jarvis-font-mono);
-    font-size: 0.72rem;
+    font-size: 0.68rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
 
+.pv-crumb b {
+    color: var(--jarvis-cyan);
+    font-weight: 400;
+}
+
+.pv-panel-folder,
+.pv-side-status {
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.68rem;
+}
+
+.pv-panel-agent {
+    align-self: flex-start;
+    display: inline-block;
+    margin-top: 0.45rem;
+    padding: 0.05rem 0.55rem;
+    border: 1px solid rgba(160, 140, 255, 0.4);
+    border-radius: 0.7rem;
+    color: var(--jarvis-violet);
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.pv-label {
+    margin: 0.6rem 0 0;
+    color: var(--jarvis-text-muted);
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+}
+
 .pv-project-thread {
-    padding: 0.4rem 0.6rem;
-    border-left: 2px solid var(--jarvis-violet);
-    background: var(--jarvis-input);
+    padding: 0.55rem 0.7rem;
+    border: 1px solid rgba(95, 230, 255, 0.33);
+    border-radius: 4px;
+    background: rgba(11, 48, 71, 0.67);
 }
 
 .pv-project-thread .pv-label {
@@ -154,12 +244,13 @@
 .pv-card {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: 0.3rem;
     width: 100%;
-    padding: 0.5rem 0.6rem;
-    border: 1px solid var(--jarvis-line);
+    padding: 0.55rem 0.65rem;
+    border: 1px solid rgba(95, 230, 255, 0.13);
     border-left-width: 3px;
-    background: var(--jarvis-input);
+    border-radius: 3px;
+    background: rgba(10, 35, 51, 0.4);
     color: inherit;
     font: inherit;
     text-align: left;
@@ -168,6 +259,8 @@
 
 .pv-subject[aria-current="true"] {
     border-color: var(--jarvis-cyan);
+    background: rgba(14, 58, 85, 0.53);
+    box-shadow: 0 0 12px rgba(95, 230, 255, 0.13);
 }
 
 .pv-subject[data-subject-ended="true"] {
@@ -178,9 +271,16 @@
     border-left-color: var(--jarvis-amber);
 }
 
+.pv-subject.pv-amber[aria-current="true"],
+.pv-card.pv-amber {
+    border-color: rgba(255, 179, 71, 0.53);
+    box-shadow: 0 0 14px rgba(255, 179, 71, 0.13);
+}
+
 .pv-subject-name,
 .pv-row-title,
 .pv-card-name {
+    color: #effcff;
     font-weight: 600;
     overflow-wrap: anywhere;
 }
@@ -190,7 +290,8 @@
 .pv-card-folder,
 .pv-card-last {
     color: var(--jarvis-text-muted);
-    font-size: 0.8rem;
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.68rem;
     overflow-wrap: anywhere;
 }
 
@@ -200,14 +301,14 @@
 
 .pv-bar {
     display: flex;
-    gap: 0.2rem;
+    gap: 2px;
 }
 
 .pv-bar i {
     flex: 1 1 0;
-    max-width: 2.4rem;
-    height: 0.25rem;
-    background: var(--jarvis-line-strong);
+    height: 4px;
+    border-radius: 1px;
+    background: rgba(95, 230, 255, 0.13);
 }
 
 .pv-bar i[data-step-kind="Done"] {
@@ -256,12 +357,13 @@
 }
 
 .pv-step {
-    padding: 0.3rem 0.6rem;
+    padding: 0.2rem 0.6rem;
     border: 1px solid var(--jarvis-line-strong);
-    background: var(--jarvis-input);
+    border-radius: 3px;
+    background: rgba(10, 35, 51, 0.5);
     color: inherit;
-    font: inherit;
-    font-size: 0.85rem;
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.75rem;
     cursor: pointer;
 }
 
@@ -305,8 +407,8 @@
 }
 
 .pv-step[aria-pressed="true"] {
-    background: var(--jarvis-panel);
-    box-shadow: 0 0 0 1px var(--jarvis-cyan);
+    background: rgba(14, 58, 85, 0.8);
+    box-shadow: 0 0 0 1px currentColor, 0 0 12px rgba(95, 230, 255, 0.27);
 }
 
 .pv-subs {
@@ -342,18 +444,21 @@
 
 .pv-thread {
     flex: 1 1 auto;
-    font-family: var(--jarvis-font-mono);
-    font-size: 0.85rem;
+    font-size: 0.9rem;
 }
 
 .pv-line {
     display: grid;
     grid-template-columns: 3.4rem 6.5rem minmax(0, 1fr);
     gap: 0.5rem;
+    align-items: baseline;
 }
 
 .pv-line[data-thread-line="Opened"] {
     color: var(--jarvis-text-muted);
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.8rem;
+    font-style: italic;
 }
 
 .pv-line[data-thread-line="Waiting"] .pv-text {
@@ -362,10 +467,15 @@
 
 .pv-time {
     color: var(--jarvis-text-muted);
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.8rem;
 }
 
 .pv-who {
-    color: var(--jarvis-violet);
+    color: var(--jarvis-cyan);
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.82rem;
+    text-align: right;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -378,15 +488,28 @@
 .pv-tag {
     margin-right: 0.4rem;
     padding: 0 0.3rem;
-    border: 1px solid var(--jarvis-line-strong);
-    background: none;
-    color: var(--jarvis-cyan);
-    font: inherit;
+    border: none;
+    border-radius: 2px;
+    background: var(--jarvis-cyan);
+    color: #0a1a26;
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    font-style: normal;
     cursor: pointer;
 }
 
 .pv-tag[data-step-kind="Done"] {
-    color: var(--jarvis-green);
+    background: var(--jarvis-green);
+}
+
+.pv-tag[data-step-amber="true"] {
+    background: var(--jarvis-amber);
+}
+
+.pv-tag[data-step-kind="Planned"],
+.pv-tag[data-step-kind="Stopped"] {
+    background: var(--jarvis-grey);
 }
 
 .pv-link {
@@ -396,16 +519,25 @@
     background: none;
     color: var(--jarvis-cyan);
     font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
     cursor: pointer;
+}
+
+.pv :focus-visible {
+    outline: 2px solid var(--jarvis-cyan);
+    outline-offset: 2px;
 }
 
 .pv-find {
     width: 100%;
-    margin: 0.3rem 0 0.6rem;
-    padding: 0.4rem 0.5rem;
-    border: 1px solid var(--jarvis-line-strong);
-    background: var(--jarvis-input);
-    color: inherit;
+    margin: 0.4rem 0 0.7rem;
+    padding: 0.6rem 0.7rem;
+    border: 1px solid var(--jarvis-cyan);
+    border-radius: 4px;
+    background: rgba(6, 38, 58, 0.6);
+    box-shadow: 0 0 14px rgba(95, 230, 255, 0.2);
+    color: #effcff;
     font: inherit;
 }
 
@@ -428,7 +560,7 @@
 }
 
 .pv-who-user {
-    color: var(--jarvis-cyan);
+    color: var(--jarvis-amber);
 }
 
 .pv-line[data-thread-pending="true"] .pv-text {
@@ -438,26 +570,33 @@
 .pv-input {
     display: flex;
     gap: 0.5rem;
-    padding-top: 0.5rem;
-    border-top: 1px solid var(--jarvis-line);
+    padding: 0.6rem 0.7rem;
+    border: 1px solid rgba(95, 230, 255, 0.33);
+    border-radius: 4px;
+    background: rgba(6, 24, 38, 0.6);
 }
 
 .pv-input-text {
     flex: 1 1 auto;
     min-width: 0;
     padding: 0.45rem 0.6rem;
-    border: 1px solid var(--jarvis-line-strong);
-    background: var(--jarvis-input);
+    border: none;
+    background: transparent;
     color: inherit;
     font: inherit;
 }
 
 .pv-input-send {
-    padding: 0.45rem 0.9rem;
+    padding: 0.3rem 0.8rem;
     border: 1px solid var(--jarvis-cyan);
+    border-radius: 2px;
     background: none;
     color: var(--jarvis-cyan);
-    font: inherit;
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.68rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
     cursor: pointer;
 }
 
@@ -477,9 +616,11 @@
     flex-direction: column;
     gap: 0.35rem;
     margin: 0.6rem 0;
-    padding: 0.6rem 0.7rem;
-    border: 1px solid var(--jarvis-line-strong);
-    border-left: 3px solid var(--jarvis-amber);
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--jarvis-cyan);
+    border-radius: 4px;
+    background: rgba(11, 48, 71, 0.67);
+    box-shadow: 0 0 14px rgba(95, 230, 255, 0.13);
 }
 
 .pv-offer-title {
@@ -510,12 +651,16 @@
 }
 
 .pv-offer-button {
-    padding: 0.35rem 0.6rem;
+    padding: 0.3rem 0.7rem;
     border: 1px solid var(--jarvis-line-strong);
+    border-radius: 2px;
     background: none;
-    color: inherit;
-    font: inherit;
-    font-size: 0.8rem;
+    color: var(--jarvis-cyan);
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.68rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
     cursor: pointer;
 }
 
@@ -527,7 +672,6 @@
 
 .pv-subject-new {
     margin-top: 0.4rem;
-    border-top: none;
 }
 
 .pv-file,
@@ -553,13 +697,17 @@
 }
 
 .pv-input-agent {
-    flex: 0 1 13rem;
+    flex: 0 1 12rem;
     min-width: 0;
-    padding: 0.45rem 0.4rem;
-    border: 1px solid var(--jarvis-line-strong);
-    background: var(--jarvis-input);
-    color: inherit;
-    font: inherit;
+    padding: 0.2rem 0.5rem;
+    border: 1px solid rgba(160, 140, 255, 0.4);
+    border-radius: 0.8rem;
+    background: transparent;
+    color: var(--jarvis-violet);
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
 }
 
 .pv-subject-actions {

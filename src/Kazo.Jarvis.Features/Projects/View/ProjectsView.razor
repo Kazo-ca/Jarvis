@@ -304,7 +304,7 @@
                                         @* A word when a subject moves, with a link to the subject (ADR 0026, section 2). *@
                                         <button type="button" class="pv-link pv-line-subject" data-thread-subject="@of.Key" @onclick="() => State.Show(project.Id, of.Key)">@NameOf(of)</button>
                                     }
-                                    <button type="button" class="pv-tag" data-thread-tag data-step-kind="@line.Step.Kind" @onclick="() => State.Show(project.Id, of.Key, line.Step.Task.Id)">@line.Step.Label</button>
+                                    <button type="button" class="pv-tag" data-thread-tag data-step-kind="@line.Step.Kind" data-step-amber="@Flag(line.Step.Waits)" @onclick="() => State.Show(project.Id, of.Key, line.Step.Task.Id)">@line.Step.Label</button>
                                     @Sentence(line)
                                 </span>
                             </li>
