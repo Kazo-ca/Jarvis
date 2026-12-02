@@ -26,6 +26,121 @@ public static class PhoneLinkContract
 
     /// <summary>PC to phone: a turn was answered. Argument: a <see cref="PhoneExchange"/>.</summary>
     public const string Answered = "Answered";
+
+    /// <summary>
+    /// Phone to PC: the orb was tapped during a call (ADR 0029, section 2). No argument. Returns whether the PC took
+    /// it; the state machine then decides: cancel the listening, or interrupt Jarvis and listen to this phone again.
+    /// </summary>
+    public const string Activate = "Activate";
+
+    /// <summary>Phone to PC: stop Jarvis, without listening again (ADR 0029, section 1). No argument.</summary>
+    public const string Stop = "Stop";
+
+    /// <summary>Phone to PC: start the live call on this phone (ADR 0029, section 4). No argument.</summary>
+    public const string StartCall = "StartCall";
+
+    /// <summary>Phone to PC: hang up (ADR 0029, section 4). No argument.</summary>
+    public const string EndCall = "EndCall";
+
+    /// <summary>
+    /// Phone to PC: a recording sent with "Send" (ADR 0029, section 1), a WAV file (<see cref="PhoneWav"/>) as a SignalR
+    /// stream of blocks of at most <see cref="RecordingBlockBytes"/>. Returns whether the PC took it.
+    /// </summary>
+    public const string SubmitRecording = "SubmitRecording";
+
+    /// <summary>The largest block of the recording stream: well under the 32 KB of a SignalR message once in base64.</summary>
+    public const int RecordingBlockBytes = 16 * 1024;
+
+    /// <summary>The longest recording the PC takes. Provisional (work item stage4/3-phone-voice).</summary>
+    public static readonly TimeSpan LongestRecording = TimeSpan.FromMinutes(2);
+
+    /// <summary>PC to phones: the call started or ended (US5.7). Argument: a <see cref="PhoneCallState"/>.</summary>
+    public const string CallChanged = "CallChanged";
+
+    /// <summary>
+    /// PC to this phone: a turn listens to it (ADR 0029, section 5), so it opens its microphone and streams to
+    /// <see cref="StreamUtterance"/>. Argument: the turn number.
+    /// </summary>
+    public const string ListenNow = "ListenNow";
+
+    /// <summary>
+    /// Phone to PC: the sound of a turn, as a SignalR stream (ADR 0029, section 5). Arguments: the turn number, then
+    /// the stream of blocks of <see cref="UtteranceFormat"/>.
+    /// </summary>
+    public const string StreamUtterance = "StreamUtterance";
+
+    /// <summary>PC to this phone: the listening of the turn is over; it closes its microphone. Argument: the turn number.</summary>
+    public const string StopListening = "StopListening";
+
+    /// <summary>
+    /// PC to this phone: a sentence to play (ADR 0029, section 8). Argument: a <see cref="PhoneVoiceClip"/>. The phone
+    /// answers with <see cref="VoicePlayed"/> once it is played or stopped.
+    /// </summary>
+    public const string PlayVoice = "PlayVoice";
+
+    /// <summary>
+    /// Phone to PC: a sentence was played (ADR 0029, section 8), so the PC's voice queue goes on. Arguments: the
+    /// identity of the <see cref="PhoneVoiceClip"/>, and whether it was played to the end. A message of its own rather
+    /// than a SignalR client result, so that neither side waits inside a handler while the sentence plays.
+    /// </summary>
+    public const string VoicePlayed = "VoicePlayed";
+
+    /// <summary>PC to this phone: stop the voice at once (US1.12). No argument.</summary>
+    public const string StopVoice = "StopVoice";
+
+    /// <summary>
+    /// The sound of an utterance (ADR 0028, section 3; ADR 0029, section 5): signed 16-bit little-endian PCM, 16 kHz,
+    /// mono, in blocks of about <see cref="UtteranceBlockMilliseconds"/>.
+    /// </summary>
+    public const string UtteranceFormat = "pcm-s16le-16000-mono";
+
+    /// <summary>The length of a block of the utterance stream. Provisional (work item stage4/3-phone-voice).</summary>
+    public const int UtteranceBlockMilliseconds = 100;
+}
+
+/// <summary>
+/// A sentence of the voice, as the phone plays it (ADR 0029, section 6): signed 16-bit little-endian PCM, mono.
+/// </summary>
+/// <param name="Id">The identity of the sentence, given back by <see cref="PhoneLinkContract.VoicePlayed"/>.</param>
+/// <param name="Pcm">The samples.</param>
+/// <param name="SampleRate">Samples per second, the engine's (22,050 for Piper, 24,000 for Kokoro).</param>
+public sealed record PhoneVoiceClip(Guid Id, byte[] Pcm, int SampleRate)
+{
+    /// <summary>How long the sentence lasts.</summary>
+    public TimeSpan Duration => SampleRate <= 0 ? TimeSpan.Zero : TimeSpan.FromSeconds(Pcm.Length / 2.0 / SampleRate);
+}
+
+/// <summary>Conversions between the samples of the PC (floats from -1 to 1) and the 16-bit PCM of the link.</summary>
+public static class PhonePcm
+{
+    /// <summary>Signed 16-bit little-endian PCM from samples from -1 to 1 (clipped).</summary>
+    /// <param name="samples">The samples.</param>
+    /// <returns>Two bytes per sample.</returns>
+    public static byte[] FromSamples(ReadOnlySpan<float> samples)
+    {
+        var pcm = new byte[samples.Length * 2];
+        for (var i = 0; i < samples.Length; i++)
+        {
+            var value = (short)Math.Round(Math.Clamp(samples[i], -1f, 1f) * short.MaxValue);
+            System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(i * 2), value);
+        }
+
+        return pcm;
+    }
+
+    /// <summary>Samples from -1 to 1 from signed 16-bit little-endian PCM; an odd last byte is dropped.</summary>
+    /// <param name="pcm">The bytes.</param>
+    /// <returns>One sample per two bytes.</returns>
+    public static float[] ToSamples(ReadOnlySpan<byte> pcm)
+    {
+        var samples = new float[pcm.Length / 2];
+        for (var i = 0; i < samples.Length; i++)
+        {
+            samples[i] = System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(pcm[(i * 2)..]) / (float)short.MaxValue;
+        }
+
+        return samples;
+    }
 }
 
 /// <summary>What the orb of the phone shows: the inputs of the orb component, nothing more.</summary>
@@ -58,4 +173,83 @@ public sealed record PhoneExchange(Guid Key, DateTimeOffset At, string Request, 
 /// <summary>What the phone gets when it connects.</summary>
 /// <param name="Orb">The orb now.</param>
 /// <param name="Exchanges">The recent exchanges, oldest first.</param>
-public sealed record PhoneSnapshot(PhoneOrbState Orb, IReadOnlyList<PhoneExchange> Exchanges);
+public sealed record PhoneSnapshot(PhoneOrbState Orb, IReadOnlyList<PhoneExchange> Exchanges)
+{
+    /// <summary>The call now, as this phone sees it (ADR 0029, section 4).</summary>
+    public PhoneCallState Call { get; init; } = PhoneCallState.None;
+}
+
+/// <summary>The call, as one phone sees it (ADR 0029, section 4; US5.7).</summary>
+/// <param name="Active">Whether a call goes on.</param>
+/// <param name="OnThisPhone">Whether it listens to and speaks on this phone; otherwise it is on the PC or another phone.</param>
+public sealed record PhoneCallState(bool Active, bool OnThisPhone)
+{
+    /// <summary>No call.</summary>
+    public static PhoneCallState None { get; } = new(false, false);
+}
+
+/// <summary>
+/// The recording file of the phone (ADR 0029, section 3): a WAV of signed 16-bit little-endian PCM, 16 kHz, mono, with
+/// the plain 44-byte header. The phone writes it, the PC reads it; anything else is refused.
+/// </summary>
+public static class PhoneWav
+{
+    /// <summary>The size of the header.</summary>
+    public const int HeaderBytes = 44;
+
+    private const int SampleRate = 16_000;
+
+    /// <summary>Writes a WAV around PCM samples.</summary>
+    /// <param name="pcm">Signed 16-bit little-endian PCM, 16 kHz, mono.</param>
+    /// <returns>The file.</returns>
+    public static byte[] Write(ReadOnlySpan<byte> pcm)
+    {
+        var file = new byte[HeaderBytes + pcm.Length];
+        var span = file.AsSpan();
+        "RIFF"u8.CopyTo(span);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(span[4..], 36 + pcm.Length);
+        "WAVE"u8.CopyTo(span[8..]);
+        "fmt "u8.CopyTo(span[12..]);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(span[16..], 16);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(span[20..], 1);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(span[22..], 1);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(span[24..], SampleRate);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(span[28..], SampleRate * 2);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(span[32..], 2);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(span[34..], 16);
+        "data"u8.CopyTo(span[36..]);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(span[40..], pcm.Length);
+        pcm.CopyTo(span[HeaderBytes..]);
+        return file;
+    }
+
+    /// <summary>Reads the samples of a WAV written by <see cref="Write"/>.</summary>
+    /// <param name="file">The file received.</param>
+    /// <param name="samples">The samples from -1 to 1, 16 kHz mono.</param>
+    /// <returns>Whether it is that format.</returns>
+    public static bool TryRead(ReadOnlySpan<byte> file, out float[] samples)
+    {
+        samples = [];
+        if (file.Length < HeaderBytes
+            || !file[..4].SequenceEqual("RIFF"u8)
+            || !file[8..12].SequenceEqual("WAVE"u8)
+            || !file[12..16].SequenceEqual("fmt "u8)
+            || System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(file[20..]) != 1
+            || System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(file[22..]) != 1
+            || System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(file[24..]) != SampleRate
+            || System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(file[34..]) != 16
+            || !file[36..40].SequenceEqual("data"u8))
+        {
+            return false;
+        }
+
+        var length = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(file[40..]);
+        if (length < 0 || length > file.Length - HeaderBytes)
+        {
+            return false;
+        }
+
+        samples = PhonePcm.ToSamples(file.Slice(HeaderBytes, length));
+        return true;
+    }
+}

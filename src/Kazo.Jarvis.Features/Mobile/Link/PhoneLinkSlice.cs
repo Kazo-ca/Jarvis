@@ -17,8 +17,17 @@ public static class PhoneLinkSlice
         services.TryAddSingleton<PhoneLinkDesk>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<AssistantStateChanged>, PhoneLinkDesk>(Desk));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<TurnAnswered>, PhoneLinkDesk>(Desk));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<Kazo.Jarvis.Kernel.Messages.Conversation.CallStateChanged>, PhoneLinkDesk>(Desk));
+
+        // The voice of the phones (ADR 0029): their microphones and outputs for the voice slices.
+        services.TryAddSingleton<PhoneVoiceDesk>();
+        services.TryAddSingleton<Kazo.Jarvis.Kernel.Audio.IDeviceAudio>(Voice);
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<Kazo.Jarvis.Kernel.Messages.Assistant.TurnStarted>, PhoneVoiceDesk>(Voice));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<AssistantStateChanged>, PhoneVoiceDesk>(Voice));
         return services;
     }
 
     private static PhoneLinkDesk Desk(IServiceProvider services) => services.GetRequiredService<PhoneLinkDesk>();
+
+    private static PhoneVoiceDesk Voice(IServiceProvider services) => services.GetRequiredService<PhoneVoiceDesk>();
 }

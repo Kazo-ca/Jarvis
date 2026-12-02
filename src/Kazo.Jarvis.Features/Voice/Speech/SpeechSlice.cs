@@ -23,6 +23,8 @@ public static class SpeechSlice
         services.TryAddSingleton<IVoiceSelection>(provider => provider.GetRequiredService<VoiceSelection>());
 
         services.TryAddSingleton<SpeechPlayer>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<TurnStarted>, SpeechPlayer>(
+            provider => provider.GetRequiredService<SpeechPlayer>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<SentenceToSpeak>, SpeechPlayer>(
             provider => provider.GetRequiredService<SpeechPlayer>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<AnswerSentencesEnded>, SpeechPlayer>(

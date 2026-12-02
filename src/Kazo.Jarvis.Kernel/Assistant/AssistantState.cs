@@ -27,6 +27,12 @@ public sealed record AssistantState(
     /// <summary>Whether the turn in progress is an announcement (ADR 0024): its end does not clear the fault.</summary>
     public bool Announcing { get; init; }
 
+    /// <summary>
+    /// The paired device the turn in progress listens to and speaks on (ADR 0029, section 2), or <see langword="null"/>
+    /// for the PC and when idle.
+    /// </summary>
+    public string? TurnDevice { get; init; }
+
     /// <summary>Whether a turn is in progress.</summary>
     public bool HasTurn => CurrentTurn != TurnId.None;
 

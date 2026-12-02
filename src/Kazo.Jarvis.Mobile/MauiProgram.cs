@@ -1,5 +1,6 @@
 using Kazo.Jarvis.Mobile.UI;
 using Kazo.Jarvis.Mobile.Native;
+using Kazo.Jarvis.Mobile.Voice;
 using Kazo.Jarvis.Mobile.UI.Mobile.Native;
 using Microsoft.Extensions.Logging;
 
@@ -27,6 +28,13 @@ public static class MauiProgram
         builder.Services.AddSingleton<IDeviceName, MauiDeviceName>();
         builder.Services.AddSingleton<IQrScanner, GoogleQrScanner>();
         builder.Services.AddJarvisMobileTexts();
+
+        // The native functions of the voice (ADR 0029, section 9), before the defaults of the phone slices.
+        builder.Services.AddSingleton<AndroidCallAudio>();
+        builder.Services.AddSingleton<IPhoneCallAudio>(provider => provider.GetRequiredService<AndroidCallAudio>());
+        builder.Services.AddSingleton<IPhoneMicrophone, AndroidMicrophone>();
+        builder.Services.AddSingleton<IPhoneSpeaker, AndroidSpeaker>();
+        builder.Services.AddSingleton<IPhoneSettings, AndroidPhoneSettings>();
         builder.Services.AddJarvisMobileUi();
 
         return builder.Build();

@@ -77,4 +77,93 @@ public sealed class MobileTests : PageTest
         await Expect(exchange.Locator("[data-phone-answer]")).ToContainTextAsync(SimulatedAnswer);
         await pc.CloseAsync();
     }
+
+    [Test]
+    public async Task A_recording_sent_from_the_phone_is_answered_and_spoken_on_the_phone_only()
+    {
+        var pc = await OpenPcAsync();
+        var playedOnPc = await pc.Locator("#output-played").GetAttributeAsync("data-count");
+
+        await Phone.Locator("[data-phone-talk]").ClickAsync();
+        await Expect(Phone.Locator("[data-phone-recording]")).ToBeVisibleAsync();
+        await Expect(PhoneOrb).ToHaveAttributeAsync("data-look", "Idle");
+        await Expect(pc.Locator("#jarvis-root")).ToHaveAttributeAsync("data-phase", "Idle");
+        await Page.WaitForTimeoutAsync(500);
+        await Phone.Locator("[data-phone-recording-send]").ClickAsync();
+
+        await Expect(Phone.Locator("[data-phone-recording]")).ToHaveCountAsync(0, new() { Timeout = 10_000 });
+        var exchange = Phone.Locator("[data-phone-exchange]").Last;
+        await Expect(exchange.Locator("[data-phone-request]")).ToHaveTextAsync(new System.Text.RegularExpressions.Regex("What time is it\\?|Quelle heure est-il \\?"), new() { Timeout = 20_000 });
+        await Expect(exchange.Locator("[data-phone-answer]")).ToContainTextAsync(SimulatedAnswer);
+        await Expect(Phone).Not.ToHaveAttributeAsync("data-phone-voice-count", "0", new() { Timeout = 20_000 });
+        await Expect(pc.Locator("#jarvis-root")).ToHaveAttributeAsync("data-phase", "Idle", new() { Timeout = 20_000 });
+        await Expect(pc.Locator("#output-played")).ToHaveAttributeAsync("data-count", playedOnPc ?? "0");
+        await pc.CloseAsync();
+    }
+
+    [Test]
+    public async Task A_recording_cancelled_sends_nothing()
+    {
+        var before = await Phone.Locator("[data-phone-exchange]").CountAsync();
+        await Phone.Locator("[data-phone-talk]").ClickAsync();
+        await Expect(Phone.Locator("[data-phone-recording]")).ToBeVisibleAsync();
+
+        await Phone.Locator("[data-phone-recording-cancel]").ClickAsync();
+
+        await Expect(Phone.Locator("[data-phone-recording]")).ToHaveCountAsync(0);
+        await Expect(Phone.Locator("[data-phone-hint]")).ToBeVisibleAsync();
+        await Page.WaitForTimeoutAsync(1_000);
+        await Expect(Phone.Locator("[data-phone-exchange]")).ToHaveCountAsync(before);
+        await Expect(PhoneOrb).ToHaveAttributeAsync("data-look", "Idle");
+    }
+
+    [Test]
+    public async Task The_phone_icon_starts_a_call_that_listens_to_the_phone_and_hanging_up_ends_it()
+    {
+        await Phone.Locator("[data-phone-call-start]").ClickAsync();
+
+        await Expect(Phone).ToHaveAttributeAsync("data-call", "here", new() { Timeout = 10_000 });
+        await Expect(Phone.Locator("[data-phone-output='Earpiece']")).ToHaveAttributeAsync("aria-pressed", "true");
+        await Expect(Phone.Locator("[data-phone-output='Speaker']")).ToBeEnabledAsync();
+        await Expect(Phone.Locator("[data-phone-output='Bluetooth']")).ToBeEnabledAsync();
+        await Phone.Locator("[data-phone-output='Speaker']").ClickAsync();
+        await Expect(Phone.Locator("[data-phone-output='Speaker']")).ToHaveAttributeAsync("aria-pressed", "true");
+
+        // The phone's microphone is heard: the first sentence of the call is answered without touching the screen.
+        var exchange = Phone.Locator("[data-phone-exchange]").Last;
+        await Expect(exchange.Locator("[data-phone-answer]")).ToContainTextAsync(SimulatedAnswer, new() { Timeout = 30_000 });
+
+        await Phone.Locator("[data-phone-call-end]").ClickAsync();
+        await Expect(Phone).ToHaveAttributeAsync("data-call", "none", new() { Timeout = 10_000 });
+        await Expect(Phone.Locator("[data-phone-call-start]")).ToBeVisibleAsync();
+    }
+
+    [Test]
+    public async Task The_audio_source_settings_keep_the_choice()
+    {
+        await Phone.Locator("[data-phone-settings-open]").ClickAsync();
+        var settings = Page.Locator("[data-phone-settings]");
+        await Expect(settings.Locator("[data-phone-call-mode='Communication']")).ToBeCheckedAsync();
+        await Expect(settings.Locator("[data-phone-call-output='Earpiece']")).ToBeCheckedAsync();
+
+        await settings.Locator("[data-phone-call-mode='Media']").CheckAsync();
+        await Expect(settings.Locator("[data-phone-settings-saved]")).ToBeVisibleAsync();
+        await settings.Locator("[data-phone-call-output='Speaker']").CheckAsync();
+        await settings.Locator("[data-phone-settings-back]").ClickAsync();
+        await Expect(Phone.Locator("[data-phone-talk]")).ToBeVisibleAsync();
+
+        await Phone.Locator("[data-phone-settings-open]").ClickAsync();
+        await Expect(settings.Locator("[data-phone-call-mode='Media']")).ToBeCheckedAsync();
+        await Expect(settings.Locator("[data-phone-call-output='Speaker']")).ToBeCheckedAsync();
+    }
+
+    private async Task<IPage> OpenPcAsync()
+    {
+        var pc = await Context.NewPageAsync();
+        await pc.GotoAsync(WebHost.BaseAddress.ToString());
+        var root = pc.Locator("#jarvis-root");
+        await Expect(root).ToHaveAttributeAsync("data-interactive", "true");
+        await Expect(root).ToHaveAttributeAsync("data-phase", "Idle", new() { Timeout = 15_000 });
+        return pc;
+    }
 }

@@ -12,6 +12,27 @@
   <data name="Placeholder" xml:space="preserve"><value>Write to Jarvis</value></data>
   <data name="Send" xml:space="preserve"><value>Send</value></data>
   <data name="Refused" xml:space="preserve"><value>The PC did not take the text. It is still in the field.</value></data>
+  <data name="Talk" xml:space="preserve"><value>Tap the orb to record a message</value></data>
+  <data name="TalkInCall" xml:space="preserve"><value>Tap the orb to cut Jarvis off or to talk again</value></data>
+  <data name="Recording" xml:space="preserve"><value>Recording… {0}</value></data>
+  <data name="Recorded" xml:space="preserve"><value>Recorded: {0}</value></data>
+  <data name="RecordingSend" xml:space="preserve"><value>Send</value></data>
+  <data name="RecordingCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="RecordingRefused" xml:space="preserve"><value>Jarvis is busy or the PC did not take the recording. It is kept: tap Send again.</value></data>
+  <data name="CallStart" xml:space="preserve"><value>Call Jarvis</value></data>
+  <data name="CallEnd" xml:space="preserve"><value>Hang up</value></data>
+  <data name="CallOnThisPhone" xml:space="preserve"><value>Call in progress</value></data>
+  <data name="CallElsewhere" xml:space="preserve"><value>A call is in progress on the PC</value></data>
+  <data name="CallListening" xml:space="preserve"><value>Jarvis is listening</value></data>
+  <data name="Output_Earpiece" xml:space="preserve"><value>Earpiece</value></data>
+  <data name="Output_Speaker" xml:space="preserve"><value>Speaker</value></data>
+  <data name="Output_Bluetooth" xml:space="preserve"><value>Bluetooth</value></data>
+  <data name="OutputsUnavailable" xml:space="preserve"><value>Choosing the output is not available in the web version.</value></data>
+  <data name="Mic_NotSupported" xml:space="preserve"><value>Microphone: not available in this browser.</value></data>
+  <data name="Mic_PermissionDenied" xml:space="preserve"><value>Microphone refused: allow it in the phone settings.</value></data>
+  <data name="Mic_InsecurePage" xml:space="preserve"><value>Microphone: the browser gives it only to a page in HTTPS.</value></data>
+  <data name="Mic_NoDevice" xml:space="preserve"><value>Microphone: none can be opened.</value></data>
+  <data name="Settings" xml:space="preserve"><value>Settings</value></data>
   <data name="Forget" xml:space="preserve"><value>Change PC</value></data>
   <data name="Link_NotPaired" xml:space="preserve"><value>Not paired</value></data>
 </root>

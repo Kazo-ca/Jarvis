@@ -1,0 +1,54 @@
+.phone-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.phone-settings-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.phone-settings-title {
+    margin: 0;
+    font-size: 1.2rem;
+}
+
+.phone-settings-back {
+    padding: 8px 12px;
+    border: 1px solid rgba(0, 200, 255, 0.35);
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font-size: 1rem;
+}
+
+.phone-settings-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 12px;
+    border: 1px solid rgba(0, 200, 255, 0.25);
+    border-radius: 10px;
+}
+
+.phone-settings-label {
+    margin: 8px 0 0;
+    font-size: 0.9rem;
+    opacity: 0.8;
+}
+
+.phone-settings-choice {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+}
+
+.phone-settings-saved {
+    margin: 0;
+    color: #7fe3ff;
+    font-size: 0.85rem;
+}

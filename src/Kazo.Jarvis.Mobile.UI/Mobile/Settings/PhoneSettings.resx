@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Title" xml:space="preserve"><value>Settings</value></data>
+  <data name="Back" xml:space="preserve"><value>Back</value></data>
+  <data name="AudioSource" xml:space="preserve"><value>Audio source</value></data>
+  <data name="CallMode" xml:space="preserve"><value>Audio mode of a call</value></data>
+  <data name="CallMode_Communication" xml:space="preserve"><value>Telecommunication (recommended: car, Bluetooth headsets)</value></data>
+  <data name="CallMode_Media" xml:space="preserve"><value>Media</value></data>
+  <data name="CallOutput" xml:space="preserve"><value>Output at the start of a call</value></data>
+  <data name="Output_Earpiece" xml:space="preserve"><value>Earpiece</value></data>
+  <data name="Output_Speaker" xml:space="preserve"><value>Speaker</value></data>
+  <data name="Output_Bluetooth" xml:space="preserve"><value>Bluetooth</value></data>
+  <data name="Saved" xml:space="preserve"><value>Saved.</value></data>
+</root>

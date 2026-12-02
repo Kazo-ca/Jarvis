@@ -85,6 +85,9 @@ public sealed partial class ConversationEngine :
     /// <summary>The spoken turn whose utterance ended last, and when, for the delay to the first sound.</summary>
     private (TurnId Turn, long At) lastUtteranceEnd;
 
+    /// <summary>The last turn started and the paired phone it listens to, so that a call opened by voice stays on that phone (ADR 0029, section 4).</summary>
+    private (TurnId Turn, string? Device) lastStarted = (TurnId.None, null);
+
     /// <summary>Creates the engine.</summary>
     /// <param name="model">The default model (work item 11).</param>
     /// <param name="prompt">The system message.</param>
@@ -147,6 +150,11 @@ public sealed partial class ConversationEngine :
     public ValueTask HandleAsync(TurnStarted message, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(message);
+        lock (gate)
+        {
+            lastStarted = (message.Turn, message.Device);
+        }
+
         if (message.Input == TurnInput.Text && !string.IsNullOrWhiteSpace(message.Text))
         {
             Start(message.Turn, TurnInput.Text, message.Text.Trim(), language.Current, message.Thread);
@@ -375,7 +383,13 @@ public sealed partial class ConversationEngine :
             var goodbye = callMode is { Active: true } && CallMode.IsGoodbye(answering.Snapshot.Request);
             if (!goodbye && callMode is not null && answering.Input != TurnInput.Announcement && CallMode.Opens(answering.Snapshot.Request))
             {
-                callMode.Start();
+                string? device;
+                lock (gate)
+                {
+                    device = lastStarted.Turn == answering.Turn ? lastStarted.Device : null;
+                }
+
+                callMode.Start(device);
             }
 
             var forced = goodbye ? null : handOff?.Forced(answering.Snapshot.Request);

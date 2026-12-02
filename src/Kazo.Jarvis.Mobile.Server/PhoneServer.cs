@@ -169,6 +169,8 @@ public sealed partial class PhoneServer : IPhoneServer, IHostedService, IAsyncDi
         builder.Services.AddSingleton(services.GetRequiredService<PhoneLinkDesk>());
         builder.Services.AddSingleton(services.GetRequiredService<IPairedPhones>());
         builder.Services.AddSingleton(services.GetRequiredService<PhonePairing>());
+        var voice = services.GetRequiredService<PhoneVoiceDesk>();
+        builder.Services.AddSingleton(voice);
         if (services.GetService<ILoggerFactory>() is { } logs)
         {
             builder.Services.AddSingleton(logs);
@@ -186,6 +188,9 @@ public sealed partial class PhoneServer : IPhoneServer, IHostedService, IAsyncDi
         {
             await built.StartAsync().ConfigureAwait(false);
             app = built;
+
+            // The voice of the phones goes through the hub of this server (ADR 0029, section 8).
+            voice.Attach(built.Services.GetRequiredService<PhoneVoiceChannel>());
             var bound = built.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()?.Addresses
                 .Select(address => new Uri(address.Replace("[::]", "localhost", StringComparison.Ordinal)).Port)
                 .FirstOrDefault() ?? port;
@@ -212,6 +217,7 @@ public sealed partial class PhoneServer : IPhoneServer, IHostedService, IAsyncDi
         {
             app = null;
             status = status with { Listening = false, Addresses = [] };
+            services.GetRequiredService<PhoneVoiceDesk>().Attach(null);
             await running.StopAsync().ConfigureAwait(false);
             await running.DisposeAsync().ConfigureAwait(false);
         }

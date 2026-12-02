@@ -1,0 +1,62 @@
+@using Kazo.Jarvis.Mobile.UI.Mobile.Native
+@inject IPhoneSettings Settings
+@inject IStringLocalizer<PhoneSettings> T
+
+@* The settings kept on the phone (ADR 0029, section 4): the "Audio source" section, the audio mode of a call and the
+   output it starts on. The rest of the settings stays on the PC. *@
+<section class="phone-settings" data-phone-settings>
+    <header class="phone-settings-header">
+        <button type="button" class="phone-settings-back" data-phone-settings-back @onclick="Close">@T["Back"]</button>
+        <h1 class="phone-settings-title">@T["Title"]</h1>
+    </header>
+
+    <fieldset class="phone-settings-section" data-phone-audio-source>
+        <legend>@T["AudioSource"]</legend>
+
+        <p class="phone-settings-label">@T["CallMode"]</p>
+        @foreach (var mode in Enum.GetValues<PhoneCallAudioMode>())
+        {
+            <label class="phone-settings-choice">
+                <input type="radio" name="call-mode" data-phone-call-mode="@mode"
+                       checked="@(audio.CallMode == mode)" @onchange="() => SaveAsync(audio with { CallMode = mode })" />
+                @T["CallMode_" + mode]
+            </label>
+        }
+
+        <p class="phone-settings-label">@T["CallOutput"]</p>
+        @foreach (var output in Enum.GetValues<PhoneAudioOutput>())
+        {
+            <label class="phone-settings-choice">
+                <input type="radio" name="call-output" data-phone-call-output="@output"
+                       checked="@(audio.CallOutput == output)" @onchange="() => SaveAsync(audio with { CallOutput = output })" />
+                @T["Output_" + output]
+            </label>
+        }
+    </fieldset>
+
+    @if (saved)
+    {
+        <p class="phone-settings-saved" role="status" data-phone-settings-saved>@T["Saved"]</p>
+    }
+</section>
+
+@code {
+    private PhoneAudioSettings audio = PhoneAudioSettings.Default;
+    private bool saved;
+
+    /// <summary>Called when the user goes back to the first screen.</summary>
+    [Parameter]
+    public EventCallback Closed { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync() => audio = await Settings.ReadAudioAsync();
+
+    private async Task SaveAsync(PhoneAudioSettings changed)
+    {
+        audio = changed;
+        await Settings.SaveAudioAsync(changed);
+        saved = true;
+    }
+
+    private Task Close() => Closed.InvokeAsync();
+}

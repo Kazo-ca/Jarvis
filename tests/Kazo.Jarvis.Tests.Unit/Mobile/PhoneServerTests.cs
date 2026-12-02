@@ -48,6 +48,7 @@ public sealed class PhoneServerTests
             .AddSingleton<IMessageBus, SilentBus>()
             .AddSingleton<IAssistantStateReader, IdleState>()
             .AddSingleton<PhoneLinkDesk>()
+            .AddSingleton<PhoneVoiceDesk>()
             .AddSingleton<PhoneRegistry>()
             .AddSingleton<IPairedPhones>(provider => provider.GetRequiredService<PhoneRegistry>())
             .AddSingleton<PhonePairing>()
@@ -118,7 +119,7 @@ public sealed class PhoneServerTests
         Assert.That(services.GetRequiredService<PhoneRegistry>().Phones.Single().Name, Is.EqualTo("Pixel"));
 
         // The link over HTTPS and WebSocket, with the token and the certificate of the pairing.
-        await using var link = new SignalRPcLink(store, TimeProvider.System, NullLogger<SignalRPcLink>.Instance);
+        await using var link = new SignalRPcLink(store, TimeProvider.System, NullLogger<SignalRPcLink>.Instance, new NoMicrophone(), new NoSpeaker());
         await link.StartAsync();
         await WaitUntilAsync(() => link.Status == PcLinkStatus.Connected);
     }
@@ -130,7 +131,7 @@ public sealed class PhoneServerTests
         var registry = services.GetRequiredService<PhoneRegistry>();
         var token = await registry.AddAsync("Pixel");
         var store = new MemoryStore { Pc = new PairedPc(Local, token, server.Status.Fingerprint, "PC") };
-        await using var link = new SignalRPcLink(store, TimeProvider.System, NullLogger<SignalRPcLink>.Instance);
+        await using var link = new SignalRPcLink(store, TimeProvider.System, NullLogger<SignalRPcLink>.Instance, new NoMicrophone(), new NoSpeaker());
         await link.StartAsync();
         await WaitUntilAsync(() => link.Status == PcLinkStatus.Connected);
 
@@ -177,7 +178,7 @@ public sealed class PhoneServerTests
         var token = await services.GetRequiredService<PhoneRegistry>().AddAsync("Pixel");
         var store = new MemoryStore { Pc = new PairedPc(Local, token, new string('A', 64), "PC") };
 
-        await using var link = new SignalRPcLink(store, TimeProvider.System, NullLogger<SignalRPcLink>.Instance);
+        await using var link = new SignalRPcLink(store, TimeProvider.System, NullLogger<SignalRPcLink>.Instance, new NoMicrophone(), new NoSpeaker());
         await link.StartAsync();
 
         await WaitUntilAsync(() => link.Status == PcLinkStatus.Unreachable);
@@ -189,7 +190,7 @@ public sealed class PhoneServerTests
         await OpenAsync();
         var token = await services.GetRequiredService<PhoneRegistry>().AddAsync("Pixel");
         var store = new MemoryStore();
-        await using var link = new SignalRPcLink(store, TimeProvider.System, NullLogger<SignalRPcLink>.Instance);
+        await using var link = new SignalRPcLink(store, TimeProvider.System, NullLogger<SignalRPcLink>.Instance, new NoMicrophone(), new NoSpeaker());
 
         await link.StartAsync();
         Assert.That(link.Status, Is.EqualTo(PcLinkStatus.NotPaired));
@@ -271,6 +272,28 @@ public sealed class PhoneServerTests
         if (expectListening)
         {
             Assert.That(server.Status.Listening, Is.True, server.Status.Problem);
+        }
+    }
+
+    // The link carries the voice too (ADR 0029); these tests only reach the PC.
+    private sealed class NoMicrophone : IPhoneMicrophone
+    {
+        public Task<NativeAvailability> CheckAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(NativeAvailability.Unavailable(NativeReasons.NoDevice));
+
+        public Task<IPhoneCapture> StartAsync(CancellationToken cancellationToken = default) =>
+            throw new NativeUnavailableException(NativeAvailability.Unavailable(NativeReasons.NoDevice));
+    }
+
+    private sealed class NoSpeaker : IPhoneSpeaker
+    {
+        public Task<NativeAvailability> CheckAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(NativeAvailability.Unavailable(NativeReasons.NoDevice));
+
+        public Task<bool> PlayAsync(PhoneVoiceClip clip, CancellationToken cancellationToken = default) => Task.FromResult(false);
+
+        public void Stop()
+        {
         }
     }
 

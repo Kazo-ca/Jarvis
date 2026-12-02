@@ -23,6 +23,11 @@ namespace Kazo.Jarvis.Features.Voice.Transcription;
 /// same end of speech, same Whisper, but what is heard only goes out as <see cref="ConfirmationAnswerHeard"/>. It
 /// publishes none of the messages of a turn, so the phase does not change and no model receives the text.
 /// </para>
+/// <para>
+/// A turn started by a paired phone (<see cref="TurnStarted.Device"/>, ADR 0029, section 2) is listened to on that
+/// phone's microphone (<see cref="IDeviceAudio"/>), with the same detector and the same Whisper; so is the answer to a
+/// confirmation request asked in that turn.
+/// </para>
 /// </summary>
 /// <remarks>
 /// The capture thread only copies the samples into a channel; the detector and Whisper run on a pool thread.
@@ -52,6 +57,7 @@ public sealed partial class UtteranceListener :
     private readonly RecognizerKeeper recognizer;
     private readonly IAssistantLanguageReader language;
     private readonly IVoiceActivityDetection? silero;
+    private readonly IDeviceAudio? devices;
     private readonly TimeProvider time;
     private readonly ILogger<UtteranceListener> logger;
     private readonly Lock gate = new();
@@ -62,6 +68,9 @@ public sealed partial class UtteranceListener :
     private Guid answerOf;
     private Guid closedRequest;
     private HeardUtterance? lastHeard;
+
+    /// <summary>The last spoken turn and the device it listens to (<see langword="null"/> for the PC), for its confirmation answers.</summary>
+    private (TurnId Turn, string? Device) lastVoice = (TurnId.None, null);
     private int sileroWarned;
 
     /// <summary>Creates the listener.</summary>
@@ -73,6 +82,7 @@ public sealed partial class UtteranceListener :
     /// <param name="time">The clock of the stall guard and of the measures.</param>
     /// <param name="logger">Logs each utterance and the failures.</param>
     /// <param name="silero">Silero, when the host provides it; otherwise the energy threshold is used.</param>
+    /// <param name="devices">The microphones of the paired phones, when the host links phones (ADR 0029).</param>
     public UtteranceListener(
         IMicrophoneSource microphone,
         IMessageBus bus,
@@ -81,7 +91,8 @@ public sealed partial class UtteranceListener :
         IAssistantLanguageReader language,
         TimeProvider time,
         ILogger<UtteranceListener> logger,
-        IVoiceActivityDetection? silero = null)
+        IVoiceActivityDetection? silero = null,
+        IDeviceAudio? devices = null)
     {
         this.microphone = microphone;
         this.bus = bus;
@@ -91,6 +102,7 @@ public sealed partial class UtteranceListener :
         this.time = time;
         this.logger = logger;
         this.silero = silero;
+        this.devices = devices;
     }
 
     /// <summary>Raised after an utterance is transcribed, on any thread.</summary>
@@ -130,13 +142,22 @@ public sealed partial class UtteranceListener :
             current = session;
             previousAnswer = answer;
             answer = null;
+            lastVoice = (message.Turn, message.Device);
         }
 
         previous?.Cancel();
         previousAnswer?.Cancel();
 
-        // Subscribe now, on the bus thread, so no sample after the activation is missed.
-        session.Subscription = microphone.Subscribe(session.Accept);
+        if (message.Recording is { } recording)
+        {
+            // Sent by a phone with "Send" (ADR 0029, section 1): already heard, nothing to listen to.
+            _ = Task.Run(() => RunRecordingAsync(session, recording, message.Device, options));
+            return ValueTask.CompletedTask;
+        }
+
+        // Subscribe now, on the bus thread, so no sample after the activation is missed. A phone that is gone gives no
+        // sample: the stall guard ends the listening as "nothing heard".
+        session.Subscription = SourceOf(message.Device)?.Subscribe(session.Accept);
         _ = Task.Run(() => RunAsync(session, options));
         return ValueTask.CompletedTask;
     }
@@ -179,6 +200,7 @@ public sealed partial class UtteranceListener :
         var options = settings.Read(TranscriptionOptions.Section);
         var session = new Session(message.Turn);
         Session? previous;
+        string? device;
         lock (gate)
         {
             // Closed while the question ended, or a turn that is listening: no answer to hear.
@@ -190,10 +212,11 @@ public sealed partial class UtteranceListener :
             previous = answer;
             answer = session;
             answerOf = message.Id;
+            device = lastVoice.Turn == message.Turn ? lastVoice.Device : null;
         }
 
         previous?.Cancel();
-        session.Subscription = microphone.Subscribe(session.Accept);
+        session.Subscription = SourceOf(device)?.Subscribe(session.Accept);
         _ = Task.Run(() => RunAnswerAsync(session, message.Id, options));
         return ValueTask.CompletedTask;
     }
@@ -332,6 +355,46 @@ public sealed partial class UtteranceListener :
         }
     }
 
+    /// <summary>A recording sent by a phone: the end of the utterance at once, then Whisper, as for a listened one.</summary>
+    private async Task RunRecordingAsync(Session session, float[] recording, string? device, TranscriptionOptions options)
+    {
+        var token = session.Token;
+        try
+        {
+            LogRecording(session.Turn, device, (long)(recording.Length * 1000L / MicrophoneFormat.SampleRate));
+            if (recording.Length == 0)
+            {
+                await bus.PublishAsync(new NothingHeard(session.Turn), CancellationToken.None).ConfigureAwait(false);
+                return;
+            }
+
+            await bus.PublishAsync(new UtteranceEnded(session.Turn), CancellationToken.None).ConfigureAwait(false);
+            await TranscribeAsync(session, new Utterance(recording, time.GetTimestamp()), options.Detector, token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // The turn was cancelled: nothing to publish.
+        }
+        catch (Exception exception) when (!token.IsCancellationRequested)
+        {
+            LogFailed(exception, session.Turn);
+            await bus.PublishAsync(
+                new TurnFailed(session.Turn, new AssistantFault(FaultCause.ModelMissing, exception.Message, FaultOrigin.Transcription)),
+                CancellationToken.None).ConfigureAwait(false);
+        }
+        finally
+        {
+            session.StopListening();
+            lock (gate)
+            {
+                if (current == session)
+                {
+                    current = null;
+                }
+            }
+        }
+    }
+
     private async Task<Utterance?> ListenAsync(Session session, IVoiceActivityDetector detector, EndpointerTiming timing, CancellationToken token)
     {
         var endpointer = new UtteranceEndpointer(timing);
@@ -404,6 +467,9 @@ public sealed partial class UtteranceListener :
         await bus.PublishAsync(new UtteranceTranscribed(session.Turn, text, spoken, speech, elapsed), CancellationToken.None).ConfigureAwait(false);
     }
 
+    /// <summary>The microphone of the PC, or of the paired device; <see langword="null"/> for a device not reached.</summary>
+    private IMicrophoneSource? SourceOf(string? device) => device is null ? microphone : devices?.MicrophoneOf(device);
+
     private (IVoiceActivityDetector Detector, EndOfSpeechDetector Kind) CreateDetector(EndOfSpeechDetector wanted)
     {
         if (wanted == EndOfSpeechDetector.Silero && silero is not null)
@@ -427,6 +493,9 @@ public sealed partial class UtteranceListener :
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Utterance of {Turn}: {SpeechMs} ms of audio transcribed in {ElapsedMs} ms (end found by {Detector}), {Characters} characters")]
     private partial void LogTranscribed(TurnId turn, long speechMs, long elapsedMs, EndOfSpeechDetector detector, int characters);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Recording of {Turn} sent by {Device}: {SpeechMs} ms of audio")]
+    private partial void LogRecording(TurnId turn, string? device, long speechMs);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Nothing heard in {Turn} (detector {Detector})")]
     private partial void LogNothingHeard(TurnId turn, EndOfSpeechDetector detector);
