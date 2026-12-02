@@ -14,9 +14,12 @@ public static class PhoneLinkServerExtensions
     /// <returns>The same collection, for chaining.</returns>
     public static IServiceCollection AddJarvisPhoneLinkServer(this IServiceCollection services)
     {
-        services.AddSignalR();
+        // A phone streams its microphone in an invocation that lasts the whole listening: a tap or a text must still
+        // get through meanwhile (ADR 0029, section 8).
+        services.AddSignalR().AddHubOptions<PhoneLinkHub>(options => options.MaximumParallelInvocationsPerClient = 4);
         services.AddSingleton<PhoneConnections>();
-        services.AddSingleton<Kazo.Jarvis.Features.Mobile.Link.IPhoneVoiceChannel, PhoneVoiceChannel>();
+        services.AddSingleton<PhoneVoiceChannel>();
+        services.AddSingleton<Kazo.Jarvis.Features.Mobile.Link.IPhoneVoiceChannel>(provider => provider.GetRequiredService<PhoneVoiceChannel>());
         services.AddSingleton<IHostedService, PhoneLinkBroadcast>();
         return services;
     }

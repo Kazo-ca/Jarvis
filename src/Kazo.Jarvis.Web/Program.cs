@@ -5,6 +5,9 @@ using Kazo.Jarvis.Web.Simulated;
 using Kazo.Jarvis.Mobile.Server;
 using Kazo.Jarvis.Mobile.UI;
 using Kazo.Jarvis.Mobile.UI.Mobile.Link;
+using Kazo.Jarvis.Mobile.UI.Mobile.Native;
+using Kazo.Jarvis.Mobile.UI.Mobile.Native.Browser;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 
@@ -24,6 +27,17 @@ builder.Services.AddJarvisFeatures();
 // The phone in a browser (ADR 0028, section 4): the /mobile page reaches the hub of this same host as the simulated
 // paired phone, through the real SignalR link.
 builder.Services.AddJarvisPhoneLinkServer();
+
+// The phone's microphone, speaker and call audio (ADR 0029, section 9): simulated for the tests; /mobile?native=browser
+// takes the browser's for a manual try (provisional).
+builder.Services.AddScoped<BrowserAudio>();
+builder.Services.AddScoped<IPhoneMicrophone>(provider => UsesBrowser(provider)
+    ? new BrowserMicrophone(provider.GetRequiredService<BrowserAudio>())
+    : new SimulatedPhoneMicrophone(provider.GetRequiredService<SimulatedVoiceActivity>()));
+builder.Services.AddScoped<IPhoneSpeaker>(provider => UsesBrowser(provider)
+    ? new BrowserSpeaker(provider.GetRequiredService<BrowserAudio>())
+    : new SimulatedPhoneSpeaker());
+builder.Services.AddScoped<IPhoneCallAudio>(provider => UsesBrowser(provider) ? new BrowserCallAudio() : new SimulatedPhoneCallAudio());
 builder.Services.AddJarvisMobileUi();
 builder.Services.AddScoped(provider => new PcLinkOptions(OwnAddress(provider), SimulatedPairedPhones.Token));
 
@@ -51,6 +65,21 @@ static Uri OwnAddress(IServiceProvider provider)
     }
 
     return address.Uri;
+}
+
+// Whether the phone page asked for the browser's native functions (/mobile?native=browser).
+static bool UsesBrowser(IServiceProvider provider)
+{
+    try
+    {
+        var uri = new Uri(provider.GetRequiredService<NavigationManager>().Uri);
+        return uri.Query.Contains("native=browser", StringComparison.OrdinalIgnoreCase);
+    }
+    catch (InvalidOperationException)
+    {
+        // Outside a circuit: the simulated ones.
+        return false;
+    }
 }
 
 /// <summary>Entry point, public so the end-to-end tests can start the host.</summary>

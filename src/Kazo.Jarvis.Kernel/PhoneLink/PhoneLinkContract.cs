@@ -73,10 +73,17 @@ public static class PhoneLinkContract
     public const string StopListening = "StopListening";
 
     /// <summary>
-    /// PC to this phone: a sentence to play (ADR 0029, section 5). Argument: a <see cref="PhoneVoiceClip"/>. The phone
-    /// answers (SignalR client result) once the sentence is played or stopped, with whether it was played.
+    /// PC to this phone: a sentence to play (ADR 0029, section 8). Argument: a <see cref="PhoneVoiceClip"/>. The phone
+    /// answers with <see cref="VoicePlayed"/> once it is played or stopped.
     /// </summary>
     public const string PlayVoice = "PlayVoice";
+
+    /// <summary>
+    /// Phone to PC: a sentence was played (ADR 0029, section 8), so the PC's voice queue goes on. Arguments: the
+    /// identity of the <see cref="PhoneVoiceClip"/>, and whether it was played to the end. A message of its own rather
+    /// than a SignalR client result, so that neither side waits inside a handler while the sentence plays.
+    /// </summary>
+    public const string VoicePlayed = "VoicePlayed";
 
     /// <summary>PC to this phone: stop the voice at once (US1.12). No argument.</summary>
     public const string StopVoice = "StopVoice";
@@ -94,9 +101,10 @@ public static class PhoneLinkContract
 /// <summary>
 /// A sentence of the voice, as the phone plays it (ADR 0029, section 6): signed 16-bit little-endian PCM, mono.
 /// </summary>
+/// <param name="Id">The identity of the sentence, given back by <see cref="PhoneLinkContract.VoicePlayed"/>.</param>
 /// <param name="Pcm">The samples.</param>
 /// <param name="SampleRate">Samples per second, the engine's (22,050 for Piper, 24,000 for Kokoro).</param>
-public sealed record PhoneVoiceClip(byte[] Pcm, int SampleRate)
+public sealed record PhoneVoiceClip(Guid Id, byte[] Pcm, int SampleRate)
 {
     /// <summary>How long the sentence lasts.</summary>
     public TimeSpan Duration => SampleRate <= 0 ? TimeSpan.Zero : TimeSpan.FromSeconds(Pcm.Length / 2.0 / SampleRate);

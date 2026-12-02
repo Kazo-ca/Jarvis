@@ -1,4 +1,5 @@
 using Kazo.Jarvis.Kernel.PhoneLink;
+using Kazo.Jarvis.Mobile.UI.Mobile.Native;
 
 namespace Kazo.Jarvis.Mobile.UI.Mobile.Link;
 
@@ -8,7 +9,7 @@ namespace Kazo.Jarvis.Mobile.UI.Mobile.Link;
 /// </summary>
 public interface IPcLink
 {
-    /// <summary>Raised when <see cref="Status"/>, <see cref="Orb"/> or <see cref="Exchanges"/> change. May come from any thread.</summary>
+    /// <summary>Raised when anything this link shows changes. May come from any thread.</summary>
     event Action? Changed;
 
     /// <summary>Whether the PC is reached (US4.12).</summary>
@@ -20,6 +21,21 @@ public interface IPcLink
     /// <summary>The answered exchanges known, oldest first.</summary>
     IReadOnlyList<PhoneExchange> Exchanges { get; }
 
+    /// <summary>The call, as this phone sees it (ADR 0029, section 4).</summary>
+    PhoneCallState Call { get; }
+
+    /// <summary>Whether the microphone of this phone streams to the PC now (a turn of the call listens to it).</summary>
+    bool Listening { get; }
+
+    /// <summary>Whether a sentence of Jarvis plays on this phone now.</summary>
+    bool Speaking { get; }
+
+    /// <summary>How many sentences of Jarvis this phone played since it started.</summary>
+    int SentencesPlayed { get; }
+
+    /// <summary>Why the microphone could not open for the last turn of the call, or <see langword="null"/>.</summary>
+    NativeAvailability? MicrophoneProblem { get; }
+
     /// <summary>Starts reaching the PC, and keeps trying until it is reached. Calling it again does nothing.</summary>
     /// <param name="cancellationToken">Cancels the first attempt only.</param>
     /// <returns>When the first attempt is done, reached or not.</returns>
@@ -30,6 +46,32 @@ public interface IPcLink
     /// <param name="cancellationToken">Cancels the sending.</param>
     /// <returns>Whether the PC took it; <see langword="false"/> when it is not reached.</returns>
     Task<bool> SubmitTextAsync(string text, CancellationToken cancellationToken = default);
+
+    /// <summary>Sends a recording made with "Send" (ADR 0029, section 1).</summary>
+    /// <param name="wav">The WAV file (<see cref="PhoneWav"/>).</param>
+    /// <param name="cancellationToken">Cancels the sending.</param>
+    /// <returns>Whether the PC took it; the phone keeps it otherwise.</returns>
+    Task<bool> SubmitRecordingAsync(byte[] wav, CancellationToken cancellationToken = default);
+
+    /// <summary>Stops Jarvis without listening again (ADR 0029, section 1).</summary>
+    /// <param name="cancellationToken">Cancels the sending.</param>
+    /// <returns>Whether the PC got it.</returns>
+    Task<bool> StopJarvisAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Starts the call on this phone (ADR 0029, section 4).</summary>
+    /// <param name="cancellationToken">Cancels the sending.</param>
+    /// <returns>Whether the PC got it.</returns>
+    Task<bool> StartCallAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Hangs up (ADR 0029, section 4).</summary>
+    /// <param name="cancellationToken">Cancels the sending.</param>
+    /// <returns>Whether the PC got it.</returns>
+    Task<bool> EndCallAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The orb was tapped during the call (ADR 0029, section 2).</summary>
+    /// <param name="cancellationToken">Cancels the sending.</param>
+    /// <returns>Whether the PC got it.</returns>
+    Task<bool> ActivateAsync(CancellationToken cancellationToken = default);
 }
 
 /// <summary>The state of the link to the PC.</summary>

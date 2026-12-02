@@ -1,5 +1,7 @@
 using Kazo.Jarvis.Mobile.UI;
+using Kazo.Jarvis.Mobile.Voice;
 using Kazo.Jarvis.Mobile.UI.Mobile.Link;
+using Kazo.Jarvis.Mobile.UI.Mobile.Native;
 using Microsoft.Extensions.Logging;
 using Microsoft.Maui.Storage;
 
@@ -33,6 +35,13 @@ public static class MauiProgram
         // The phone slices, their texts in the language of the device, and the PC to reach. The link is scoped: one
         // BlazorWebView, so one link for the whole app.
         builder.Services.AddJarvisMobileTexts();
+
+        // The native functions of the voice (ADR 0029, section 9), before the defaults of the phone slices.
+        builder.Services.AddSingleton<AndroidCallAudio>();
+        builder.Services.AddSingleton<IPhoneCallAudio>(provider => provider.GetRequiredService<AndroidCallAudio>());
+        builder.Services.AddSingleton<IPhoneMicrophone, AndroidMicrophone>();
+        builder.Services.AddSingleton<IPhoneSpeaker, AndroidSpeaker>();
+        builder.Services.AddSingleton<IPhoneSettings, AndroidPhoneSettings>();
         builder.Services.AddJarvisMobileUi();
         builder.Services.AddSingleton(new PcLinkOptions(
             new Uri(Preferences.Default.Get("pc.address", DefaultAddress)),

@@ -10,7 +10,15 @@
     color: var(--jarvis-text, #d8f6ff);
 }
 
+.phone-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
 .phone-link {
+    flex: 1;
+    margin: 0;
     border-radius: 8px;
     padding: 6px 10px;
     font-size: 0.85rem;
@@ -34,10 +42,153 @@
     background: rgba(255, 60, 60, 0.12);
 }
 
+.phone-settings-open {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+}
+
+.phone-settings-open svg,
+.phone-call-start svg {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+}
+
 .phone-orb {
     display: flex;
     justify-content: center;
     height: 200px;
+}
+
+/* The orb is the talk button (ADR 0029, sections 1 and 2): no frame, greyed out when the microphone cannot be used. */
+.phone-talk {
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    touch-action: manipulation;
+}
+
+.phone-talk:disabled {
+    opacity: 0.45;
+}
+
+.phone-talk[data-recording="True"],
+.phone-talk[data-listening="True"] {
+    box-shadow: 0 0 0 3px rgba(255, 80, 80, 0.6);
+}
+
+.phone-hint,
+.phone-reason {
+    margin: 0;
+    font-size: 0.85rem;
+    text-align: center;
+    opacity: 0.8;
+}
+
+.phone-reason {
+    color: #ffd27f;
+    opacity: 1;
+}
+
+.phone-recording {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 10px;
+    background: rgba(255, 80, 80, 0.1);
+}
+
+.phone-recording-time {
+    margin: 0;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.phone-recording-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.phone-recording-actions button,
+.phone-hang-up,
+.phone-output {
+    flex: 1;
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 1rem;
+}
+
+.phone-recording-cancel,
+.phone-output {
+    border: 1px solid rgba(0, 200, 255, 0.35);
+    background: transparent;
+    color: inherit;
+}
+
+.phone-recording-send {
+    border: 0;
+    background: #00a8d8;
+    color: #001018;
+}
+
+.phone-recording-actions button:disabled,
+.phone-output:disabled,
+.phone-call-start:disabled {
+    opacity: 0.4;
+}
+
+.phone-call {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.phone-call-state {
+    margin: 0;
+    font-size: 0.9rem;
+    color: #7fe3ff;
+}
+
+.phone-call-start {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    border: 0;
+    border-radius: 50%;
+    background: #1fbf6a;
+    color: #00140a;
+}
+
+.phone-outputs {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+}
+
+.phone-output[aria-pressed="true"] {
+    background: rgba(0, 200, 255, 0.25);
+}
+
+.phone-hang-up {
+    width: 100%;
+    border: 0;
+    background: #e5484d;
+    color: #fff;
 }
 
 .phone-thread {

@@ -15,14 +15,17 @@ public sealed class PhoneLinkHub : Hub
     private readonly IPairedPhones phones;
     private readonly PhoneVoiceDesk voice;
     private readonly PhoneConnections connections;
+    private readonly PhoneVoiceChannel channel;
 
     /// <summary>Creates the hub for one call.</summary>
     /// <param name="desk">The PC side of the link.</param>
     /// <param name="phones">The phones allowed.</param>
     /// <param name="voice">The PC side of the phone voice (ADR 0029).</param>
     /// <param name="connections">The connections of each phone.</param>
-    public PhoneLinkHub(PhoneLinkDesk desk, IPairedPhones phones, PhoneVoiceDesk voice, PhoneConnections connections)
+    /// <param name="channel">The voice sent to the phones, told when a sentence was played.</param>
+    public PhoneLinkHub(PhoneLinkDesk desk, IPairedPhones phones, PhoneVoiceDesk voice, PhoneConnections connections, PhoneVoiceChannel channel)
     {
+        this.channel = channel;
         this.desk = desk;
         this.phones = phones;
         this.voice = voice;
@@ -51,6 +54,7 @@ public sealed class PhoneLinkHub : Hub
         if (connections.Remove(Context.ConnectionId) is { } phone)
         {
             voice.Disconnected(phone);
+            channel.Gone(phone);
         }
 
         await base.OnDisconnectedAsync(exception).ConfigureAwait(false);
@@ -120,6 +124,12 @@ public sealed class PhoneLinkHub : Hub
     [HubMethodName(PhoneLinkContract.StreamUtterance)]
     public Task StreamUtterance(long turn, IAsyncEnumerable<byte[]> blocks) =>
         voice.AcceptUtteranceAsync(Phone, turn, blocks, Context.ConnectionAborted);
+
+    /// <summary>A sentence of the voice was played on this phone (ADR 0029, section 8).</summary>
+    /// <param name="clip">The identity of the sentence.</param>
+    /// <param name="played">Whether it was played to the end.</param>
+    [HubMethodName(PhoneLinkContract.VoicePlayed)]
+    public void VoicePlayed(Guid clip, bool played) => channel.Played(Phone, clip, played);
 
     /// <summary>The name of this paired phone; throws for an unknown one.</summary>
     private string Phone

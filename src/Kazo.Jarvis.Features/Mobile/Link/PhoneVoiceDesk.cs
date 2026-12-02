@@ -242,7 +242,7 @@ public sealed partial class PhoneVoiceDesk : IDeviceAudio, IEventHandler<TurnSta
             ArgumentNullException.ThrowIfNull(clip);
             try
             {
-                await channel.PlayAsync(phone, new PhoneVoiceClip(PhonePcm.FromSamples(clip.Samples.Span), clip.SampleRate), cancellationToken).ConfigureAwait(false);
+                await channel.PlayAsync(phone, new PhoneVoiceClip(Guid.NewGuid(), PhonePcm.FromSamples(clip.Samples.Span), clip.SampleRate), cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
