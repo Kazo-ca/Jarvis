@@ -1,5 +1,6 @@
 @using Kazo.Jarvis.Mobile.UI.Mobile.Native
 @inject IPhoneSettings Settings
+@inject IPhoneNotifications Notifications
 @inject IStringLocalizer<PhoneSettings> T
 
 @* The settings kept on the phone (ADR 0029, section 4): the "Audio source" section, the audio mode of a call and the
@@ -34,6 +35,15 @@
         }
     </fieldset>
 
+    @* ADR 0030, section 6: notifications refused by the user (permission, channel turned off) are said here; the request
+       stays visible in the open app. *@
+    <fieldset class="phone-settings-section" data-phone-notifications="@(notifications?.IsAvailable == true ? "on" : notifications?.Reason ?? "")">
+        <legend>@T["Notifications"]</legend>
+        <p class="phone-settings-label">
+            @(notifications is null ? "" : notifications.IsAvailable ? T["Notifications_On"] : T["Notifications_" + notifications.Reason])
+        </p>
+    </fieldset>
+
     @if (saved)
     {
         <p class="phone-settings-saved" role="status" data-phone-settings-saved>@T["Saved"]</p>
@@ -43,13 +53,18 @@
 @code {
     private PhoneAudioSettings audio = PhoneAudioSettings.Default;
     private bool saved;
+    private NativeAvailability? notifications;
 
     /// <summary>Called when the user goes back to the first screen.</summary>
     [Parameter]
     public EventCallback Closed { get; set; }
 
     /// <inheritdoc />
-    protected override async Task OnInitializedAsync() => audio = await Settings.ReadAudioAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        audio = await Settings.ReadAudioAsync();
+        notifications = await Notifications.CheckAsync();
+    }
 
     private async Task SaveAsync(PhoneAudioSettings changed)
     {

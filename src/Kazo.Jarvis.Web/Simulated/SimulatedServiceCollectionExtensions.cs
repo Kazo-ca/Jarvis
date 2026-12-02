@@ -39,6 +39,8 @@ public static class SimulatedServiceCollectionExtensions
         services.TryAddSingleton<SimulatedTaskFanSurface>();
         services.TryAddSingleton<ITaskFanSurface>(provider => provider.GetRequiredService<SimulatedTaskFanSurface>());
         services.TryAddSingleton<IPointerTimings>(provider => provider.GetRequiredService<SimulatedTaskFanSurface>());
+        services.TryAddSingleton<SimulatedUserActivity>();
+        services.TryAddSingleton<IUserActivity>(provider => provider.GetRequiredService<SimulatedUserActivity>());
         services.TryAddSingleton<OverlayDialogService>();
         services.TryAddSingleton<IDialogService>(provider => provider.GetRequiredService<OverlayDialogService>());
         services.TryAddSingleton<SimulatedGlobalHotkey>();

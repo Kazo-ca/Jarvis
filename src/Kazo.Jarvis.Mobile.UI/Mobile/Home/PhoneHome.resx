@@ -35,4 +35,8 @@
   <data name="Settings" xml:space="preserve"><value>Settings</value></data>
   <data name="Forget" xml:space="preserve"><value>Change PC</value></data>
   <data name="Link_NotPaired" xml:space="preserve"><value>Not paired</value></data>
+  <data name="RequestKind" xml:space="preserve"><value>Interaction required</value></data>
+  <data name="RequestApprove" xml:space="preserve"><value>Approve</value></data>
+  <data name="RequestRefuse" xml:space="preserve"><value>Refuse</value></data>
+  <data name="RequestNotTaken" xml:space="preserve"><value>The PC did not take the answer: the request may already be closed, or the PC is not reached.</value></data>
 </root>

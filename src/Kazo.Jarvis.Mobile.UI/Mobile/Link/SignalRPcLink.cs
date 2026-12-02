@@ -18,6 +18,11 @@ namespace Kazo.Jarvis.Mobile.UI.Mobile.Link;
 /// microphone and streams it until the PC says the listening is over; each sentence of Jarvis is played on the
 /// speaker, and the PC is answered once it is played, so the PC keeps the pace of its voice queue.
 /// </para>
+/// <para>
+/// And the notifications (ADR 0030): a notice of the PC is shown by <see cref="IPhoneNotifications"/>, a withdrawn one
+/// removed, and "Approve" or "Refuse" pressed in a notification goes back to the PC. In the MAUI host the link belongs
+/// to the kept service, not to the screen, so it lives with the screen off.
+/// </para>
 /// </summary>
 public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
 {
@@ -29,6 +34,7 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     private readonly ILogger<SignalRPcLink> logger;
     private readonly IPhoneMicrophone microphone;
     private readonly IPhoneSpeaker speaker;
+    private readonly IPhoneNotifications? notifications;
     private readonly Lock gate = new();
     private readonly CancellationTokenSource stopping = new();
     private readonly SemaphoreSlim turn = new(1, 1);
@@ -36,6 +42,7 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     private List<PhoneExchange> exchanges = [];
     private int started;
     private (long Turn, IPhoneCapture Capture)? capture;
+    private PhoneNotice? openRequest;
 
     /// <summary>Creates the link; nothing is sent before <see cref="StartAsync"/>.</summary>
     /// <param name="store">The PC the phone is paired with.</param>
@@ -43,6 +50,7 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     /// <param name="logger">Logs the failed attempts.</param>
     /// <param name="microphone">The microphone of the phone, for the call.</param>
     /// <param name="speaker">The speaker of the phone, for the voice of Jarvis.</param>
+    /// <param name="notifications">The notifications of the phone (ADR 0030); none in a host without them.</param>
     /// <param name="lifetime">
     /// The life of the host, when it has one (the Web host): the link stops when the host stops, so that a phone page
     /// kept by a disconnected circuit does not hold the hub open and delay the shutdown. The MAUI host has none.
@@ -53,6 +61,7 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
         ILogger<SignalRPcLink> logger,
         IPhoneMicrophone microphone,
         IPhoneSpeaker speaker,
+        IPhoneNotifications? notifications = null,
         IHostApplicationLifetime? lifetime = null)
     {
         ArgumentNullException.ThrowIfNull(store);
@@ -61,6 +70,12 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
         this.logger = logger;
         this.microphone = microphone;
         this.speaker = speaker;
+        this.notifications = notifications;
+        if (notifications is not null)
+        {
+            notifications.Answered += OnNotificationAnswered;
+        }
+
         lifetime?.ApplicationStopping.Register(() => _ = StopAsync());
     }
 
@@ -99,6 +114,18 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
 
     /// <inheritdoc />
     public NativeAvailability? MicrophoneProblem { get; private set; }
+
+    /// <inheritdoc />
+    public PhoneNotice? OpenRequest
+    {
+        get
+        {
+            lock (gate)
+            {
+                return openRequest;
+            }
+        }
+    }
 
     /// <inheritdoc />
     public async Task StartAsync(CancellationToken cancellationToken = default)
@@ -164,9 +191,36 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     public Task<bool> ActivateAsync(CancellationToken cancellationToken = default) => SendAsync(PhoneLinkContract.Activate, cancellationToken);
 
     /// <inheritdoc />
+    public async Task<bool> AnswerConfirmationAsync(Guid id, bool approved, bool inApp, CancellationToken cancellationToken = default)
+    {
+        if (Status != PcLinkStatus.Connected || current is not { } attempt)
+        {
+            LogAnswerNotSent(id, approved, inApp, Status);
+            return false;
+        }
+
+        try
+        {
+            var taken = await attempt.Connection.InvokeAsync<bool>(PhoneLinkContract.AnswerConfirmation, id, approved, inApp, cancellationToken).ConfigureAwait(false);
+            LogAnswerSent(id, approved, inApp, taken);
+            return taken;
+        }
+        catch (Exception exception) when (exception is HubException or InvalidOperationException or IOException)
+        {
+            LogSendFailed(exception);
+            return false;
+        }
+    }
+
+    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         store.Changed -= OnPairedChanged;
+        if (notifications is not null)
+        {
+            notifications.Answered -= OnNotificationAnswered;
+        }
+
         await StopListeningAsync(0).ConfigureAwait(false);
         speaker.Stop();
         await stopping.CancelAsync().ConfigureAwait(false);
@@ -347,11 +401,19 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
             await DropAsync().ConfigureAwait(false);
             if (await store.ReadAsync(cancellationToken).ConfigureAwait(false) is not { } pc)
             {
+                PhoneNotice? dropped;
                 lock (gate)
                 {
                     Orb = PhoneOrbState.Initial;
                     exchanges = [];
                     Call = PhoneCallState.None;
+                    dropped = openRequest;
+                    openRequest = null;
+                }
+
+                if (dropped is not null)
+                {
+                    notifications?.Remove(dropped.Id);
                 }
 
                 SetStatus(PcLinkStatus.NotPaired);
@@ -385,7 +447,18 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
             .WithAutomaticReconnect(new ForeverRetry())
             .Build();
 
-        connection.On<PhoneOrbState>(PhoneLinkContract.OrbChanged, orb => Update(() => Orb = orb));
+        connection.On<PhoneOrbState>(PhoneLinkContract.OrbChanged, orb =>
+        {
+            var before = Orb.PendingDecisions;
+            Update(() => Orb = orb);
+
+            // A request opened or closed on the PC (the badge of the orb): the screen shows it at once, even while the
+            // PC is in use and no notice comes (ADR 0030, section 3).
+            if ((before == 0) != (orb.PendingDecisions == 0))
+            {
+                _ = RefreshRequestAsync(connection);
+            }
+        });
         connection.On<PhoneExchange>(PhoneLinkContract.Answered, exchange => Update(() => exchanges = [.. exchanges, exchange]));
         connection.On<PhoneCallState>(PhoneLinkContract.CallChanged, call => Update(() => Call = call));
         // The handlers return at once: the microphone and the voice run beside the link, so a stop gets through.
@@ -393,6 +466,8 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
         connection.On<long>(PhoneLinkContract.StopListening, turn => _ = StopListeningAsync(turn));
         connection.On<PhoneVoiceClip>(PhoneLinkContract.PlayVoice, clip => _ = PlayAsync(clip));
         connection.On(PhoneLinkContract.StopVoice, speaker.Stop);
+        connection.On<PhoneNotice>(PhoneLinkContract.Notify, notice => IfCurrent(connection, () => Notice(notice)));
+        connection.On<Guid>(PhoneLinkContract.Withdraw, id => IfCurrent(connection, () => Withdraw(id)));
         connection.Reconnecting += _ => IfCurrent(connection, () => SetStatus(PcLinkStatus.Reconnecting));
         connection.Reconnected += _ => current is { } attempt && attempt.Connection == connection ? RefreshAsync(attempt, CancellationToken.None) : Task.CompletedTask;
         connection.Closed += _ => current is { } attempt && attempt.Connection == connection ? RetryLaterAsync(attempt) : Task.CompletedTask;
@@ -481,15 +556,101 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
             return;
         }
 
+        PhoneNotice? stale;
         lock (gate)
         {
             Orb = snapshot.Orb;
             exchanges = [.. snapshot.Exchanges];
             Call = snapshot.Call;
             Status = PcLinkStatus.Connected;
+
+            // A withdrawal sent while the link was down is lost: the request the phone still shows is removed here.
+            stale = openRequest is { } shown && shown.Id != snapshot.OpenRequest?.Id ? shown : null;
+            openRequest = snapshot.OpenRequest;
         }
 
+        if (stale is not null)
+        {
+            LogNoticeStale(stale.Id);
+            notifications?.Remove(stale.Id);
+        }
+
+        LogConnected(snapshot.OpenRequest is not null);
         Changed?.Invoke();
+    }
+
+    // A notice of the PC (ADR 0030, section 2): an interaction is also the request the screen shows.
+    private void Notice(PhoneNotice notice)
+    {
+        LogNotice(notice.Id, notice.Kind, notice.Critical);
+        if (notice.Kind == PhoneNoticeKind.Interaction)
+        {
+            Update(() => openRequest = notice);
+        }
+
+        try
+        {
+            notifications?.Show(notice);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            LogNotificationFailed(exception, notice.Id);
+        }
+    }
+
+    // The request is closed on the PC, or the announcement is no longer wanted: its notification goes away.
+    private void Withdraw(Guid id)
+    {
+        LogWithdraw(id);
+        Update(() =>
+        {
+            if (openRequest?.Id == id)
+            {
+                openRequest = null;
+            }
+        });
+
+        try
+        {
+            notifications?.Remove(id);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            LogNotificationFailed(exception, id);
+        }
+    }
+
+    // "Approve" or "Refuse" in a notification: not the open app, so the PC refuses to approve a critical request.
+    private void OnNotificationAnswered(Guid id, bool approved) => _ = Task.Run(async () =>
+    {
+        try
+        {
+            if (!await AnswerConfirmationAsync(id, approved, inApp: false, stopping.Token).ConfigureAwait(false))
+            {
+                // The PC did not take it (closed, critical, not reached): the request stays on the screen of the app.
+                LogNotificationAnswerRefused(id, approved);
+            }
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
+        {
+            // The link stops.
+        }
+    });
+
+    private async Task RefreshRequestAsync(HubConnection connection)
+    {
+        try
+        {
+            var snapshot = await connection.InvokeAsync<PhoneSnapshot>(PhoneLinkContract.GetSnapshot, stopping.Token).ConfigureAwait(false);
+            if (current is { } attempt && attempt.Connection == connection)
+            {
+                Update(() => openRequest = snapshot.OpenRequest);
+            }
+        }
+        catch (Exception exception) when (exception is HubException or InvalidOperationException or IOException or OperationCanceledException or ObjectDisposedException)
+        {
+            LogSendFailed(exception);
+        }
     }
 
     private Task IfCurrent(HubConnection connection, Action change)
@@ -513,6 +674,30 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
 
         Changed?.Invoke();
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Notices: the PC is reached (a request is open: {RequestOpen})")]
+    private partial void LogConnected(bool requestOpen);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Notices: {Id} received ({Kind}, critical: {Critical})")]
+    private partial void LogNotice(Guid id, PhoneNoticeKind kind, bool critical);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Notices: {Id} withdrawn by the PC")]
+    private partial void LogWithdraw(Guid id);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Notices: {Id} closed while the link was down, removed")]
+    private partial void LogNoticeStale(Guid id);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Notices: the notification of {Id} could not be shown or removed")]
+    private partial void LogNotificationFailed(Exception exception, Guid id);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Notices: answer for {Id} (approved: {Approved}, in the app: {InApp}) taken by the PC: {Taken}")]
+    private partial void LogAnswerSent(Guid id, bool approved, bool inApp, bool taken);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Notices: answer for {Id} (approved: {Approved}, in the app: {InApp}) not sent, the link is {Status}")]
+    private partial void LogAnswerNotSent(Guid id, bool approved, bool inApp, PcLinkStatus status);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Notices: the answer from the notification for {Id} (approved: {Approved}) was not taken; the request stays in the app")]
+    private partial void LogNotificationAnswerRefused(Guid id, bool approved);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The PC was not reached; trying again later.")]
     private partial void LogConnectFailed(Exception exception);

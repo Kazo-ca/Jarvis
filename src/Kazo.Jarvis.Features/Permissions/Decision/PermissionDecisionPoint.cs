@@ -198,9 +198,11 @@ public sealed partial class PermissionDecisionPoint : IPermissionDecision
             return PermissionDecision.Deny(DenialCause.ConfirmationUnavailable, actionClass);
         }
 
-        // ADR 0023, section 4: "Critical" is approved by a click only, whatever the confirmation slice answered.
-        var accepted = outcome.Channel == ConfirmationChannels.Click
-            || (outcome.Channel == ConfirmationChannels.Voice && actionClass == ActionClass.Sensitive);
+        // ADR 0023, section 4: "Critical" is approved by a strong channel only, whatever the confirmation slice
+        // answered: a click on the PC, or the open app of a paired phone (ADR 0030, section 4). The voice and the
+        // notification of a phone are enough for "Sensitive".
+        var accepted = outcome.Channel is ConfirmationChannels.Click or ConfirmationChannels.PhoneApp
+            || (outcome.Channel is ConfirmationChannels.Voice or ConfirmationChannels.Phone && actionClass == ActionClass.Sensitive);
         return outcome.Answer switch
         {
             ConfirmationAnswer.Approved when accepted => PermissionDecision.Allow(actionClass) with { Channel = outcome.Channel },

@@ -27,6 +27,8 @@
 @inject SimulatedTaskFanSurface FanSurface
 @inject Kazo.Jarvis.Kernel.Tasks.ITaskBoard Board
 @inject ConfigurationFaultReporter ConfigurationCheck
+@inject SimulatedUserActivity Activity
+@inject Kazo.Jarvis.Features.Mobile.Link.PhoneNoticeDesk Notices
 
 @* Page of the Web host: the orb fed by the state machine (stage1/6-orb), simulated hotkey and dialogs
    (stage1/4-hosts), simulated releases and updater (stage1/16-updates), simulated microphones and outputs
@@ -80,6 +82,7 @@
         <button type="button" id="hand-session-stop" @onclick="HandSession.StopAsync">Make it end its turn</button>
         <button type="button" id="hand-session-end" @onclick="HandSession.EndAsync">Make it end for good</button>
         <button type="button" id="hand-session-subtask" @onclick="HandSession.SubTaskAsync">Make it start a sub-agent</button>
+        <button type="button" id="simulate-pc-away" data-away="@(Activity.Away ? "true" : "false")" @onclick="ToggleAwayAsync">@(Activity.Away ? "Come back to the PC" : "Leave the PC (no activity)")</button>
         <button type="button" id="orb-next-corner" @onclick="FanSurface.NextCorner">Move the orb to the next corner</button>
         <a id="open-orb-demo" href="orb">Orb demonstration</a>
         <output id="fault" data-cause="@(State.Current.Fault?.Cause.ToString() ?? "")" data-origin="@(State.Current.Fault?.Origin?.ToString() ?? "")">@(State.Current.Fault is { } fault ? $"{fault.Cause} ({fault.Origin})" : "No fault")</output>
@@ -119,6 +122,19 @@
     private string phrase = string.Empty;
     private IDisposable? questionSubscription;
     private Guid questionSaid;
+
+    // The phones are notified once the PC is idle (ADR 0030, section 3): the desk checks at once rather than at its next tick.
+    private async Task ToggleAwayAsync()
+    {
+        Activity.Away = !Activity.Away;
+        if (Activity.Away)
+        {
+            // Leaving the PC also puts the last Jarvis turn started there far in the past.
+            Notices.ForgetPcTurns();
+        }
+
+        await Notices.CheckAsync();
+    }
 
     protected override void OnInitialized()
     {

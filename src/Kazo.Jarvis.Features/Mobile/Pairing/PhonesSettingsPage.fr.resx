@@ -20,6 +20,9 @@
   <data name="PortHint" xml:space="preserve"><value>De 1024 à 65535, le même sur toutes les adresses du PC.</value></data>
   <data name="NotANumber" xml:space="preserve"><value>Le port est un nombre entier.</value></data>
   <data name="SaveFailed" xml:space="preserve"><value>Le fichier des réglages n'a pas pu être écrit.</value></data>
+  <data name="NoticeLabel" xml:space="preserve"><value>Notifications du téléphone</value></data>
+  <data name="NoticeHint" xml:space="preserve"><value>Minutes sans clavier, souris ni demande au PC avant que les téléphones reçoivent les demandes d'accord et les annonces. 0 notifie tout de suite.</value></data>
+  <data name="NoticeNotANumber" xml:space="preserve"><value>Le délai est un nombre entier de minutes.</value></data>
   <data name="PairLabel" xml:space="preserve"><value>Jumeler un téléphone</value></data>
   <data name="PairHint" xml:space="preserve"><value>Lisez le code avec l'application Jarvis, ou tapez l'adresse et le code.</value></data>
   <data name="Pair" xml:space="preserve"><value>Jumeler un téléphone</value></data>

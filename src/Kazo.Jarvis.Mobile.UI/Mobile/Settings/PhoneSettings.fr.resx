@@ -15,4 +15,8 @@
   <data name="Output_Speaker" xml:space="preserve"><value>Haut-parleur</value></data>
   <data name="Output_Bluetooth" xml:space="preserve"><value>Bluetooth</value></data>
   <data name="Saved" xml:space="preserve"><value>Enregistré.</value></data>
+  <data name="Notifications" xml:space="preserve"><value>Notifications</value></data>
+  <data name="Notifications_On" xml:space="preserve"><value>Activées : les demandes d'accord et les annonces du PC arrivent écran éteint.</value></data>
+  <data name="Notifications_PermissionDenied" xml:space="preserve"><value>Désactivées sur ce téléphone : les demandes du PC n'apparaissent que dans l'appli ouverte. Activez-les dans les paramètres d'Android, sous Applications, Jarvis, Notifications.</value></data>
+  <data name="Notifications_NotSupported" xml:space="preserve"><value>Cet écran ne reçoit pas de notification : les demandes du PC s'affichent ici, tant qu'il est ouvert.</value></data>
 </root>
