@@ -214,6 +214,15 @@ ADR 0026, section 5. The thread of a task shows **the files it wrote** and, on r
 
 The folder of the slice is named `Journal` and not `Log`: `.gitignore` leaves out every `log/` folder.
 
+## Look
+
+The look of the view follows the mockups of ADR 0026 ([ADR 0031](adr/0031-projects-window-and-orb-slot.md),
+section 4): night-blue background with a grid, panels with marked corners, labels in small spaced capitals,
+task labels filled and coloured by state (green done, cyan in progress, amber waiting). Everything is in
+`ProjectsView.razor.css`; the corners of the panels are background layers, with no added element. Done in
+work item 35: the common look. Left: the status bar and the window (36), the orb in the view (37), then the
+missing elements of the panel, the centre, the right column and "All projects" (38 to 40).
+
 ## Slice `Projects/View`
 
 | File | Role |
