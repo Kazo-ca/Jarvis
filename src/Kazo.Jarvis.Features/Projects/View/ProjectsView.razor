@@ -11,6 +11,8 @@
    band of its tasks, and on the right the thread of the open task or a search. Everything is read from the task
    board and the catalog of projects. A message written in the thread of a subject is a typed request that
    carries the address of the thread (section 4): the conversation answers it and keeps it. *@
+<div class="pv-shell">
+<ProjectsStatusBar WindowKey="@ProjectsViewOpener.DialogKey" Projects="@overview.Projects.Count(project => !project.General)" />
 <div class="pv" data-projects-view data-projects-rail="@State.Rail">
     <nav class="pv-rail" aria-label="@T["RailLabel"]">
         <button type="button" class="pv-rail-item" data-rail="@ProjectsViewState.Attention" aria-current="@Current(ProjectsViewState.Attention)"
@@ -464,6 +466,7 @@
             }
         </aside>
     }
+</div>
 </div>
 
 @code {

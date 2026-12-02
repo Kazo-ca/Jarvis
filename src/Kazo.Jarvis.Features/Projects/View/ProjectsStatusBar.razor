@@ -1,0 +1,187 @@
+@using System.Globalization
+@using Kazo.Jarvis.Kernel.Assistant
+@using Kazo.Jarvis.Kernel.ClaudeCode
+@using Kazo.Jarvis.Kernel.Desktop
+@using Kazo.Jarvis.Kernel.Llm
+@using Kazo.Jarvis.Kernel.Messages.Assistant
+@implements IDisposable
+@inject IAssistantStateReader Assistant
+@inject IMessageBus Bus
+@inject IServiceProvider Services
+@inject TimeProvider Time
+@inject IStringLocalizer<ProjectsStatusBar> T
+
+@* The status bar of the projects view (ADR 0031, sections 1 and 2). It is also the title bar of the window,
+   which has no system frame: pressing it moves the window, a double click maximizes or restores it, and it
+   carries the three buttons of the window. A piece of information whose service is missing in the host is
+   not shown. *@
+<header class="psb" data-status-bar aria-label="@T["BarLabel"]" @onmousedown="Press" @ondblclick="Toggle">
+    <span class="psb-logo">J.A.R.V.I.S</span>
+    <span class="psb-state" data-status-look="@look"><i class="psb-dot"></i>@T["Look_" + look]</span>
+    @if (model is not null)
+    {
+        <span class="psb-item" data-status-model>@model</span>
+    }
+    <span class="psb-right">
+        <span class="psb-item" data-status-projects>@(Projects == 1 ? T["OneProject"] : T["Projects", Projects])</span>
+        @if (sessions is { } count)
+        {
+            <span class="psb-item" data-status-sessions>@(count == 1 ? T["OneSession"] : T["Sessions", count])</span>
+        }
+        @if (spend?.Status is { } status)
+        {
+            <span class="psb-item" data-status-spend data-status-spend-near="@(status.SpentUsd >= status.CapUsd * SpendStatus.WarningShare ? "true" : "false")">@T["Spend", Money(status.SpentUsd), Money(status.CapUsd)]</span>
+        }
+        <span class="psb-item" data-status-clock>@Clock()</span>
+    </span>
+    <span class="psb-buttons" @onmousedown:stopPropagation="true" @ondblclick:stopPropagation="true">
+        <button type="button" class="psb-button" data-status-settings title="@T["Settings"]" aria-label="@T["Settings"]" @onclick="OpenSettingsAsync">⚙</button>
+        @if (frame is not null)
+        {
+            <button type="button" class="psb-button" data-window-minimize title="@T["Minimize"]" aria-label="@T["Minimize"]" @onclick="() => frame.Minimize(WindowKey)">–</button>
+            <button type="button" class="psb-button" data-window-maximize data-window-maximized="@(maximized ? "true" : "false")"
+                    title="@T[maximized ? "Restore" : "Maximize"]" aria-label="@T[maximized ? "Restore" : "Maximize"]" @onclick="() => frame.ToggleMaximize(WindowKey)">@(maximized ? "❐" : "□")</button>
+        }
+        @if (dialogs is not null)
+        {
+            <button type="button" class="psb-button psb-close" data-window-close title="@T["Close"]" aria-label="@T["Close"]" @onclick="() => dialogs.Close(WindowKey)">✕</button>
+        }
+    </span>
+</header>
+
+@code {
+    // The clock shows minutes: reading the time twice a minute is enough, and the sessions are counted then too.
+    private static readonly TimeSpan Tick = TimeSpan.FromSeconds(30);
+
+    private IWindowFrame? frame;
+    private IDialogService? dialogs;
+    private ISpendCap? spend;
+    private ILlmProviderList? providers;
+    private IClaudeSessionRegistry? registry;
+    private IDisposable? stateSubscription;
+    private ITimer? timer;
+    private AssistantLook look;
+    private string? model;
+    private int? sessions;
+    private bool maximized;
+
+    /// <summary>The key of the window the bar belongs to.</summary>
+    [Parameter, EditorRequired]
+    public string WindowKey { get; set; } = string.Empty;
+
+    /// <summary>How many projects the view shows.</summary>
+    [Parameter]
+    public int Projects { get; set; }
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        frame = Services.GetService<IWindowFrame>();
+        dialogs = Services.GetService<IDialogService>();
+        spend = Services.GetService<ISpendCap>();
+        providers = Services.GetService<ILlmProviderList>();
+        registry = Services.GetService<IClaudeSessionRegistry>();
+        look = Assistant.Current.Look;
+        model = Model();
+        maximized = frame?.IsMaximized(WindowKey) ?? false;
+        stateSubscription = Bus.Subscribe<AssistantStateChanged>((changed, _) => new ValueTask(InvokeAsync(() =>
+        {
+            look = changed.Current.Look;
+            StateHasChanged();
+        })));
+        if (frame is not null)
+        {
+            frame.Changed += OnFrameChanged;
+        }
+
+        if (spend is not null)
+        {
+            spend.Changed += OnChanged;
+        }
+
+        if (providers is not null)
+        {
+            providers.Changed += OnChanged;
+        }
+
+        timer = Time.CreateTimer(_ => _ = InvokeAsync(RefreshAsync), null, TimeSpan.Zero, Tick);
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        timer?.Dispose();
+        stateSubscription?.Dispose();
+        if (frame is not null)
+        {
+            frame.Changed -= OnFrameChanged;
+        }
+
+        if (spend is not null)
+        {
+            spend.Changed -= OnChanged;
+        }
+
+        if (providers is not null)
+        {
+            providers.Changed -= OnChanged;
+        }
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (registry is not null)
+        {
+            try
+            {
+                var listing = await registry.ReadAsync();
+                sessions = listing.Found ? listing.Sessions.Count : null;
+            }
+            catch (IOException)
+            {
+                // The registry is a folder Claude Code writes while we read it: the next tick reads it again.
+                sessions = null;
+            }
+        }
+
+        StateHasChanged();
+    }
+
+    private void OnChanged() => _ = InvokeAsync(() =>
+    {
+        model = Model();
+        StateHasChanged();
+    });
+
+    private void OnFrameChanged(string key)
+    {
+        if (key == WindowKey)
+        {
+            _ = InvokeAsync(() =>
+            {
+                maximized = frame?.IsMaximized(WindowKey) ?? false;
+                StateHasChanged();
+            });
+        }
+    }
+
+    // The first provider of the list is the one that answers first (the local model).
+    private string? Model() => providers?.Providers.FirstOrDefault()?.Model is { Length: > 0 } name ? name : null;
+
+    private void Press(MouseEventArgs e)
+    {
+        // Only the left button moves a window; the second press of a double click must not start a move.
+        if (e.Button == 0 && e.Detail < 2)
+        {
+            frame?.BeginMove(WindowKey);
+        }
+    }
+
+    private void Toggle() => frame?.ToggleMaximize(WindowKey);
+
+    private Task OpenSettingsAsync() => Bus.PublishAsync(new SettingsWindowRequested()).AsTask();
+
+    private string Clock() => Time.GetLocalNow().ToString("ddd d MMM · HH:mm", CultureInfo.CurrentCulture);
+
+    private static string Money(decimal value) => value.ToString("0.00", CultureInfo.CurrentCulture) + " $";
+}

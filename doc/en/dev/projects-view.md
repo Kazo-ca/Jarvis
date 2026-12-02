@@ -220,8 +220,28 @@ The look of the view follows the mockups of ADR 0026 ([ADR 0031](adr/0031-projec
 section 4): night-blue background with a grid, panels with marked corners, labels in small spaced capitals,
 task labels filled and coloured by state (green done, cyan in progress, amber waiting). Everything is in
 `ProjectsView.razor.css`; the corners of the panels are background layers, with no added element. Done in
-work item 35: the common look. Left: the status bar and the window (36), the orb in the view (37), then the
-missing elements of the panel, the centre, the right column and "All projects" (38 to 40).
+work item 35: the common look. Left: the orb in the view (37), then the missing elements of the panel, the
+centre, the right column and "All projects" (38 to 40).
+
+## The window and its status bar
+
+Work item 36 (ADR 0031, sections 1 and 2). The view asks for a window "with no system frame"
+(`DialogRequest.OwnFrame`) and draws its bar, `ProjectsStatusBar`: "J.A.R.V.I.S", the state of the assistant
+in the colour of the orb, the model of the first provider, the number of projects, the number of Claude Code
+sessions, the cloud spend over its cap (amber at 80 %), the date and the time, the settings, then minimize,
+maximize / restore and close. Pressing the bar moves the window, a double click maximizes or restores it.
+The commands go through the kernel contract `IWindowFrame`; closing through `IDialogService`.
+
+- **Windows:** `DialogWindow` keeps the system frame (the window maximizes on the work area, so the taskbar
+  stays visible, and it snaps) and `WindowChrome` removes what the system draws of it. A margin of 4 pixels
+  around the page is used to resize; maximized, the margin goes away. Moving hands the press to the system
+  (`WM_NCLBUTTONDOWN` on the title bar).
+- **Test Web:** `OverlayDialogService` plays the frame: a minimized view is hidden and comes back when it is
+  asked for again, a restored view is smaller, nothing moves.
+
+Provisional choices: the wake word is not in the bar (its setting belongs to another slice, a kernel contract
+would be needed); the sessions are counted again every 30 seconds, with the time; the model shown is the one
+of the first provider of the list.
 
 ## Slice `Projects/View`
 
@@ -246,8 +266,8 @@ goes through `IProjectCatalog`, `ITaskBoard` and `SettingsWindowRequested`.
 
 To be confirmed by Benoit:
 
-1. The view is an ordinary window opened maximized, with its title bar; not the status bar of the mock-up
-   (model, sessions, spend, time).
+1. (Replaced by ADR 0031, built in work item 36.) The view was an ordinary window opened maximized, with its
+   title bar; not the status bar of the mock-up (model, sessions, spend, time).
 2. It opens again on the last entry of the rail, forgotten when Jarvis stops; the first time on "All
    projects".
 3. The name of a subject is the name of its branch; a task on the main branch goes to "No subject". No tag
@@ -353,3 +373,8 @@ To be confirmed by Benoit:
 2. Start Claude Code in a folder of a project: the task appears in the project, under the subject of its
    branch.
 3. A permission is asked: the rail and "To handle" count it, a click opens the thread of the task.
+4. The window with no frame (work item 36): it opens maximized and the Windows taskbar stays visible;
+   nothing goes past the screen and no light edge shows; dragging the bar moves the window (and restores it
+   if it was maximized), a double click maximizes or restores it; the edges resize it; Win+arrows snap it;
+   minimize then double click on the orb brings it back maximized; the same on a second screen with a
+   different scale.

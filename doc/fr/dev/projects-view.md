@@ -221,9 +221,28 @@ L'allure de la vue suit les maquettes de l'ADR 0026 ([ADR 0031](adr/0031-project
 section 4) : fond bleu nuit avec une trame, panneaux à coins marqués, étiquettes en petites capitales
 espacées, étiquettes de tâche pleines et colorées par état (vert faite, cyan en cours, ambre en attente).
 Tout est dans `ProjectsView.razor.css` ; les coins des panneaux sont des couches de fond, sans élément ajouté.
-Fait au chantier 35 : l'habillage commun. Restent la barre d'état et la fenêtre (36), l'orbe dans la vue
-(37), puis les éléments manquants du panneau, du centre, de la colonne de droite et de « Tous les projets »
-(38 à 40).
+Fait au chantier 35 : l'habillage commun. Restent l'orbe dans la vue (37), puis les éléments manquants du
+panneau, du centre, de la colonne de droite et de « Tous les projets » (38 à 40).
+
+## La fenêtre et sa barre d'état
+
+Chantier 36 (ADR 0031, sections 1 et 2). La vue demande une fenêtre « sans cadre du système »
+(`DialogRequest.OwnFrame`) et dessine sa barre, `ProjectsStatusBar` : « J.A.R.V.I.S », l'état de l'assistant
+dans la couleur de l'orbe, le modèle du premier fournisseur, le nombre de projets, le nombre de sessions
+Claude Code, la dépense cloud sur son plafond (ambre à 80 %), la date et l'heure, les réglages, puis réduire,
+agrandir / restaurer et fermer. Appuyer sur la barre déplace la fenêtre, un double-clic l'agrandit ou la
+restaure. Les commandes passent par le contrat du noyau `IWindowFrame` ; la fermeture par `IDialogService`.
+
+- **Windows :** `DialogWindow` garde le cadre du système (la fenêtre s'agrandit sur la zone de travail, donc
+  la barre des tâches reste visible, et elle s'ancre) et `WindowChrome` retire ce que le système en dessine.
+  Une marge de 4 pixels autour de la page sert à redimensionner ; agrandie, la marge disparaît. Le
+  déplacement confie l'appui au système (`WM_NCLBUTTONDOWN` sur la barre de titre).
+- **Web de test :** `OverlayDialogService` joue le cadre : une vue réduite est cachée et revient quand on la
+  redemande, une vue restaurée est plus petite, rien ne se déplace.
+
+Choix provisoires : le mot d'éveil n'est pas dans la barre (son réglage appartient à une autre tranche, il
+faudrait un contrat du noyau) ; les sessions sont recomptées toutes les 30 secondes, avec l'heure ; le modèle
+montré est celui du premier fournisseur de la liste.
 
 ## Tranche `Projects/View`
 
@@ -248,8 +267,8 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
 
 À confirmer par Benoit :
 
-1. La vue est une fenêtre ordinaire ouverte agrandie, avec sa barre de titre ; pas la barre d'état de la
-   maquette (modèle, sessions, dépense, heure).
+1. (Remplacé par l'ADR 0031, construit au chantier 36.) La vue était une fenêtre ordinaire ouverte agrandie,
+   avec sa barre de titre ; pas la barre d'état de la maquette (modèle, sessions, dépense, heure).
 2. Elle rouvre sur la dernière entrée du rail, oubliée à l'arrêt de Jarvis ; la première fois sur « Tous les
    projets ».
 3. Le nom d'un sujet est le nom de sa branche ; une tâche sur la branche principale va dans « Sans sujet ».
@@ -354,3 +373,8 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
 2. Lancer Claude Code dans un dossier de projet : la tâche apparaît dans le projet, sous le sujet de sa
    branche.
 3. Une permission demandée : le rail et « À traiter » la comptent, un clic ouvre le fil de la tâche.
+4. La fenêtre sans cadre (chantier 36) : elle s'ouvre agrandie et la barre des tâches de Windows reste
+   visible ; rien ne dépasse de l'écran et aucun liseré clair n'apparaît ; tirer la barre déplace la fenêtre
+   (et la restaure si elle était agrandie), un double-clic l'agrandit ou la restaure ; les bords la
+   redimensionnent ; Win+flèches l'ancre ; réduire puis double-clic sur l'orbe la ramène agrandie ; même chose
+   sur un second écran d'échelle différente.

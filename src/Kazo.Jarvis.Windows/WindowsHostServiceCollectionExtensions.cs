@@ -36,6 +36,7 @@ internal static class WindowsHostServiceCollectionExtensions
         services.TryAddSingleton<IPointerTimings, SystemPointerTimings>();
         services.TryAddSingleton<WindowDialogService>();
         services.TryAddSingleton<IDialogService>(provider => provider.GetRequiredService<WindowDialogService>());
+        services.TryAddSingleton<IWindowFrame>(provider => provider.GetRequiredService<WindowDialogService>());
         services.TryAddSingleton<IGlobalHotkey, Win32GlobalHotkey>();
         services.TryAddSingleton<ILaunchAtLogin, RegistryLaunchAtLogin>();
         services.TryAddSingleton<TrayIcon>();
