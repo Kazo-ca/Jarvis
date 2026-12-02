@@ -86,3 +86,55 @@ Android, qui joint le PC à l'adresse `10.0.2.2`.
 Rien n'a tourné sur Android : le conteneur de l'agent n'a pas le SDK Android. À vérifier avec Benoit : l'APK de la
 CI s'installe, l'application démarre, l'orbe s'affiche et s'anime, le lien joint l'hôte Web de test depuis
 l'émulateur.
+
+## Chantier 3 : la voix sur le téléphone
+
+Chantier `stage4/3-phone-voice`. Décision : [ADR 0029](adr/0029-phone-voice.md). Récits : US4.5 et US4.10, cœur
+de US5.1, US5.2 et US5.7.
+
+- **Message enregistré.** Toucher l'orbe enregistre sur le téléphone ; « Envoyer » envoie un WAV (PCM 16 bits,
+  16 kHz, mono) au PC par un flux SignalR, « Annuler » le jette. Le PC le transcrit et répond comme à une demande
+  parlée.
+- **Appel en direct.** L'icône « Téléphone » démarre le mode « Appel » sur ce téléphone : le PC envoie `ListenNow`
+  à chaque écoute, le téléphone ouvre son micro et envoie le son en direct (`StreamUtterance`), le PC trouve la fin
+  de la phrase avec son détecteur, puis `StopListening`. « Raccrocher » termine l'appel. Pendant l'appel, l'écran
+  propose combiné, haut-parleur et Bluetooth.
+- **Seul l'appareil qui a écouté parle.** La voix d'un tour du téléphone part phrase par phrase en PCM 16 bits
+  (`PlayVoice`) ; le PC reste muet.
+- **Paramètres « Source audio »** (roue dentée) : mode audio de l'appel (télécommunication par défaut, ou média) et
+  sortie de départ (combiné par défaut).
+
+| Où | Quoi |
+| --- | --- |
+| Noyau | `ActivationRequested.Device`, `TurnStarted.Device` et `.Recording`, `ActivationSource.Phone`, entrées `RecordingSubmitted` et `StopRequested`, messages `CallStartRequested`, `CallEndRequested`, `CallStateChanged`, contrat `Audio/IDeviceAudio`, `PhoneWav`, `PhonePcm`, `PhoneVoiceClip`, `PhoneCallState` |
+| `Features` | `Mobile/Link/PhoneVoiceDesk` (micro et sortie de chaque téléphone, `IDeviceAudio`), `Conversation/Dialogue/CallDesk` ; `UtteranceListener` lit le micro de l'appareil du tour ou l'enregistrement ; `SpeechPlayer` joue sur la sortie de l'appareil du tour |
+| `Mobile.Server` | Méthodes du hub (`SubmitRecording`, `StreamUtterance`, `StartCall`, `EndCall`, `Activate`, `Stop`, `VoicePlayed`), `PhoneConnections`, `PhoneVoiceChannel` |
+| `Mobile.UI` | Contrats `Mobile/Native` (`IPhoneMicrophone`, `IPhoneSpeaker`, `IPhoneCallAudio`, `IPhoneSettings`) et leur version navigateur (`phone-audio.js`), `Mobile/Voice/PhoneRecording`, `Mobile/Settings/PhoneSettings` |
+| `Mobile` (Android) | `Platforms/Android/Audio` : `AudioRecord`, `AudioTrack`, `AudioManager` (`MODE_IN_COMMUNICATION`, `setCommunicationDevice`, sinon haut-parleur et Bluetooth SCO avant Android 12), préférences |
+| `Web` | `SimulatedPhoneAudio` (micro, haut-parleur et sorties simulés) ; `/mobile?native=browser` prend le vrai micro du navigateur |
+
+Tests Playwright (`MobileTests`) : un message enregistré puis envoyé reçoit sa réponse, joue sur le téléphone et
+pas sur le PC ; « Annuler » n'envoie rien ; l'icône « Téléphone » démarre un appel qui écoute le téléphone et répond
+sans toucher l'écran, les sorties se choisissent, « Raccrocher » le termine ; les choix « Source audio » restent.
+Tests unitaires : `PhoneTurnTransitionsTests`, `PhoneWavTests`, `PhoneVoiceDeskTests`, `CallDeskTests`,
+`SpeechPlayerDeviceTests`, et deux cas de `UtteranceListenerTests`.
+
+### Choix provisoires du chantier 3
+
+1. L'enregistrement s'arrête seul après 60 secondes ; le PC refuse plus de 2 minutes.
+2. Un téléphone perdu pendant la réponse perd la voix ; elle n'est pas rejouée sur le PC.
+3. Jarvis ne salue pas en décrochant : il écoute tout de suite.
+4. Un message envoyé pendant que Jarvis est occupé est refusé ; l'enregistrement reste et « Envoyer » peut être
+   touché de nouveau.
+5. Le téléphone attend la fin de chaque phrase avant que le PC envoie la suivante (délai de la phrase plus
+   10 secondes au plus).
+6. Dans le navigateur, la sortie de l'appel ne se choisit pas (le navigateur ne le permet pas) : les boutons sont
+   grisés.
+7. L'appel n'est pas encore déclaré à Android (`ConnectionService`) : il ne s'affiche pas sur l'écran d'Android
+   Auto. C'est un chantier suivant.
+
+### Vérifications sur un vrai téléphone (chantier 3)
+
+Rien n'a tourné sur Android. À vérifier avec Benoit : la permission du micro, un message enregistré et sa réponse
+dans le haut-parleur du téléphone, le délai, un appel en combiné, en haut-parleur et en Bluetooth, l'écho pendant
+l'appel, et le son dans la voiture par Bluetooth (sans l'écran d'Android Auto).

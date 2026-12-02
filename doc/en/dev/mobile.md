@@ -82,3 +82,53 @@ the PC at `10.0.2.2`.
 
 Nothing ran on Android: the agent's container has no Android SDK. To check with Benoit: the CI APK installs, the app
 starts, the orb shows and animates, the link reaches the Web test host from the emulator.
+
+## Work item 3: the voice on the phone
+
+Work item `stage4/3-phone-voice`. Decision: [ADR 0029](adr/0029-phone-voice.md). Stories: US4.5 and US4.10, core
+of US5.1, US5.2 and US5.7.
+
+- **Recorded message.** Tapping the orb records on the phone; "Send" sends a WAV (16-bit PCM, 16 kHz, mono) to the
+  PC through a SignalR stream, "Cancel" throws it away. The PC transcribes it and answers as for a spoken request.
+- **Live call.** The "Phone" icon starts the "Call" mode on this phone: the PC sends `ListenNow` at each listening,
+  the phone opens its microphone and sends the sound live (`StreamUtterance`), the PC finds the end of the sentence
+  with its detector, then `StopListening`. "Hang up" ends the call. During the call, the screen offers earpiece,
+  speaker and Bluetooth.
+- **Only the device that listened speaks.** The voice of a phone turn goes out sentence by sentence as 16-bit PCM
+  (`PlayVoice`); the PC stays silent.
+- **"Audio source" settings** (gear): audio mode of the call (telecommunication by default, or media) and the
+  starting output (earpiece by default).
+
+| Where | What |
+| --- | --- |
+| Kernel | `ActivationRequested.Device`, `TurnStarted.Device` and `.Recording`, `ActivationSource.Phone`, inputs `RecordingSubmitted` and `StopRequested`, messages `CallStartRequested`, `CallEndRequested`, `CallStateChanged`, contract `Audio/IDeviceAudio`, `PhoneWav`, `PhonePcm`, `PhoneVoiceClip`, `PhoneCallState` |
+| `Features` | `Mobile/Link/PhoneVoiceDesk` (microphone and output of each phone, `IDeviceAudio`), `Conversation/Dialogue/CallDesk`; `UtteranceListener` reads the microphone of the turn's device or the recording; `SpeechPlayer` plays on the output of the turn's device |
+| `Mobile.Server` | Hub methods (`SubmitRecording`, `StreamUtterance`, `StartCall`, `EndCall`, `Activate`, `Stop`, `VoicePlayed`), `PhoneConnections`, `PhoneVoiceChannel` |
+| `Mobile.UI` | `Mobile/Native` contracts (`IPhoneMicrophone`, `IPhoneSpeaker`, `IPhoneCallAudio`, `IPhoneSettings`) and their browser version (`phone-audio.js`), `Mobile/Voice/PhoneRecording`, `Mobile/Settings/PhoneSettings` |
+| `Mobile` (Android) | `Platforms/Android/Audio`: `AudioRecord`, `AudioTrack`, `AudioManager` (`MODE_IN_COMMUNICATION`, `setCommunicationDevice`, otherwise speakerphone and Bluetooth SCO before Android 12), preferences |
+| `Web` | `SimulatedPhoneAudio` (simulated microphone, speaker and outputs); `/mobile?native=browser` takes the browser's real microphone |
+
+Playwright tests (`MobileTests`): a message recorded then sent gets its answer, played on the phone and not on the
+PC; "Cancel" sends nothing; the "Phone" icon starts a call that listens to the phone and answers without touching
+the screen, the outputs can be chosen, "Hang up" ends it; the "Audio source" choices are kept. Unit tests:
+`PhoneTurnTransitionsTests`, `PhoneWavTests`, `PhoneVoiceDeskTests`, `CallDeskTests`, `SpeechPlayerDeviceTests`,
+and two cases of `UtteranceListenerTests`.
+
+### Provisional choices of work item 3
+
+1. Recording stops by itself after 60 seconds; the PC refuses more than 2 minutes.
+2. A phone lost during the answer loses the voice; it is not played again on the PC.
+3. Jarvis says no greeting when it picks up: it listens at once.
+4. A message sent while Jarvis is busy is refused; the recording stays and "Send" can be tapped again.
+5. The phone waits for the end of each sentence before the PC sends the next one (the sentence's length plus
+   10 seconds at most).
+6. In the browser, the output of the call cannot be chosen (the browser does not allow it): the buttons are greyed
+   out.
+7. The call is not declared to Android yet (`ConnectionService`): it does not show on the Android Auto screen. It is
+   a following work item.
+
+### Checks on a real phone (work item 3)
+
+Nothing has run on Android. To check with Benoit: the microphone permission, a recorded message and its answer in
+the phone's speaker, the delay, a call on earpiece, speaker and Bluetooth, echo during the call, and the sound in
+the car over Bluetooth (without the Android Auto screen).
