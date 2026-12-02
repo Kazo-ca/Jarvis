@@ -191,6 +191,7 @@ public sealed partial class PhoneServer : IPhoneServer, IHostedService, IAsyncDi
         builder.Services.AddSingleton(services.GetRequiredService<IPairedPhones>());
         builder.Services.AddSingleton(services.GetRequiredService<PhonePairing>());
         builder.Services.AddSingleton(services.GetRequiredService<PhoneNoticeDesk>());
+        builder.Services.AddSingleton<IPhoneServer>(this);
         var voice = services.GetRequiredService<PhoneVoiceDesk>();
         builder.Services.AddSingleton(voice);
         if (services.GetService<ILoggerFactory>() is { } logs)

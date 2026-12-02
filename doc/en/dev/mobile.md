@@ -355,3 +355,43 @@ before the connection: one file, the PC's, then tells both sides. The time of ea
 Tests: `PhoneJournalTests`, five cases of `PhoneServerTests` (the log of the PC tells a whole try and receives the
 lines of the phone, refused pairing, refused certificate, unknown token, closed port), and Playwright: the journal
 opens from the settings and from the pairing screen. None of this has run on Android: the APK is only built by CI.
+
+## Work item 6: the app away from home (US4.11)
+
+Work item `stage4/6-away-from-home`. Decision: [ADR 0028](adr/0028-android-app-and-mobile-web-version.md), section 3
+(local network and VPN, nothing on the Internet).
+
+The PC server already accepted the VPN (`PhoneNetwork`, 100.64.0.0/10 and local IPv6), but the phone kept only the
+address it paired with: paired over Wi-Fi, it did not reach the PC through Tailscale.
+
+- `PairedPc` keeps every address of the PC (`Others`, at most 8): the rest of the QR code (the VPN after the local
+  network), the ones the PC says later, the ones typed by the user. A PC kept before this work item reads back as it
+  was.
+- `SignalRPcLink` tries the next address when one does not answer, in turn, every 3 seconds. On a PC with more than
+  one address, a lost link tries the same address 3 times before the next one; on a PC with one address nothing
+  changes (endless tries). The address that answered is tried first afterwards.
+- The snapshot of the PC carries its current addresses (`PhoneSnapshot.Addresses`): the phone keeps the ones it does
+  not know, for instance Tailscale started after the pairing. An added address does not cut the running link.
+- The settings screen of the phone has an "Addresses of the PC" section: the list, the address in use, a field to add
+  one (such as `pc.tailnet.ts.net`, HTTPS and the Jarvis port by default) and a button to remove one (never the
+  last).
+- The pinned certificate is the same on every address: an address that leads elsewhere is refused.
+- **Logs:** `Addresses of the PC, in order…`, `… does not answer; next address…`, `The PC is reached at…`,
+  `The PC said new addresses…`.
+
+Playwright tests: the page `/mobile?away=true` puts first an address where nothing answers; the phone moves to the
+next one and connects. A VPN address typed by hand is added, an invalid one refused, and the added address removed.
+
+### Provisional choices of work item 6
+
+1. Three tries on the same address before the next one, 3 seconds between two addresses.
+2. At most 8 addresses per PC; new ones go at the end.
+3. The address that answered is remembered only while the app runs (it is not saved).
+4. Nothing is set on the PC: it says its addresses by itself, the VPN ones included when the VPN runs.
+
+### Checks on a real phone (work item 6)
+
+Pair at home with Tailscale on the PC and the phone, then turn off the phone's Wi-Fi: the link comes back through
+Tailscale within seconds, and back to Wi-Fi on return. Start Tailscale after the pairing: the address shows in
+"Addresses of the PC" after the next connection. Add the MagicDNS name by hand. Look for `next address` and
+`The PC is reached at` in the phone's log.

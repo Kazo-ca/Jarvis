@@ -116,7 +116,9 @@ public sealed partial class PcPairingClient
 
             // Typed without fingerprint: the certificate seen now is the one kept (first use).
             var fingerprint = address.Scheme == Uri.UriSchemeHttps ? invitation.Fingerprint ?? pin.Seen : null;
-            await store.SaveAsync(new PairedPc(address, answer.Token, fingerprint, answer.Pc), cancellationToken).ConfigureAwait(false);
+            // The other addresses of the invitation are kept for later (US4.11): the VPN when away from home.
+            var others = invitation.Addresses.Where(other => other != address).ToArray();
+            await store.SaveAsync(new PairedPc(address, answer.Token, fingerprint, answer.Pc) { Others = others }, cancellationToken).ConfigureAwait(false);
             return PcPairingOutcome.Paired;
         }
         catch (Exception) when (pin.Refused)

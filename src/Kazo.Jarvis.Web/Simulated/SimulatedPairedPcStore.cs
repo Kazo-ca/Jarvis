@@ -22,6 +22,21 @@ public sealed class SimulatedPairedPcStore : IPairedPcStore
     /// <inheritdoc />
     public event Action? Changed;
 
+    /// <summary>An address where nothing answers, for the tests of the other addresses (US4.11).</summary>
+    public static Uri Unreachable { get; } = new("http://127.0.0.1:1");
+
+    /// <summary>
+    /// Puts an address where nothing answers before the address of this host, as a phone paired at home and now away
+    /// (US4.11), without raising <see cref="Changed"/>.
+    /// </summary>
+    public void PutUnreachableFirst()
+    {
+        if (pc is { } paired)
+        {
+            pc = paired with { Address = Unreachable, Others = [paired.Address] };
+        }
+    }
+
     /// <summary>Forgets the PC before the screen starts, without raising <see cref="Changed"/>.</summary>
     public void Unpair() => pc = null;
 

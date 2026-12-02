@@ -15,6 +15,9 @@ public interface IPcLink
     /// <summary>Whether the PC is reached (US4.12).</summary>
     PcLinkStatus Status { get; }
 
+    /// <summary>The address of the PC the link uses or tries now (US4.11), or <see langword="null"/>.</summary>
+    Uri? Address { get; }
+
     /// <summary>What the orb shows, as the PC last said.</summary>
     PhoneOrbState Orb { get; }
 
