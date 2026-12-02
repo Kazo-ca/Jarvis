@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed on 2026-12-02 (work item `stage4/adr-0030-phone-notifications`), from Benoit's answers of the same day to
+**Accepted** by Benoit on 2026-12-02 ("a", as it stands). Proposed the same day (work item `stage4/adr-0030-phone-notifications`), from Benoit's answers of the same day to
 the four questions of the work item. Points marked "provisional" are application choices he may change.
 
 - **Source:** Benoit's answers of 2026-12-02 (in French): "1. A" (interaction requests and announcements), "2. B"

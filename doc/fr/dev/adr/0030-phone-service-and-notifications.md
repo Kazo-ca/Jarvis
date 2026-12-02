@@ -2,7 +2,7 @@
 
 ## Statut
 
-Proposé le 2026-12-02 (chantier `stage4/adr-0030-phone-notifications`), d'après les réponses de Benoit du même jour
+**Accepté** par Benoit le 2026-12-02 (« a », tel quel). Proposé le même jour (chantier `stage4/adr-0030-phone-notifications`), d'après les réponses de Benoit du même jour
 aux quatre questions du chantier. Les points marqués « provisoire » sont des choix d'application qu'il peut changer.
 
 - **Source :** réponses de Benoit du 2026-12-02 : « 1. A » (les demandes d'interaction et les annonces), « 2. B »
