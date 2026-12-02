@@ -20,8 +20,10 @@ public static class AssistantStateMachine
 
         return input switch
         {
-            ActivationRequested activation => Activate(state, activation.Source),
+            ActivationRequested activation => Activate(state, activation.Source, activation.Device),
             TextSubmitted text => SubmitText(state, text),
+            RecordingSubmitted recording => SubmitRecording(state, recording),
+            StopRequested => Stop(state),
             AnnouncementSubmitted announcement => Announce(state, announcement),
             UtteranceEnded ended => InTurn(state, ended.Turn, AssistantPhase.Listening, () =>
                 Applied(state with { Phase = AssistantPhase.Thinking })),
@@ -54,14 +56,14 @@ public static class AssistantStateMachine
         };
     }
 
-    private static AssistantTransition Activate(AssistantState state, ActivationSource source)
+    private static AssistantTransition Activate(AssistantState state, ActivationSource source, string? device)
     {
         switch (state.Phase)
         {
             case AssistantPhase.Idle:
-                return Refusal(state, source) is { } refusal
+                return Refusal(state, source, device) is { } refusal
                     ? Applied(state, refusal)
-                    : StartTurn(state, TurnInput.Voice, null);
+                    : StartTurn(state, TurnInput.Voice, null, device: device);
 
             case not AssistantPhase.Idle when source == ActivationSource.Call:
                 return Ignored(state, "a call only starts listening at rest");
@@ -75,15 +77,15 @@ public static class AssistantStateMachine
             default:
                 // Interruption (US1.12): the current turn is cancelled, speech stops, a new turn starts.
                 var cancelled = new TurnCancelled(state.CurrentTurn, TurnCancelReason.Interrupted);
-                var idle = state with { Phase = AssistantPhase.Idle, CurrentTurn = TurnId.None, Announcing = false };
-                if (Refusal(idle, source) is { } refused)
+                var idle = state with { Phase = AssistantPhase.Idle, CurrentTurn = TurnId.None, Announcing = false, TurnDevice = null };
+                if (Refusal(idle, source, device) is { } refused)
                 {
                     // ADR 0005 does not cover an interruption with the microphone unusable: Jarvis still
                     // stops (the user asked for it), but cannot listen.
                     return Applied(idle, cancelled, refused);
                 }
 
-                var started = StartTurn(idle, TurnInput.Voice, null);
+                var started = StartTurn(idle, TurnInput.Voice, null, device: device);
                 return started with { Effects = [cancelled, .. started.Effects] };
         }
     }
@@ -92,6 +94,20 @@ public static class AssistantStateMachine
         state.Phase == AssistantPhase.Idle
             ? StartTurn(state, TurnInput.Text, text.Text, text.Thread)
             : Ignored(state, $"a text is only accepted when idle, not while {state.Phase}");
+
+    // ADR 0029, section 1: a recording is a spoken turn already heard; like a text, it waits for the rest.
+    private static AssistantTransition SubmitRecording(AssistantState state, RecordingSubmitted recording) =>
+        state.Phase == AssistantPhase.Idle
+            ? StartTurn(state, TurnInput.Voice, null, device: recording.Device, recording: recording.Samples)
+            : Ignored(state, $"a recording is only accepted when idle, not while {state.Phase}");
+
+    // ADR 0029, section 1: stop without listening again.
+    private static AssistantTransition Stop(AssistantState state) => state.Phase switch
+    {
+        AssistantPhase.Idle => Ignored(state, "nothing to stop at rest"),
+        AssistantPhase.Listening => Cancel(state, TurnCancelReason.ListeningCancelled),
+        _ => Cancel(state, TurnCancelReason.Interrupted),
+    };
 
     private static AssistantTransition Announce(AssistantState state, AnnouncementSubmitted announcement)
     {
@@ -112,6 +128,7 @@ public static class AssistantStateMachine
             Phase = AssistantPhase.Idle,
             CurrentTurn = TurnId.None,
             Announcing = false,
+            TurnDevice = null,
             Fault = failed.Fault,
         }));
 
@@ -122,8 +139,9 @@ public static class AssistantStateMachine
             return Ignored(state, muted ? "the microphone is already muted" : "the microphone is not muted");
         }
 
+        // ADR 0029, section 3: the mute is the PC microphone's; a turn that listens to a phone goes on.
         var changed = state with { MicrophoneMuted = muted };
-        return muted && state.Phase == AssistantPhase.Listening
+        return muted && state.Phase == AssistantPhase.Listening && state.TurnDevice is null
             ? Cancel(changed, TurnCancelReason.MicrophoneMuted)
             : Applied(changed);
     }
@@ -140,23 +158,25 @@ public static class AssistantStateMachine
             : Applied(state with { DelegatedTasks = count });
     }
 
-    private static ActivationRefused? Refusal(AssistantState state, ActivationSource source) =>
-        state.MicrophoneMuted ? new ActivationRefused(source, ActivationRefusal.MicrophoneMuted)
+    // ADR 0029, section 3: the mute and a missing microphone are the PC's; a phone listens with its own.
+    private static ActivationRefused? Refusal(AssistantState state, ActivationSource source, string? device) =>
+        device is not null ? null
+        : state.MicrophoneMuted ? new ActivationRefused(source, ActivationRefusal.MicrophoneMuted)
         : state.Fault?.Cause == FaultCause.MicrophoneMissing ? new ActivationRefused(source, ActivationRefusal.MicrophoneMissing)
         : null;
 
-    private static AssistantTransition StartTurn(AssistantState state, TurnInput input, string? text, Kazo.Jarvis.Kernel.Conversation.ThreadAddress? thread = null)
+    private static AssistantTransition StartTurn(AssistantState state, TurnInput input, string? text, Kazo.Jarvis.Kernel.Conversation.ThreadAddress? thread = null, string? device = null, float[]? recording = null)
     {
         var turn = state.LastTurn.Next();
         var phase = input == TurnInput.Voice ? AssistantPhase.Listening : AssistantPhase.Thinking;
         return Applied(
-            state with { Phase = phase, CurrentTurn = turn, LastTurn = turn, Announcing = input == TurnInput.Announcement },
-            new TurnStarted(turn, input, text) { Thread = thread });
+            state with { Phase = phase, CurrentTurn = turn, LastTurn = turn, Announcing = input == TurnInput.Announcement, TurnDevice = device },
+            new TurnStarted(turn, input, text) { Thread = thread, Device = device, Recording = recording });
     }
 
     private static AssistantTransition Cancel(AssistantState state, TurnCancelReason reason) =>
         Applied(
-            state with { Phase = AssistantPhase.Idle, CurrentTurn = TurnId.None, Announcing = false },
+            state with { Phase = AssistantPhase.Idle, CurrentTurn = TurnId.None, Announcing = false, TurnDevice = null },
             new TurnCancelled(state.CurrentTurn, reason));
 
     /// <summary>
@@ -164,7 +184,7 @@ public static class AssistantStateMachine
     /// said proves neither the microphone nor the model: it leaves the fault as it is (ADR 0024, section 1).
     /// </summary>
     private static AssistantTransition Succeed(AssistantState state) =>
-        Applied(state with { Phase = AssistantPhase.Idle, CurrentTurn = TurnId.None, Announcing = false, Fault = state.Announcing ? state.Fault : null });
+        Applied(state with { Phase = AssistantPhase.Idle, CurrentTurn = TurnId.None, Announcing = false, TurnDevice = null, Fault = state.Announcing ? state.Fault : null });
 
     /// <summary>
     /// Applies <paramref name="apply"/> only for the current turn, and, when <paramref name="phase"/> is

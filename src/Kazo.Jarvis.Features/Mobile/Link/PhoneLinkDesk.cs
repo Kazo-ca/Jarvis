@@ -12,7 +12,7 @@ namespace Kazo.Jarvis.Features.Mobile.Link;
 /// <c>Kazo.Jarvis.Mobile.Server</c> only carries what this desk gives and takes, because a library that depends on
 /// ASP.NET Core cannot be loaded by the phone, which references <c>Features</c> for its display components.
 /// </summary>
-public sealed class PhoneLinkDesk : IEventHandler<AssistantStateChanged>, IEventHandler<TurnAnswered>
+public sealed class PhoneLinkDesk : IEventHandler<AssistantStateChanged>, IEventHandler<TurnAnswered>, IEventHandler<CallStateChanged>
 {
     /// <summary>How many answered exchanges are kept for a phone that connects.</summary>
     public const int KeptExchanges = 20;
@@ -22,6 +22,7 @@ public sealed class PhoneLinkDesk : IEventHandler<AssistantStateChanged>, IEvent
     private readonly Lock gate = new();
     private readonly Queue<PhoneExchange> exchanges = new();
     private PhoneOrbState? orb;
+    private CallStateChanged call = new(false, null);
 
     /// <summary>Creates the desk.</summary>
     /// <param name="bus">Where the phone's requests go.</param>
@@ -38,13 +39,29 @@ public sealed class PhoneLinkDesk : IEventHandler<AssistantStateChanged>, IEvent
     /// <summary>Raised when a turn is answered.</summary>
     public event Func<PhoneExchange, Task>? Answered;
 
-    /// <summary>The orb now and the recent exchanges, for a phone that connects.</summary>
-    /// <returns>The snapshot.</returns>
-    public PhoneSnapshot Snapshot()
+    /// <summary>Raised when the call starts or ends (ADR 0029, section 4; US5.7). Each phone is told how it sees it (<see cref="CallFor"/>).</summary>
+    public event Func<Task>? CallChanged;
+
+    /// <summary>The call as <paramref name="phone"/> sees it.</summary>
+    /// <param name="phone">The name of the phone.</param>
+    /// <returns>Whether a call goes on, and whether on this phone.</returns>
+    public PhoneCallState CallFor(string? phone)
     {
         lock (gate)
         {
-            return new(orb ?? PhoneOrbState.Of(state.Current), exchanges.ToArray());
+            return new(call.Active, call.Active && phone is not null && string.Equals(call.Device, phone, StringComparison.Ordinal));
+        }
+    }
+
+    /// <summary>The orb now, the recent exchanges and the call, for a phone that connects.</summary>
+    /// <param name="phone">The name of the phone, to tell whether the call is on it.</param>
+    /// <returns>The snapshot.</returns>
+    public PhoneSnapshot Snapshot(string? phone = null)
+    {
+        var callState = CallFor(phone);
+        lock (gate)
+        {
+            return new(orb ?? PhoneOrbState.Of(state.Current), exchanges.ToArray()) { Call = callState };
         }
     }
 
@@ -104,6 +121,21 @@ public sealed class PhoneLinkDesk : IEventHandler<AssistantStateChanged>, IEvent
         if (Answered is { } answered)
         {
             await answered(exchange).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask HandleAsync(CallStateChanged message, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        lock (gate)
+        {
+            call = message;
+        }
+
+        if (CallChanged is { } changed)
+        {
+            await changed().ConfigureAwait(false);
         }
     }
 }

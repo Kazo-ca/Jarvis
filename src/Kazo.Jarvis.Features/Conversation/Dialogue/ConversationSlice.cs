@@ -38,6 +38,12 @@ public static class ConversationSlice
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<TurnCancelled>, CallListener>(Listener));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<AssistantStateChanged>, CallListener>(Listener));
 
+        // The call asked and told through the kernel (ADR 0029, section 4): the phone link slice uses it.
+        services.TryAddSingleton<CallDesk>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<Kazo.Jarvis.Kernel.Messages.Conversation.CallStartRequested>, CallDesk>(CallDeskOf));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<Kazo.Jarvis.Kernel.Messages.Conversation.CallEndRequested>, CallDesk>(CallDeskOf));
+        services.AddHostedService(CallDeskOf);
+
         services.TryAddSingleton<ConversationEngine>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<TurnStarted>, ConversationEngine>(Engine));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<UtteranceEnded>, ConversationEngine>(Engine));
@@ -66,4 +72,6 @@ public static class ConversationSlice
     private static CallListener Listener(IServiceProvider provider) => provider.GetRequiredService<CallListener>();
 
     private static AnnouncementDesk Desk(IServiceProvider provider) => provider.GetRequiredService<AnnouncementDesk>();
+
+    private static CallDesk CallDeskOf(IServiceProvider services) => services.GetRequiredService<CallDesk>();
 }

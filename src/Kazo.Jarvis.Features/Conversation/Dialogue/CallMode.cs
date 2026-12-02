@@ -33,6 +33,7 @@ public sealed class CallMode
     private string? agent;
     private string? project;
     private int silences;
+    private string? device;
 
     /// <summary>Raised after the call started, ended or changed hands; on any thread.</summary>
     public event Action? Changed;
@@ -73,6 +74,21 @@ public sealed class CallMode
         }
     }
 
+    /// <summary>
+    /// The paired phone the call listens to and speaks on (ADR 0029, section 4), or <see langword="null"/> for the PC
+    /// and when no call goes on.
+    /// </summary>
+    public string? Device
+    {
+        get
+        {
+            lock (gate)
+            {
+                return active ? device : null;
+            }
+        }
+    }
+
     /// <summary>Whether Jarvis still listens by itself after a spoken turn: not after <see cref="MostSilences"/> silences in a row.</summary>
     public bool Listens
     {
@@ -100,8 +116,9 @@ public sealed class CallMode
     public static bool IsGoodbye(string? request) => Goodbyes.Contains(Plain(request), StringComparer.Ordinal);
 
     /// <summary>Starts a call; nothing changes when one goes on.</summary>
+    /// <param name="from">The paired phone that calls (ADR 0029, section 4), or <see langword="null"/> for the PC.</param>
     /// <returns>Whether it started now.</returns>
-    public bool Start()
+    public bool Start(string? from = null)
     {
         lock (gate)
         {
@@ -110,7 +127,7 @@ public sealed class CallMode
                 return false;
             }
 
-            (active, agent, project, silences) = (true, null, null, 0);
+            (active, agent, project, silences, device) = (true, null, null, 0, from);
         }
 
         Changed?.Invoke();
@@ -128,7 +145,7 @@ public sealed class CallMode
                 return false;
             }
 
-            (active, agent, project, silences) = (false, null, null, 0);
+            (active, agent, project, silences, device) = (false, null, null, 0, null);
         }
 
         Changed?.Invoke();

@@ -13,14 +13,20 @@ public sealed class PhoneLinkHub : Hub
 {
     private readonly PhoneLinkDesk desk;
     private readonly IPairedPhones phones;
+    private readonly PhoneVoiceDesk voice;
+    private readonly PhoneConnections connections;
 
     /// <summary>Creates the hub for one call.</summary>
     /// <param name="desk">The PC side of the link.</param>
     /// <param name="phones">The phones allowed.</param>
-    public PhoneLinkHub(PhoneLinkDesk desk, IPairedPhones phones)
+    /// <param name="voice">The PC side of the phone voice (ADR 0029).</param>
+    /// <param name="connections">The connections of each phone.</param>
+    public PhoneLinkHub(PhoneLinkDesk desk, IPairedPhones phones, PhoneVoiceDesk voice, PhoneConnections connections)
     {
         this.desk = desk;
         this.phones = phones;
+        this.voice = voice;
+        this.connections = connections;
     }
 
     /// <inheritdoc />
@@ -34,7 +40,20 @@ public sealed class PhoneLinkHub : Hub
         }
 
         Context.Items[nameof(IPairedPhones)] = phone;
+        connections.Add(Context.ConnectionId, phone);
+        voice.Connected(phone);
         await base.OnConnectedAsync().ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        if (connections.Remove(Context.ConnectionId) is { } phone)
+        {
+            voice.Disconnected(phone);
+        }
+
+        await base.OnDisconnectedAsync(exception).ConfigureAwait(false);
     }
 
     /// <summary>The orb now and the recent exchanges.</summary>
@@ -42,8 +61,7 @@ public sealed class PhoneLinkHub : Hub
     [HubMethodName(PhoneLinkContract.GetSnapshot)]
     public PhoneSnapshot GetSnapshot()
     {
-        EnsurePaired();
-        return desk.Snapshot();
+        return desk.Snapshot(Phone);
     }
 
     /// <summary>A text typed on the phone.</summary>
@@ -54,6 +72,63 @@ public sealed class PhoneLinkHub : Hub
     {
         EnsurePaired();
         return await desk.SubmitTextAsync(text, Context.ConnectionAborted).ConfigureAwait(false);
+    }
+
+    /// <summary>A recording sent with "Send" (ADR 0029, section 1): a WAV file in blocks.</summary>
+    /// <param name="file">The blocks of the file.</param>
+    /// <returns>Whether the PC took it.</returns>
+    [HubMethodName(PhoneLinkContract.SubmitRecording)]
+    public Task<bool> SubmitRecording(IAsyncEnumerable<byte[]> file) =>
+        voice.SubmitRecordingAsync(Phone, file, Context.ConnectionAborted);
+
+    /// <summary>Stop Jarvis (ADR 0029, section 1).</summary>
+    /// <returns>When it is asked.</returns>
+    [HubMethodName(PhoneLinkContract.Stop)]
+    public async Task Stop()
+    {
+        EnsurePaired();
+        await voice.StopAsync(Context.ConnectionAborted).ConfigureAwait(false);
+    }
+
+    /// <summary>Start the live call on this phone (ADR 0029, section 4).</summary>
+    /// <returns>When it is asked.</returns>
+    [HubMethodName(PhoneLinkContract.StartCall)]
+    public async Task StartCall() => await voice.StartCallAsync(Phone, Context.ConnectionAborted).ConfigureAwait(false);
+
+    /// <summary>Hang up (ADR 0029, section 4).</summary>
+    /// <returns>When it is asked.</returns>
+    [HubMethodName(PhoneLinkContract.EndCall)]
+    public async Task EndCall()
+    {
+        EnsurePaired();
+        await voice.EndCallAsync(Context.ConnectionAborted).ConfigureAwait(false);
+    }
+
+    /// <summary>The orb was tapped during the call (ADR 0029, section 2).</summary>
+    /// <returns>Whether the PC took it.</returns>
+    [HubMethodName(PhoneLinkContract.Activate)]
+    public async Task<bool> Activate()
+    {
+        await voice.ActivateAsync(Phone, Context.ConnectionAborted).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>The live sound of a turn that listens to this phone (ADR 0029, section 2).</summary>
+    /// <param name="turn">The turn number.</param>
+    /// <param name="blocks">Signed 16-bit PCM, 16 kHz, mono.</param>
+    /// <returns>When the stream ends.</returns>
+    [HubMethodName(PhoneLinkContract.StreamUtterance)]
+    public Task StreamUtterance(long turn, IAsyncEnumerable<byte[]> blocks) =>
+        voice.AcceptUtteranceAsync(Phone, turn, blocks, Context.ConnectionAborted);
+
+    /// <summary>The name of this paired phone; throws for an unknown one.</summary>
+    private string Phone
+    {
+        get
+        {
+            EnsurePaired();
+            return (string)Context.Items[nameof(IPairedPhones)]!;
+        }
     }
 
     // WebSocket carries the token in the query; the other transports in the Authorization header.
