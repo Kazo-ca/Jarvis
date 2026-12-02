@@ -284,6 +284,44 @@ public sealed class MobileTests : PageTest
         await Phone.Locator("[data-phone-send]").ClickAsync();
     }
 
+    [Test]
+    public async Task Away_from_home_the_phone_tries_the_next_address_of_the_PC()
+    {
+        // US4.11: the first address (the local network) does not answer; the second one (the VPN) does.
+        await Page.GotoAsync(WebHost.BaseAddress + "mobile?away=true");
+        await Expect(Phone).ToHaveAttributeAsync("data-link-status", "Connected", new() { Timeout = 20_000 });
+
+        await Phone.Locator("[data-phone-settings-open]").ClickAsync();
+        var addresses = Page.Locator("[data-phone-addresses]");
+        await Expect(addresses.Locator("[data-phone-address]")).ToHaveCountAsync(2);
+        await Expect(addresses.Locator("[data-phone-address='http://127.0.0.1:1/']")).ToHaveAttributeAsync("data-in-use", "false");
+        await Expect(addresses.Locator("[data-in-use='true']")).ToHaveCountAsync(1);
+    }
+
+    [Test]
+    public async Task An_address_of_the_VPN_is_added_by_hand_and_removed()
+    {
+        await Phone.Locator("[data-phone-settings-open]").ClickAsync();
+        var addresses = Page.Locator("[data-phone-addresses]");
+        await Expect(addresses.Locator("[data-phone-address]")).ToHaveCountAsync(1);
+        await Expect(addresses.Locator("[data-phone-address-remove]")).ToHaveCountAsync(0);
+
+        await addresses.Locator("[data-phone-address-new]").FillAsync("pas une adresse://");
+        await addresses.Locator("[data-phone-address-add]").ClickAsync();
+        await Expect(addresses.Locator("[data-phone-address-problem]")).ToBeVisibleAsync();
+
+        await addresses.Locator("[data-phone-address-new]").FillAsync("pc.tailnet.ts.net");
+        await addresses.Locator("[data-phone-address-add]").ClickAsync();
+        var added = addresses.Locator("[data-phone-address='https://pc.tailnet.ts.net:47822/']");
+        await Expect(added).ToHaveCountAsync(1);
+        await Expect(addresses.Locator("[data-phone-address-problem]")).ToHaveCountAsync(0);
+
+        // The link stays on the address that answers.
+        await Expect(Phone).ToHaveAttributeAsync("data-link-status", "Connected");
+        await added.Locator("[data-phone-address-remove]").ClickAsync();
+        await Expect(addresses.Locator("[data-phone-address]")).ToHaveCountAsync(1);
+    }
+
     private async Task<IPage> OpenPcAsync()
     {
         var pc = await Context.NewPageAsync();

@@ -208,6 +208,12 @@ public sealed record PhoneSnapshot(PhoneOrbState Orb, IReadOnlyList<PhoneExchang
 
     /// <summary>The request waiting for the user, shown in the app's screen (ADR 0030, section 5), or <see langword="null"/>.</summary>
     public PhoneNotice? OpenRequest { get; init; }
+
+    /// <summary>
+    /// The addresses the PC listens on now, local network first, then VPN (US4.11): the phone adds the ones it does not
+    /// know yet, such as a VPN started after the pairing.
+    /// </summary>
+    public IReadOnlyList<Uri> Addresses { get; init; } = [];
 }
 
 /// <summary>The kind of a notification of the phone (ADR 0030, section 2), one Android channel each.</summary>

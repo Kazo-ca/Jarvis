@@ -20,4 +20,12 @@
   <data name="Notifications_On" xml:space="preserve"><value>Activées : les demandes d'accord et les annonces du PC arrivent écran éteint.</value></data>
   <data name="Notifications_PermissionDenied" xml:space="preserve"><value>Désactivées sur ce téléphone : les demandes du PC n'apparaissent que dans l'appli ouverte. Activez-les dans les paramètres d'Android, sous Applications, Jarvis, Notifications.</value></data>
   <data name="Notifications_NotSupported" xml:space="preserve"><value>Cet écran ne reçoit pas de notification : les demandes du PC s'affichent ici, tant qu'il est ouvert.</value></data>
+  <data name="Addresses" xml:space="preserve"><value>Adresses du PC</value></data>
+  <data name="AddressesHint" xml:space="preserve"><value>Essayées tour à tour quand l'une ne répond pas : le réseau local à la maison, le VPN (comme Tailscale) au loin. Le PC ajoute lui-même ses nouvelles adresses.</value></data>
+  <data name="AddressInUse" xml:space="preserve"><value>utilisée</value></data>
+  <data name="AddressRemove" xml:space="preserve"><value>Retirer {0}</value></data>
+  <data name="AddressNew" xml:space="preserve"><value>Nouvelle adresse</value></data>
+  <data name="AddressPlaceholder" xml:space="preserve"><value>Adresse du PC sur le VPN, comme pc.tailnet.ts.net</value></data>
+  <data name="AddressAdd" xml:space="preserve"><value>Ajouter</value></data>
+  <data name="AddressNotAnAddress" xml:space="preserve"><value>Ce n'est pas une adresse.</value></data>
 </root>

@@ -20,4 +20,12 @@
   <data name="Notifications_On" xml:space="preserve"><value>On: the approval requests and the announcements of the PC arrive with the screen off.</value></data>
   <data name="Notifications_PermissionDenied" xml:space="preserve"><value>Turned off on this phone: the requests of the PC show only in the open app. Turn them on in the settings of Android, under Apps, Jarvis, Notifications.</value></data>
   <data name="Notifications_NotSupported" xml:space="preserve"><value>This screen gets no notification: the requests of the PC show here, while it is open.</value></data>
+  <data name="Addresses" xml:space="preserve"><value>Addresses of the PC</value></data>
+  <data name="AddressesHint" xml:space="preserve"><value>Tried in turn when one does not answer: the local network at home, the VPN (such as Tailscale) away. The PC adds its new addresses by itself.</value></data>
+  <data name="AddressInUse" xml:space="preserve"><value>in use</value></data>
+  <data name="AddressRemove" xml:space="preserve"><value>Remove {0}</value></data>
+  <data name="AddressNew" xml:space="preserve"><value>New address</value></data>
+  <data name="AddressPlaceholder" xml:space="preserve"><value>Address of the PC on the VPN, such as pc.tailnet.ts.net</value></data>
+  <data name="AddressAdd" xml:space="preserve"><value>Add</value></data>
+  <data name="AddressNotAnAddress" xml:space="preserve"><value>This is not an address.</value></data>
 </root>

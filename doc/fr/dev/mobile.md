@@ -368,3 +368,44 @@ Tests : `PhoneJournalTests`, cinq cas de `PhoneServerTests` (le journal du PC ra
 lignes du téléphone, jumelage refusé, certificat refusé, jeton inconnu, port fermé), et Playwright : le journal
 s'ouvre depuis les paramètres et depuis l'écran de jumelage. Rien de tout cela n'a tourné sur Android : l'APK est
 seulement construit par la CI.
+
+## Chantier 6 : l'appli hors de la maison (US4.11)
+
+Chantier `stage4/6-away-from-home`. Décision : [ADR 0028](adr/0028-android-app-and-mobile-web-version.md), section 3
+(réseau local et VPN, rien sur Internet).
+
+Le serveur du PC acceptait déjà le VPN (`PhoneNetwork`, 100.64.0.0/10 et IPv6 locales), mais le téléphone ne gardait
+que l'adresse avec laquelle il s'était jumelé : jumelé en Wi-Fi, il ne joignait pas le PC par Tailscale.
+
+- `PairedPc` garde toutes les adresses du PC (`Others`, au plus 8) : le reste du code QR (le VPN après le réseau
+  local), celles que le PC dit plus tard, celles tapées par l'utilisateur. Un PC gardé avant ce chantier se relit
+  tel quel.
+- `SignalRPcLink` essaie l'adresse suivante quand l'une ne répond pas, tour à tour, toutes les 3 secondes. Sur un PC
+  à plusieurs adresses, un lien perdu réessaie 3 fois la même adresse avant de passer à la suivante ; sur un PC à
+  une seule adresse, rien ne change (essais sans fin). L'adresse qui a répondu est essayée en premier ensuite.
+- L'instantané du PC porte ses adresses du moment (`PhoneSnapshot.Addresses`) : le téléphone garde celles qu'il ne
+  connaît pas, par exemple Tailscale démarré après le jumelage. Une adresse ajoutée ne coupe pas le lien en cours.
+- L'écran des paramètres du téléphone a une section « Adresses du PC » : la liste, l'adresse utilisée, un champ pour
+  en ajouter une (comme `pc.tailnet.ts.net`, en HTTPS et sur le port de Jarvis par défaut) et un bouton pour en
+  retirer une (jamais la dernière).
+- Le certificat épinglé reste le même sur toutes les adresses : une adresse qui mène ailleurs est refusée.
+- **Journaux :** `Addresses of the PC, in order…`, `… does not answer; next address…`, `The PC is reached at…`,
+  `The PC said new addresses…`.
+
+Tests Playwright : la page `/mobile?away=true` met d'abord une adresse où rien ne répond ; le téléphone passe à la
+suivante et se connecte. Une adresse VPN tapée à la main s'ajoute, une adresse invalide est refusée, et l'adresse
+ajoutée se retire.
+
+### Choix provisoires du chantier 6
+
+1. Trois essais sur la même adresse avant la suivante, 3 secondes entre deux adresses.
+2. Au plus 8 adresses par PC ; les nouvelles vont à la fin.
+3. L'adresse qui a répondu n'est retenue que tant que l'appli tourne (elle n'est pas enregistrée).
+4. Rien ne se règle sur le PC : il dit ses adresses tout seul, celles du VPN comprises quand le VPN tourne.
+
+### Vérifications sur un vrai téléphone (chantier 6)
+
+Jumeler à la maison avec Tailscale actif sur le PC et le téléphone, puis couper le Wi-Fi du téléphone : le lien
+revient par Tailscale en quelques secondes, et revient au Wi-Fi au retour. Démarrer Tailscale après le jumelage :
+l'adresse apparaît dans « Adresses du PC » après la connexion suivante. Ajouter le nom MagicDNS à la main. Chercher
+`next address` et `The PC is reached at` dans le journal du téléphone.

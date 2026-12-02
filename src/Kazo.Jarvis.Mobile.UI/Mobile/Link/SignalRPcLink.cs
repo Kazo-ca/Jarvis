@@ -47,6 +47,8 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     private string? lastFailure;
     private int failures;
     private PhoneNotice? openRequest;
+    private PairedPc? paired;
+    private Uri? preferred;
 
     /// <summary>Creates the link; nothing is sent before <see cref="StartAsync"/>.</summary>
     /// <param name="store">The PC the phone is paired with.</param>
@@ -91,6 +93,9 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
 
     /// <inheritdoc />
     public PcLinkStatus Status { get; private set; } = PcLinkStatus.Stopped;
+
+    /// <inheritdoc />
+    public Uri? Address => current?.Address;
 
     /// <inheritdoc />
     public PhoneOrbState Orb { get; private set; } = PhoneOrbState.Initial;
@@ -435,8 +440,19 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
         await turn.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            var read = await store.ReadAsync(cancellationToken).ConfigureAwait(false);
+
+            // The same PC with other addresses (one learned or typed, US4.11): the running link stays if its address is
+            // still there; the next attempts take the new list.
+            if (read is not null && current is { } running && running.Pc.Token == read.Token && read.Addresses.Contains(running.Address))
+            {
+                paired = read;
+                LogAddresses(string.Join(", ", read.Addresses), running.Address);
+                return;
+            }
+
             await DropAsync().ConfigureAwait(false);
-            if (await store.ReadAsync(cancellationToken).ConfigureAwait(false) is not { } pc)
+            if (read is not { } pc)
             {
                 PhoneNotice? dropped;
                 lock (gate)
@@ -459,9 +475,17 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
             }
 
             (lastFailure, failures) = (null, 0);
-            var pin = new PinnedCertificate(pc.Fingerprint);
-            LogReaching(pc.Name, pc.Address, pc.Fingerprint is null ? "none (plain HTTP, or kept at first use)" : pc.Fingerprint);
-            attempt = current = new Attempt(Build(pc, pin), CancellationTokenSource.CreateLinkedTokenSource(stopping.Token), pin);
+            paired = pc;
+
+            // The address that answered last is tried first; otherwise the order of the pairing (local network, then VPN).
+            var address = preferred is { } known && pc.Addresses.Contains(known) ? known : pc.Address;
+            LogReaching(pc.Name, address, pc.Fingerprint is null ? "none (plain HTTP, or kept at first use)" : pc.Fingerprint);
+            if (pc.Addresses.Count > 1)
+            {
+                LogAddresses(string.Join(", ", pc.Addresses), address);
+            }
+
+            attempt = current = NewAttempt(pc, address);
             SetStatus(PcLinkStatus.Connecting);
         }
         finally
@@ -472,11 +496,17 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
         await TryConnectAsync(attempt, cancellationToken).ConfigureAwait(false);
     }
 
-    private HubConnection Build(PairedPc pc, PinnedCertificate pin)
+    private Attempt NewAttempt(PairedPc pc, Uri address)
     {
-        var https = pc.Address.Scheme == Uri.UriSchemeHttps;
+        var pin = new PinnedCertificate(pc.Fingerprint);
+        return new Attempt(Build(pc, address, pin), CancellationTokenSource.CreateLinkedTokenSource(stopping.Token), pin, pc, address);
+    }
+
+    private HubConnection Build(PairedPc pc, Uri address, PinnedCertificate pin)
+    {
+        var https = address.Scheme == Uri.UriSchemeHttps;
         var connection = new HubConnectionBuilder()
-            .WithUrl(new Uri(pc.Address, PhoneLinkContract.HubPath), (HttpConnectionOptions http) =>
+            .WithUrl(new Uri(address, PhoneLinkContract.HubPath), (HttpConnectionOptions http) =>
             {
                 http.AccessTokenProvider = () => Task.FromResult<string?>(pc.Token);
                 if (https)
@@ -484,7 +514,7 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
                     Pin(http, pin);
                 }
             })
-            .WithAutomaticReconnect(new ForeverRetry())
+            .WithAutomaticReconnect(new LinkRetry(pc.Addresses.Count > 1))
             .Build();
 
         connection.On<PhoneOrbState>(PhoneLinkContract.OrbChanged, orb =>
@@ -593,7 +623,12 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
             try
             {
                 await Task.Delay(RetryDelay, time, token).ConfigureAwait(false);
-                if (attempt.Connection.State == HubConnectionState.Disconnected)
+                if (await NextAddressAsync(attempt, token).ConfigureAwait(false) is { } next)
+                {
+                    // The failed attempt and its token are gone: the next one has its own.
+                    await TryConnectAsync(next, next.Stop.Token).ConfigureAwait(false);
+                }
+                else if (attempt.Connection.State == HubConnectionState.Disconnected)
                 {
                     await TryConnectAsync(attempt, token).ConfigureAwait(false);
                 }
@@ -604,6 +639,54 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
             }
         });
         return Task.CompletedTask;
+    }
+
+    // US4.11: a PC with more than one address is tried on the next one, in turn, after each failure (the local network
+    // at home, the VPN away). The certificate is the same on every address: the pin holds.
+    private async Task<Attempt?> NextAddressAsync(Attempt failed, CancellationToken cancellationToken)
+    {
+        if (paired is not { } pc || pc.Token != failed.Pc.Token || pc.Addresses.Count < 2)
+        {
+            return null;
+        }
+
+        await turn.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (current != failed)
+            {
+                return null;
+            }
+
+            var addresses = pc.Addresses;
+            var index = addresses.ToList().IndexOf(failed.Address);
+            var address = addresses[(index + 1) % addresses.Count];
+            await DropAsync().ConfigureAwait(false);
+            LogNextAddress(failed.Address, address, addresses.Count);
+            var next = current = NewAttempt(pc, address);
+            return next;
+        }
+        finally
+        {
+            turn.Release();
+        }
+    }
+
+    // The PC says its addresses now (US4.11): the ones the phone does not know are kept, so a VPN started after the
+    // pairing is tried when the local network is gone.
+    private async Task LearnAddressesAsync(Attempt attempt, IReadOnlyList<Uri>? said)
+    {
+        if (said is null || said.Count == 0 || paired is not { } pc || pc.Token != attempt.Pc.Token)
+        {
+            return;
+        }
+
+        var more = pc.With(said);
+        if (!ReferenceEquals(more, pc))
+        {
+            LogLearned(string.Join(", ", said.Where(address => !pc.Addresses.Contains(address))));
+            await store.SaveAsync(more, stopping.Token).ConfigureAwait(false);
+        }
     }
 
     private async Task RefreshAsync(Attempt attempt, CancellationToken cancellationToken)
@@ -636,7 +719,14 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
         LogConnected(attempt.Connection.ConnectionId, attempt.Pin.Describe(), snapshot.Exchanges.Count, failures);
         LogNoticesReady(snapshot.OpenRequest is not null);
         (lastFailure, failures) = (null, 0);
+        if (preferred != attempt.Address)
+        {
+            preferred = attempt.Address;
+            LogAddressInUse(attempt.Address);
+        }
+
         Changed?.Invoke();
+        _ = GuardAsync(PhoneLinkContract.GetSnapshot, () => LearnAddressesAsync(attempt, snapshot.Addresses));
         _ = GuardAsync(PhoneLinkContract.ReportLog, () => ReportJournalAsync(attempt));
     }
 
@@ -838,6 +928,18 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     [LoggerMessage(Level = LogLevel.Information, Message = "Reaching the PC « {Name} » at {Address}; pinned certificate SHA-256: {Fingerprint}.")]
     private partial void LogReaching(string name, Uri address, string fingerprint);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "Addresses of the PC, in order: {Addresses}; trying {Address}.")]
+    private partial void LogAddresses(string addresses, Uri address);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Failed} does not answer; next address: {Next} (of {Count}).")]
+    private partial void LogNextAddress(Uri failed, Uri next, int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The PC is reached at {Address}; it is tried first from now on.")]
+    private partial void LogAddressInUse(Uri address);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The PC said new addresses, kept for later: {Addresses}.")]
+    private partial void LogLearned(string addresses);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "The PC is reached (link {Connection}); {Certificate}; {Exchanges} exchange(s) received; {Failures} failed attempt(s) before.")]
     private partial void LogConnected(string? connection, string certificate, int exchanges, int failures);
 
@@ -884,8 +986,12 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     private static readonly TimeSpan JournalStep = TimeSpan.FromSeconds(2);
 
     /// <summary>The connection to one paired PC, what stops its retries, and the check of its certificate.</summary>
-    private sealed class Attempt(HubConnection connection, CancellationTokenSource stop, PinnedCertificate pin)
+    private sealed class Attempt(HubConnection connection, CancellationTokenSource stop, PinnedCertificate pin, PairedPc pc, Uri address)
     {
+        public PairedPc Pc { get; } = pc;
+
+        public Uri Address { get; } = address;
+
         /// <summary>The number of the last line of the journal the PC received over this connection.</summary>
         public long Reported;
 
@@ -899,10 +1005,17 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
         public PinnedCertificate Pin { get; } = pin;
     }
 
-    /// <summary>Tries again every few seconds, forever: the phone waits for its PC (US4.12).</summary>
-    private sealed class ForeverRetry : IRetryPolicy
+    /// <summary>
+    /// Tries again every few seconds: forever on a PC with one address (US4.12); a few times on a PC with more, before
+    /// the link closes and the next address is tried (US4.11).
+    /// </summary>
+    private sealed class LinkRetry(bool otherAddresses) : IRetryPolicy
     {
+        /// <summary>The tries on the same address before the next one.</summary>
+        private const int SameAddressTries = 3;
+
         public TimeSpan? NextRetryDelay(RetryContext retryContext) =>
-            retryContext.PreviousRetryCount == 0 ? TimeSpan.Zero : RetryDelay;
+            otherAddresses && retryContext.PreviousRetryCount >= SameAddressTries ? null
+            : retryContext.PreviousRetryCount == 0 ? TimeSpan.Zero : RetryDelay;
     }
 }
