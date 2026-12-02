@@ -2,15 +2,18 @@
 
 ## Statut
 
-Proposé le 2026-12-02 (chantier `stage4/adr-0029-phone-voice`), d'après les réponses de Benoit du même jour.
-Deux précisions lui sont posées (format de l'enregistrement, section 3 ; lancement de l'appel, section 4) ; l'ADR
-est écrit sur les recommandations en attendant. Les points marqués « provisoire » sont des choix d'application
-qu'il peut changer.
+Proposé le 2026-12-02 (chantier `stage4/adr-0029-phone-voice`), d'après les réponses de Benoit du même jour aux
+quatre questions du chantier et à deux précisions (format de l'enregistrement, section 3 ; mode appel, section 4).
+Les points marqués « provisoire » sont des choix d'application qu'il peut changer.
 
 - **Source :** réponses de Benoit du 2026-12-02 aux quatre questions du chantier : « Si on est pas en mode appel,
   on appuie ; ça commence à enregistrer. Ensuite on a un bouton `envoyer` et un bouton `annuler` et ça envoie le
   fichier mp3 au serveur. Pour le reste je suis d'accord avec tes recommandations. N'oublie pas le mode `Appel en
-  direct`. » Récits US4.5 et US4.10 ; cœur d'US5.1 et US5.2 du
+  direct`. » Puis, aux précisions : « 1. A » (WAV) et « Une icône `Téléphone` nous fait passer dans un mode d'appel.
+  Avec les mêmes options que l'application native du téléphone (haut-parleur, combiné & Bluetooth). Il est
+  important ici d'utiliser le mode de communication télécommunication pour être compatible Android Auto et autres
+  périphériques de communication. On doit pouvoir le choisir dans les paramètres de l'application dans la section
+  source audio. » Récits US4.5 et US4.10 ; cœur d'US5.1 et US5.2 du
   [document de conception](../plans/design.md#étape-4--application-mobile-android).
 - **Complète :** [ADR 0005](0005-assistant-state-machine-and-orb-contract.md) (deux entrées et une source
   d'activation de plus, le tour sait d'où vient la voix) ; [ADR 0025](0025-task-agents-and-their-memories.md),
@@ -18,8 +21,8 @@ qu'il peut changer.
   section 3 (format de la voix rendue au téléphone) et section 5 (premiers contrats natifs).
 - **Ne décide pas :** l'écoute permanente (US4.9, attend l'essai E10) ; le mot d'éveil sur le téléphone ; ce
   qui reste de l'étape 5 : Jarvis qui appelle le téléphone (US5.3 à US5.5), le NIP pendant un appel (US5.6), le
-  journal des appels (US5.8), écouteur et Bluetooth, écran éteint (US5.2) ; la compression hors du réseau local
-  (US4.11).
+  journal des appels (US5.8), écran éteint (US5.2) ; l'affichage de l'appel sur l'écran d'Android Auto (section 4) ;
+  la compression hors du réseau local (US4.11).
 
 ## Contexte
 
@@ -60,17 +63,29 @@ appel en direct, où la conversation continue sans toucher l'écran à chaque ph
 
 ### 3. Le format de l'enregistrement : WAV
 
-- Recommandé, en attente de la réponse de Benoit : un fichier **WAV**, PCM 16 bits signé, 16 kHz, mono :
+- Un fichier **WAV** (réponse de Benoit), PCM 16 bits signé, 16 kHz, mono :
   environ 32 Ko par seconde, rien à encoder sur le téléphone ni à décoder sur le PC, le format de Whisper et de
   l'appel en direct.
 - Ni Android ni les navigateurs n'ont d'encodeur MP3 intégré. Le MP3 demanderait un encodeur ajouté à
   l'application et à la page web, et un décodeur sur le PC. La compression se décide avec l'usage par VPN (US4.11).
 - Le PC refuse un fichier qui n'est pas ce WAV, ou plus long que 2 minutes (provisoire).
 
-### 4. Lancer et finir l'appel
+### 4. Le mode appel
 
-- Recommandé, en attente de la réponse de Benoit : un bouton **« Appel en direct »** sur l'écran du téléphone lance
-  l'appel ; Jarvis écoute aussitôt. Un bouton **« Raccrocher »** le termine, comme « au revoir ».
+- Une icône **« Téléphone »** sur l'écran du téléphone fait passer en mode appel ; Jarvis écoute aussitôt. Un
+  bouton **« Raccrocher »** le termine, comme « au revoir ».
+- Pendant l'appel, l'écran donne les mêmes choix de sortie que l'application Téléphone d'Android :
+  **haut-parleur**, **combiné** et **Bluetooth** (grisé quand aucun appareil Bluetooth n'est relié).
+- Sur Android, l'appel utilise le **mode audio de télécommunication** (`MODE_IN_COMMUNICATION`, micro
+  `VOICE_COMMUNICATION` avec l'annulation d'écho du téléphone, sortie `USAGE_VOICE_COMMUNICATION`) : le son passe
+  par le combiné, le haut-parleur ou le Bluetooth comme un appel, ce qui le rend compatible avec la voiture et les
+  autres périphériques de communication. Hors appel, le message enregistré et sa réponse restent en mode média.
+- Les paramètres de l'application ont une section **« Source audio »** : le mode audio de l'appel
+  (télécommunication par défaut, ou média) et la sortie de départ de l'appel (combiné par défaut, haut-parleur ou
+  Bluetooth quand il est relié).
+- **Provisoire :** l'affichage de Jarvis comme un appel sur l'écran d'Android Auto demande en plus de déclarer
+  l'appel à Android (service d'appel autogéré, `ConnectionService`). Ce sera un chantier suivant, vérifié dans la
+  voiture de Benoit.
 - Un appel lancé depuis le téléphone écoute et parle sur ce téléphone, d'un tour à l'autre. Un appel lancé sur le
   PC (bouton « Appeler » de la fenêtre de conversation) reste sur le PC.
 - Le téléphone montre si un appel est en cours (US5.7), qu'il vienne de lui ou du PC.
@@ -135,9 +150,11 @@ Deux contrats dans `Mobile.UI` (`Mobile/Native/`), selon l'ADR 0028, section 5 :
 | --- | --- | --- | --- |
 | `IPhoneMicrophone` | `AudioRecord`, 16 kHz mono, permission `RECORD_AUDIO` demandée au premier toucher | `getUserMedia` et Web Audio, ramené à 16 kHz | Un son fixe ; le détecteur simulé dit quand il « parle » |
 | `IPhoneSpeaker` | `AudioTrack` | Web Audio (`AudioContext`) | Compte ce qui est « joué », pour les tests |
+| `IPhoneCallAudio` | `AudioManager` : mode de télécommunication, choix de la sortie (`setCommunicationDevice`, sinon haut-parleur et Bluetooth SCO avant Android 12) | Indisponible : le navigateur ne choisit pas la sortie | Garde la sortie choisie, pour les tests |
+| `IPhoneSettings` | Préférences Android | Mémoire de la page | Mémoire |
 
 - Le même micro sert à l'enregistrement et à l'appel : il donne des blocs PCM 16 kHz ; le téléphone en fait un
-  WAV ou les envoie en direct.
+  WAV ou les envoie en direct. En mode appel, l'Android ouvre le micro et la sortie en télécommunication.
 - Chaque contrat dit s'il est disponible et pourquoi pas. Micro indisponible (permission refusée, navigateur sans
   `getUserMedia`, page en HTTP hors `localhost`) : l'orbe reste visible, le toucher et l'appel sont grisés et la
   raison s'affiche sous l'orbe.

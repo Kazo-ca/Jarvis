@@ -2,13 +2,16 @@
 
 ## Status
 
-Proposed on 2026-12-02 (work item `stage4/adr-0029-phone-voice`), from Benoit's answers of the same day. Two
-follow-up questions are asked to him (format of the recording, section 3; starting the call, section 4); the ADR
-is written on the recommendations meanwhile. Points marked "provisional" are application choices he may change.
+Proposed on 2026-12-02 (work item `stage4/adr-0029-phone-voice`), from Benoit's answers of the same day to the
+four questions of the work item and to two follow-ups (format of the recording, section 3; call mode, section 4).
+Points marked "provisional" are application choices he may change.
 
 - **Source:** Benoit's answers of 2026-12-02 to the four questions of the work item (in French): outside call
   mode, tapping starts recording; then a `send` button and a `cancel` button, and the mp3 file is sent to the
-  server; for the rest he agrees with the recommendations; "don't forget the `Live call` mode". Stories US4.5 and
+  server; for the rest he agrees with the recommendations; "don't forget the `Live call` mode". Then, to the
+  follow-ups: "1. A" (WAV), and a `Phone` icon switches to a call mode, with the same options as the phone's native
+  app (speaker, earpiece and Bluetooth); it is important to use the telecommunication mode so that Android Auto and
+  other communication devices work; it must be choosable in the app's settings, in the audio source section. Stories US4.5 and
   US4.10; core of US5.1 and US5.2 of the [design document](../plans/design.md).
 - **Completes:** [ADR 0005](0005-assistant-state-machine-and-orb-contract.md) (two inputs and one activation
   source more, the turn knows where the voice comes from); [ADR 0025](0025-task-agents-and-their-memories.md),
@@ -16,7 +19,8 @@ is written on the recommendations meanwhile. Points marked "provisional" are app
   section 3 (format of the voice sent back to the phone) and section 5 (first native contracts).
 - **Does not decide:** always-on listening (US4.9, waits for spike E10); the wake word on the phone; what is left
   of stage 5: Jarvis calling the phone (US5.3 to US5.5), the PIN during a call (US5.6), the call log (US5.8),
-  earpiece and Bluetooth, screen off (US5.2); compression outside the local network (US4.11).
+  screen off (US5.2); showing the call on the Android Auto screen (section 4); compression outside the local
+  network (US4.11).
 
 ## Context
 
@@ -57,16 +61,26 @@ the conversation goes on without touching the screen at each sentence.
 
 ### 3. The format of the recording: WAV
 
-- Recommended, waiting for Benoit's answer: a **WAV** file, signed 16-bit PCM, 16 kHz, mono: about 32 KB per
+- A **WAV** file (Benoit's answer), signed 16-bit PCM, 16 kHz, mono: about 32 KB per
   second, nothing to encode on the phone nor to decode on the PC, the format of Whisper and of the live call.
 - Neither Android nor browsers have a built-in MP3 encoder. MP3 would need an encoder added to the app and to the
   web page, and a decoder on the PC. Compression is decided with use over VPN (US4.11).
 - The PC refuses a file that is not this WAV, or longer than 2 minutes (provisional).
 
-### 4. Starting and ending the call
+### 4. The call mode
 
-- Recommended, waiting for Benoit's answer: a **"Live call"** button on the phone screen starts the call; Jarvis
-  listens at once. A **"Hang up"** button ends it, like "goodbye".
+- A **"Phone"** icon on the phone screen switches to call mode; Jarvis listens at once. A **"Hang up"** button ends
+  it, like "goodbye".
+- During the call, the screen offers the same outputs as Android's Phone app: **speaker**, **earpiece** and
+  **Bluetooth** (greyed out when no Bluetooth device is connected).
+- On Android, the call uses the **telecommunication audio mode** (`MODE_IN_COMMUNICATION`, `VOICE_COMMUNICATION`
+  microphone with the phone's echo cancellation, `USAGE_VOICE_COMMUNICATION` output): the sound goes through the
+  earpiece, the speaker or Bluetooth like a call, which makes it work with the car and other communication devices.
+  Outside a call, the recorded message and its answer stay in media mode.
+- The app's settings have an **"Audio source"** section: the audio mode of the call (telecommunication by default,
+  or media) and the output the call starts on (earpiece by default, speaker, or Bluetooth when connected).
+- **Provisional:** showing Jarvis as a call on the Android Auto screen also needs the call declared to Android
+  (self-managed call service, `ConnectionService`). It will be a following work item, checked in Benoit's car.
 - A call started from the phone listens and speaks on that phone, from one turn to the next. A call started on
   the PC ("Call" button of the conversation window) stays on the PC.
 - The phone shows whether a call is going on (US5.7), whether it comes from it or from the PC.
@@ -131,9 +145,11 @@ Two contracts in `Mobile.UI` (`Mobile/Native/`), following ADR 0028, section 5:
 | --- | --- | --- | --- |
 | `IPhoneMicrophone` | `AudioRecord`, 16 kHz mono, `RECORD_AUDIO` permission asked on the first tap | `getUserMedia` and Web Audio, brought down to 16 kHz | A fixed sound; the simulated detector says when it "speaks" |
 | `IPhoneSpeaker` | `AudioTrack` | Web Audio (`AudioContext`) | Counts what is "played", for the tests |
+| `IPhoneCallAudio` | `AudioManager`: telecommunication mode, output choice (`setCommunicationDevice`, otherwise speakerphone and Bluetooth SCO before Android 12) | Unavailable: the browser does not choose the output | Keeps the chosen output, for the tests |
+| `IPhoneSettings` | Android preferences | Memory of the page | Memory |
 
 - The same microphone serves recording and calls: it gives 16 kHz PCM blocks; the phone makes a WAV of them or
-  sends them live.
+  sends them live. In call mode, Android opens the microphone and the output in telecommunication mode.
 - Each contract says whether it is available and why not. Microphone unavailable (permission refused, browser
   without `getUserMedia`, page over HTTP outside `localhost`): the orb stays visible, tapping and calling are greyed
   out and the reason shows under the orb.
