@@ -1,0 +1,95 @@
+@using Kazo.Jarvis.Mobile.UI.Mobile.Diagnostics
+@using Microsoft.Extensions.Logging
+@implements IDisposable
+@inject PhoneJournal Journal
+@inject IJournalSharing Sharing
+@inject IPcLink Link
+@inject IPairedPcStore PairedPc
+@inject IStringLocalizer<PhoneJournalScreen> T
+
+@* The technical log of the phone, for a test that goes wrong: the state of the link, the PC it tries to reach, and the
+   last lines, newest first. "Share" hands the whole log to another app (mail, files); in the web version it is read
+   here. Shown by PhoneApp above the screen in place, so that a call or a recording goes on underneath. *@
+<section class="journal" data-phone-journal>
+    <header class="journal-header">
+        <button type="button" class="journal-button" data-phone-journal-back @onclick="Close">@T["Back"]</button>
+        <h1 class="journal-title">@T["Title"]</h1>
+    </header>
+
+    <dl class="journal-facts">
+        <dt>@T["Link"]</dt>
+        <dd data-phone-journal-link>@Link.Status</dd>
+        <dt>@T["Pc"]</dt>
+        <dd data-phone-journal-pc>@(pc is null ? T["NoPc"] : $"{pc.Name} · {pc.Address}")</dd>
+        @if (pc?.Fingerprint is { } fingerprint)
+        {
+            <dt>@T["Certificate"]</dt>
+            <dd class="journal-fingerprint">@fingerprint</dd>
+        }
+    </dl>
+
+    <div class="journal-actions">
+        <button type="button" class="journal-button" data-phone-journal-share disabled="@(!Sharing.Availability.IsAvailable)" @onclick="ShareAsync">@T["Share"]</button>
+        <button type="button" class="journal-button" data-phone-journal-clear @onclick="Journal.Clear">@T["Clear"]</button>
+    </div>
+    @if (!Sharing.Availability.IsAvailable)
+    {
+        <p class="journal-note" data-phone-journal-share-unavailable>@T["ShareUnavailable"]</p>
+    }
+
+    <ol class="journal-lines" data-phone-journal-lines>
+        @foreach (var entry in Shown())
+        {
+            <li class="journal-line journal-line-@entry.Level.ToString().ToLowerInvariant()" data-phone-journal-line="@entry.Level">@entry.Text</li>
+        }
+    </ol>
+</section>
+
+@code {
+    private const int MostShown = 300;
+
+    private PairedPc? pc;
+    private int refreshing;
+
+    /// <summary>Called when the user goes back.</summary>
+    [Parameter]
+    public EventCallback Closed { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        Journal.Changed += OnChanged;
+        Link.Changed += OnChanged;
+        pc = await PairedPc.ReadAsync();
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        Journal.Changed -= OnChanged;
+        Link.Changed -= OnChanged;
+    }
+
+    private IEnumerable<PhoneJournalEntry> Shown() => Journal.Entries().Reverse().Take(MostShown);
+
+    private Task ShareAsync() => Sharing.ShareAsync(Journal.Export());
+
+    private Task Close() => Closed.InvokeAsync();
+
+    // A burst of lines draws the screen once.
+    private void OnChanged()
+    {
+        if (Interlocked.Exchange(ref refreshing, 1) == 1)
+        {
+            return;
+        }
+
+        _ = InvokeAsync(async () =>
+        {
+            await Task.Delay(250);
+            Interlocked.Exchange(ref refreshing, 0);
+            pc = await PairedPc.ReadAsync();
+            StateHasChanged();
+        });
+    }
+}

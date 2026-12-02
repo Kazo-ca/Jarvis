@@ -41,6 +41,21 @@ public static class PhoneNetwork
         return IsPrivate(address) || IsVpn(address);
     }
 
+    /// <summary>
+    /// An address as the log shows it: a server that listens on IPv4 and IPv6 at once sees an IPv4 caller as
+    /// <c>::ffff:192.168.1.20</c>, written here <c>192.168.1.20</c>, the way the user knows it.
+    /// </summary>
+    /// <param name="address">The remote address.</param>
+    /// <returns>The address, or <c>?</c> when there is none.</returns>
+    public static string Shown(IPAddress? address) =>
+        address is null ? "?" : (address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address).ToString();
+
+    /// <summary>An end point as the log shows it (see <see cref="Shown(IPAddress?)"/>).</summary>
+    /// <param name="remote">The remote end point.</param>
+    /// <returns>The address and the port, or <c>?</c> when there is none.</returns>
+    public static string Shown(EndPoint? remote) =>
+        remote is IPEndPoint ip ? $"{Shown(ip.Address)}:{ip.Port}" : remote?.ToString() ?? "?";
+
     /// <summary>The addresses of this PC a phone can use, local network first, then VPN.</summary>
     /// <param name="port">The port of the server.</param>
     /// <param name="scheme">The scheme, <c>https</c> on the PC.</param>

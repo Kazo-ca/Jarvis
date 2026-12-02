@@ -58,6 +58,24 @@ public sealed class PhonePairingTests : PageTest
     }
 
     [Test]
+    public async Task A_pairing_that_fails_can_be_read_in_the_journal_of_the_phone()
+    {
+        await EnsureOpenAsync(true);
+        await Pairing.Locator("[data-pairing-address]").FillAsync(WebHost.BaseAddress.ToString());
+        await Pairing.Locator("[data-pairing-code]").FillAsync("000000");
+        await Pairing.Locator("[data-pairing-submit]").ClickAsync();
+        await Expect(Pairing.Locator("[data-pairing-problem]")).ToBeVisibleAsync();
+
+        await Pairing.Locator("[data-phone-journal-open]").ClickAsync();
+
+        var journal = phone.Locator("[data-phone-journal]");
+        await Expect(journal.Locator("[data-phone-journal-line]").Filter(new() { HasText = "Pairing starts." }).First).ToBeVisibleAsync();
+        await Expect(journal.Locator("[data-phone-journal-line]").Filter(new() { HasText = "WrongCode" }).First).ToBeVisibleAsync();
+        await journal.Locator("[data-phone-journal-back]").ClickAsync();
+        await Expect(Pairing.Locator("[data-pairing-submit]")).ToBeVisibleAsync();
+    }
+
+    [Test]
     public async Task The_PC_cannot_pair_a_phone_while_its_server_is_closed()
     {
         await EnsureOpenAsync(false);

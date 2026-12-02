@@ -3,6 +3,8 @@ using System.Text;
 using Kazo.Jarvis.Kernel.PhoneLink;
 using Kazo.Jarvis.Kernel.Secrets;
 using Kazo.Jarvis.Kernel.Settings;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Kazo.Jarvis.Features.Mobile.Pairing;
 
@@ -11,7 +13,7 @@ namespace Kazo.Jarvis.Features.Mobile.Pairing;
 /// is compared by its fingerprint in constant time; the token itself is never kept on the PC. The last connection is
 /// written at most once an hour, so a phone that reconnects often does not rewrite <c>config.json</c>.
 /// </summary>
-public sealed class PhoneRegistry : IPairedPhones
+public sealed partial class PhoneRegistry : IPairedPhones
 {
     /// <summary>How often the last connection of a phone is written.</summary>
     public static readonly TimeSpan SeenStep = TimeSpan.FromHours(1);
@@ -21,6 +23,7 @@ public sealed class PhoneRegistry : IPairedPhones
     private readonly ISettingsStore settings;
     private readonly ISecretVault vault;
     private readonly TimeProvider time;
+    private readonly ILogger logger;
     private readonly SemaphoreSlim turn = new(1, 1);
     private Dictionary<string, byte[]>? fingerprints;
 
@@ -28,8 +31,10 @@ public sealed class PhoneRegistry : IPairedPhones
     /// <param name="settings">Where the names and dates are.</param>
     /// <param name="vault">Where the fingerprints of the tokens are.</param>
     /// <param name="time">The clock of the dates.</param>
-    public PhoneRegistry(ISettingsStore settings, ISecretVault vault, TimeProvider time)
+    /// <param name="logger">Logs the phones added and revoked, and a damaged entry; never a token.</param>
+    public PhoneRegistry(ISettingsStore settings, ISecretVault vault, TimeProvider time, ILogger<PhoneRegistry>? logger = null)
     {
+        this.logger = logger ?? NullLogger<PhoneRegistry>.Instance;
         this.settings = settings;
         this.vault = vault;
         this.time = time;
@@ -98,6 +103,7 @@ public sealed class PhoneRegistry : IPairedPhones
             turn.Release();
         }
 
+        LogAdded(name.Trim(), id);
         Changed?.Invoke();
         return token;
     }
@@ -126,6 +132,7 @@ public sealed class PhoneRegistry : IPairedPhones
             turn.Release();
         }
 
+        LogRevoked(id, known ? "its links are closed" : "it was not in the list");
         Revoked?.Invoke(id);
         Changed?.Invoke();
         return known;
@@ -167,7 +174,12 @@ public sealed class PhoneRegistry : IPairedPhones
                 catch (FormatException)
                 {
                     // A damaged entry opens nothing; the phone pairs again.
+                    LogDamaged(phone.Name, phone.Id);
                 }
+            }
+            else
+            {
+                LogDamaged(phone.Name, phone.Id);
             }
         }
 
@@ -196,4 +208,13 @@ public sealed class PhoneRegistry : IPairedPhones
 
         Changed?.Invoke();
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Phone « {Name} » ({Phone}) added to the paired phones.")]
+    private partial void LogAdded(string name, string phone);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Phone {Phone} revoked: {Outcome}.")]
+    private partial void LogRevoked(string phone, string outcome);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The vault has no readable token fingerprint for phone « {Name} » ({Phone}): it is refused until it is paired again.")]
+    private partial void LogDamaged(string name, string phone);
 }

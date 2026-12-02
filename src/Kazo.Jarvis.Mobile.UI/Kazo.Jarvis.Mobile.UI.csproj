@@ -3,8 +3,8 @@
   <!--
     The phone (ADR 0028, section 1): its slices, Mobile/<Area>/<Slice>/, shown by the MAUI host on Android and by the
     Web test host under /mobile (later perhaps served by the PC, section 4). No platform dependency: nothing here may
-    assume the MAUI host. Mobile/Link (the only way to the PC) and Mobile/Native (the native functions, one contract
-    each) are the small kernel of the phone; the slices depend on them, never on each other. Display components of
+    assume the MAUI host. Mobile/Link (the only way to the PC), Mobile/Native (the native functions, one contract
+    each) and Mobile/Diagnostics (the journal every slice logs to) are the small kernel of the phone; the slices depend on them, never on each other. Display components of
     Features may be used; wired views never (checked by the architecture tests).
   -->
   <PropertyGroup>

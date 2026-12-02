@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using Kazo.Jarvis.Kernel.PhoneLink;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Kazo.Jarvis.Features.Mobile.Pairing;
 
@@ -8,7 +10,7 @@ namespace Kazo.Jarvis.Features.Mobile.Pairing;
 /// <see cref="Validity"/>, shown in the code QR. The code opens one pairing, and dies after <see cref="MostAttempts"/>
 /// wrong tries, so that it cannot be guessed. One code at a time.
 /// </summary>
-public sealed class PhonePairing
+public sealed partial class PhonePairing
 {
     /// <summary>The number of digits of the code.</summary>
     public const int CodeLength = 6;
@@ -21,6 +23,7 @@ public sealed class PhonePairing
 
     private readonly PhoneRegistry phones;
     private readonly TimeProvider time;
+    private readonly ILogger logger;
     private readonly Lock gate = new();
     private PairingCode? current;
     private int attempts;
@@ -28,8 +31,10 @@ public sealed class PhonePairing
     /// <summary>Creates the pairing.</summary>
     /// <param name="phones">Where a paired phone goes.</param>
     /// <param name="time">The clock of the validity.</param>
-    public PhonePairing(PhoneRegistry phones, TimeProvider time)
+    /// <param name="logger">Logs each code drawn and each attempt; never the code nor a token.</param>
+    public PhonePairing(PhoneRegistry phones, TimeProvider time, ILogger<PhonePairing>? logger = null)
     {
+        this.logger = logger ?? NullLogger<PhonePairing>.Instance;
         this.phones = phones;
         this.time = time;
     }
@@ -66,6 +71,7 @@ public sealed class PhonePairing
             attempts = 0;
         }
 
+        LogStarted(code.Until.ToLocalTime());
         Changed?.Invoke();
         return code;
     }
@@ -78,6 +84,7 @@ public sealed class PhonePairing
             current = null;
         }
 
+        LogCancelled();
         Changed?.Invoke();
     }
 
@@ -89,13 +96,17 @@ public sealed class PhonePairing
     {
         if (request is null || string.IsNullOrWhiteSpace(request.Code) || string.IsNullOrWhiteSpace(request.Phone))
         {
+            LogRefused("?", "the request has no code or no phone name");
             return PairingOutcome.Refused(PairingRefusal.Incomplete);
         }
 
+        var asking = Shown(request.Phone);
         lock (gate)
         {
+            var expired = current is { } last && time.GetUtcNow() >= last.Until;
             if (Current is not { } code)
             {
+                LogRefused(asking, expired ? "the code expired" : "no code is in force (none drawn, already used, or dead after too many wrong tries)");
                 return PairingOutcome.Refused(PairingRefusal.NoCode);
             }
 
@@ -107,6 +118,7 @@ public sealed class PhonePairing
                     current = null;
                 }
 
+                LogRefused(asking, $"wrong code, try {attempts} of {MostAttempts}{(current is null ? "; the code is dead" : string.Empty)}");
                 return PairingOutcome.Refused(PairingRefusal.WrongCode);
             }
 
@@ -116,9 +128,29 @@ public sealed class PhonePairing
 
         var name = request.Phone.Trim();
         var token = await phones.AddAsync(name.Length > 60 ? name[..60] : name, cancellationToken: cancellationToken).ConfigureAwait(false);
+        LogPaired(asking);
         Changed?.Invoke();
         return new PairingOutcome(token, null);
     }
+
+    // The name comes from a caller that is not paired yet: short and on one line in the log.
+    private static string Shown(string phone)
+    {
+        var name = phone.Trim();
+        return new string([.. (name.Length > 60 ? name[..60] : name).Where(letter => !char.IsControl(letter))]);
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "A pairing code was drawn, valid until {Until:HH:mm:ss}.")]
+    private partial void LogStarted(DateTimeOffset until);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The pairing code was cancelled.")]
+    private partial void LogCancelled();
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The pairing of « {Phone} » was refused: {Reason}.")]
+    private partial void LogRefused(string phone, string reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The phone « {Phone} » is paired.")]
+    private partial void LogPaired(string phone);
 
 }
 

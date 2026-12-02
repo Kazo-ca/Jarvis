@@ -25,3 +25,4 @@ Run the script against a host that was just started: the host keeps its tasks an
 | [phone.png](phone.png) | The phone in a browser (`/mobile`, ADR 0028): orb of the PC, a typed text and its answer |
 | [phones-settings.png](phones-settings.png) | "Phones" page of the settings: the server open, the QR code and the one-time code of the pairing |
 | [phone-pairing.png](phone-pairing.png) | The pairing screen of the phone in a browser (`/mobile?paired=false`): scan greyed in the web version |
+| [phone-journal.png](phone-journal.png) | The diagnostic log of the phone in a browser: the state of the link, the PC, and what the phone noted, newest first |

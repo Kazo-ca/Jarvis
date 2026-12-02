@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Title" xml:space="preserve"><value>Journal de diagnostic</value></data>
+  <data name="Back" xml:space="preserve"><value>Retour</value></data>
+  <data name="Link" xml:space="preserve"><value>Lien</value></data>
+  <data name="Pc" xml:space="preserve"><value>PC</value></data>
+  <data name="NoPc" xml:space="preserve"><value>Aucun jumelé</value></data>
+  <data name="Certificate" xml:space="preserve"><value>Certificat</value></data>
+  <data name="Share" xml:space="preserve"><value>Partager</value></data>
+  <data name="Clear" xml:space="preserve"><value>Effacer</value></data>
+  <data name="ShareUnavailable" xml:space="preserve"><value>Le partage n'est pas offert dans la version web : lisez les lignes ici.</value></data>
+</root>

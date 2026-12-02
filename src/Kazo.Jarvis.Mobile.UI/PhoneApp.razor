@@ -1,7 +1,10 @@
 @using Kazo.Jarvis.Mobile.UI.Mobile.Home
 @using Kazo.Jarvis.Mobile.UI.Mobile.Pairing
+@using Kazo.Jarvis.Mobile.UI.Mobile.Diagnostics
+@using Kazo.Jarvis.Mobile.UI.Mobile.Journal
 @implements IDisposable
 @inject IPcLink Link
+@inject PhoneJournalDoor JournalDoor
 
 @* The root of the phone screen, shown by the MAUI host and by the Web host on /mobile: the pairing screen while no PC
    is paired (US4.2), the home screen once one is. It starts the link; the link follows a PC paired or forgotten. *@
@@ -14,9 +17,19 @@ else
     <PhoneHome />
 }
 
+@* The journal shows above the screen in place, which stays alive: a call or a recording goes on underneath. *@
+@if (showJournal)
+{
+    <PhoneJournalScreen Closed="() => showJournal = false" />
+}
+
 @code {
     /// <inheritdoc />
-    protected override void OnInitialized() => Link.Changed += OnChanged;
+    protected override void OnInitialized()
+    {
+        Link.Changed += OnChanged;
+        JournalDoor.Asked += OnJournalAsked;
+    }
 
     /// <inheritdoc />
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -28,7 +41,19 @@ else
     }
 
     /// <inheritdoc />
-    public void Dispose() => Link.Changed -= OnChanged;
+    public void Dispose()
+    {
+        Link.Changed -= OnChanged;
+        JournalDoor.Asked -= OnJournalAsked;
+    }
+
+    private bool showJournal;
+
+    private void OnJournalAsked() => _ = InvokeAsync(() =>
+    {
+        showJournal = true;
+        StateHasChanged();
+    });
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
 }

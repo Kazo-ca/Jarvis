@@ -4,6 +4,7 @@ using Kazo.Jarvis.Web.Components;
 using Kazo.Jarvis.Web.Simulated;
 using Kazo.Jarvis.Mobile.Server;
 using Kazo.Jarvis.Mobile.UI;
+using Kazo.Jarvis.Mobile.UI.Mobile.Diagnostics;
 using Kazo.Jarvis.Mobile.UI.Mobile.Native;
 using Kazo.Jarvis.Mobile.UI.Mobile.Native.Browser;
 using Microsoft.AspNetCore.Components;
@@ -38,6 +39,11 @@ builder.Services.AddScoped<IPhoneCallAudio>(provider => UsesBrowser(provider) ? 
 // The phone's notifications (ADR 0030, section 6): simulated, shown as test hooks by /mobile.
 builder.Services.AddScoped<IPhoneNotifications>(provider => UsesBrowser(provider) ? new BrowserNotifications() : new SimulatedPhoneNotifications());
 builder.Services.AddJarvisMobileUi();
+
+// The journal of the phone (its screen, and its lines sent to the PC): this host also runs the PC, so only what the
+// phone slices log goes in.
+builder.Services.AddSingleton<ILoggerProvider>(provider =>
+    new PhoneJournalLoggerProvider(provider.GetRequiredService<PhoneJournal>(), LogLevel.Information, "Kazo.Jarvis.Mobile.UI"));
 builder.Services.AddScoped<SimulatedPairedPcStore>();
 builder.Services.AddScoped<IPairedPcStore>(provider => provider.GetRequiredService<SimulatedPairedPcStore>());
 builder.Services.AddSingleton<IDeviceName, SimulatedDeviceName>();

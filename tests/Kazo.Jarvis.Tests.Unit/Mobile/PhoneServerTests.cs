@@ -9,12 +9,14 @@ using Kazo.Jarvis.Kernel.Messaging;
 using Kazo.Jarvis.Kernel.PhoneLink;
 using Kazo.Jarvis.Kernel.Settings;
 using Kazo.Jarvis.Mobile.Server;
+using Kazo.Jarvis.Mobile.UI.Mobile.Diagnostics;
 using Kazo.Jarvis.Mobile.UI.Mobile.Link;
 using Kazo.Jarvis.Mobile.UI.Mobile.Native;
 using Kazo.Jarvis.Mobile.UI.Mobile.Pairing;
 using Kazo.Jarvis.Tests.Unit.Adapters;
 using Kazo.Jarvis.Tests.Unit.Adapters.Secrets;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Kazo.Jarvis.Tests.Unit.Mobile;
@@ -33,6 +35,8 @@ public sealed class PhoneServerTests
     private FakeVault vault = null!;
     private ServiceProvider services = null!;
     private PhoneServer server = null!;
+    private CapturedLogs logs = null!;
+    private ILoggerFactory factory = null!;
     private int port;
 
     [SetUp]
@@ -41,7 +45,11 @@ public sealed class PhoneServerTests
         folder = new TemporaryFolder();
         settings = new JsonFileSettingsStore(folder.Paths, [], TimeProvider.System);
         vault = new FakeVault();
+        logs = new CapturedLogs();
+        factory = logs.Factory();
         services = new ServiceCollection()
+            .AddSingleton(factory)
+            .AddSingleton(typeof(ILogger<>), typeof(Logger<>))
             .AddSingleton(settings)
             .AddSingleton<Kazo.Jarvis.Kernel.Secrets.ISecretVault>(vault)
             .AddSingleton(TimeProvider.System)
@@ -55,7 +63,7 @@ public sealed class PhoneServerTests
             .AddSingleton<PhonePairing>()
             .BuildServiceProvider();
         port = FreePort();
-        server = new PhoneServer(services, settings, vault, NullLogger<PhoneServer>.Instance, port);
+        server = new PhoneServer(services, settings, vault, factory.CreateLogger<PhoneServer>(), port);
     }
 
     [TearDown]
@@ -63,6 +71,8 @@ public sealed class PhoneServerTests
     {
         await server.DisposeAsync();
         await services.DisposeAsync();
+        factory.Dispose();
+        logs.Dispose();
         folder.Dispose();
     }
 
@@ -204,6 +214,103 @@ public sealed class PhoneServerTests
     }
 
     [Test]
+    public async Task The_log_of_the_PC_tells_a_whole_try_and_the_phone_adds_its_own_lines()
+    {
+        await OpenAsync();
+        var code = services.GetRequiredService<PhonePairing>().Start();
+        var store = new MemoryStore();
+        var journal = new PhoneJournal();
+        using var phoneLogs = LoggerFactory.Create(builder => builder.AddProvider(new PhoneJournalLoggerProvider(journal)));
+        var client = new PcPairingClient(store, new Named("Pixel"), phoneLogs.CreateLogger<PcPairingClient>());
+
+        Assert.That(await client.PairAsync(new PairingInvitation([Local], code.Digits, server.Status.Fingerprint)), Is.EqualTo(PcPairingOutcome.Paired));
+        await using var link = new SignalRPcLink(store, TimeProvider.System, phoneLogs.CreateLogger<SignalRPcLink>(), new NoMicrophone(), new NoSpeaker(), journal: journal);
+        await link.StartAsync();
+        await WaitUntilAsync(() => link.Status == PcLinkStatus.Connected);
+        await WaitUntilAsync(() => logs.Text.Contains("[phone Pixel]", StringComparison.Ordinal) && logs.Text.Contains("The PC is reached", StringComparison.Ordinal));
+
+        // The PC side: the server, each connection and its TLS, the pairing, the link.
+        var pc = logs.Text;
+        Assert.That(pc, Does.Contain("The phone server listens on port " + port).And.Contain(server.Status.Fingerprint));
+        Assert.That(pc, Does.Contain("A new certificate was made for the phone server"));
+        Assert.That(pc, Does.Match(@"Connection \S+ from 127\.0\.0\.1:\d+"));
+        Assert.That(pc, Does.Contain("TLS done"));
+        Assert.That(pc, Does.Contain("A pairing code was drawn"));
+        Assert.That(pc, Does.Contain("The phone « Pixel » is paired."));
+        Assert.That(pc, Does.Contain("POST /phone-pair -> 200 for 127.0.0.1"));
+        Assert.That(pc, Does.Match("Phone « Pixel » \\(\\w+\\) connected: link \\S+ from 127\\.0\\.0\\.1 over WebSockets"));
+
+        // The phone side, in its journal and, sent over the link, in the log of the PC.
+        var phone = journal.Export();
+        Assert.That(phone, Does.Contain("Pairing starts.").And.Contain("answered the pairing with HTTP 200"));
+        Assert.That(phone, Does.Contain("Reaching the PC").And.Contain("is the pinned one"));
+        Assert.That(pc, Does.Contain("[phone Pixel]").And.Contain("Reaching the PC"));
+
+        // Neither side ever writes the code or the token.
+        Assert.That(pc + phone, Does.Not.Contain(code.Digits).And.Not.Contain(store.Pc!.Token));
+    }
+
+    [Test]
+    public async Task A_refused_pairing_says_why_in_the_log_of_the_PC()
+    {
+        await OpenAsync();
+        var code = services.GetRequiredService<PhonePairing>().Start();
+        var client = new PcPairingClient(new MemoryStore(), new Named("Pixel"), NullLogger<PcPairingClient>.Instance);
+
+        await client.PairAsync(new PairingInvitation([Local], code.Digits == "000000" ? "111111" : "000000", server.Status.Fingerprint));
+
+        Assert.That(logs.Text, Does.Contain("The pairing of « Pixel » was refused: wrong code, try 1 of 5"));
+        Assert.That(logs.Text, Does.Contain("POST /phone-pair -> 403"));
+        Assert.That(logs.Text, Does.Not.Contain(code.Digits));
+    }
+
+    [Test]
+    public async Task A_phone_that_refuses_the_certificate_leaves_a_line_on_both_sides()
+    {
+        await OpenAsync();
+        var token = await services.GetRequiredService<PhoneRegistry>().AddAsync("Pixel");
+        var store = new MemoryStore { Pc = new PairedPc(Local, token, new string('A', 64), "PC") };
+        var journal = new PhoneJournal();
+        using var phoneLogs = LoggerFactory.Create(builder => builder.AddProvider(new PhoneJournalLoggerProvider(journal)));
+
+        await using var link = new SignalRPcLink(store, TimeProvider.System, phoneLogs.CreateLogger<SignalRPcLink>(), new NoMicrophone(), new NoSpeaker(), journal: journal);
+        await link.StartAsync();
+        await WaitUntilAsync(() => link.Status == PcLinkStatus.Unreachable);
+        await WaitUntilAsync(() => logs.Text.Contains("closed after TLS without asking anything", StringComparison.Ordinal) || logs.Text.Contains("ended before TLS was done", StringComparison.Ordinal));
+
+        Assert.That(journal.Export(), Does.Contain("certificate REFUSED").And.Contain(server.Status.Fingerprint).And.Contain("pair again"));
+    }
+
+    [Test]
+    public async Task A_revoked_phone_is_told_apart_in_the_log_of_the_PC()
+    {
+        await OpenAsync();
+        var store = new MemoryStore { Pc = new PairedPc(Local, "a-token-the-PC-never-gave", server.Status.Fingerprint, "PC") };
+
+        await using var link = new SignalRPcLink(store, TimeProvider.System, NullLogger<SignalRPcLink>.Instance, new NoMicrophone(), new NoSpeaker());
+        await link.StartAsync();
+
+        await WaitUntilAsync(() => logs.Text.Contains("was refused: its token is unknown", StringComparison.Ordinal));
+        Assert.That(logs.Text, Does.Not.Contain("a-token-the-PC-never-gave"));
+    }
+
+    [Test]
+    public async Task A_phone_that_reaches_nothing_names_the_likely_cause_once()
+    {
+        // Nothing listens: the server is closed.
+        var store = new MemoryStore { Pc = new PairedPc(Local, "token", null, "PC") };
+        var journal = new PhoneJournal();
+        using var phoneLogs = LoggerFactory.Create(builder => builder.AddProvider(new PhoneJournalLoggerProvider(journal)));
+
+        await using var link = new SignalRPcLink(store, TimeProvider.System, phoneLogs.CreateLogger<SignalRPcLink>(), new NoMicrophone(), new NoSpeaker(), journal: journal);
+        await link.StartAsync();
+        await WaitUntilAsync(() => link.Status == PcLinkStatus.Unreachable);
+
+        var text = journal.Export();
+        Assert.That(text, Does.Contain("The PC was not reached (attempt 1)").And.Contain("nothing listens on this port"));
+    }
+
+    [Test]
     public async Task A_port_already_taken_is_told_and_does_not_throw()
     {
         using var taken = new TcpListener(IPAddress.Any, port);
@@ -232,6 +339,15 @@ public sealed class PhoneServerTests
     public void Only_the_local_network_the_VPN_and_this_PC_may_call(string address, bool allowed)
     {
         Assert.That(PhoneNetwork.IsAllowed(IPAddress.Parse(address)), Is.EqualTo(allowed));
+    }
+
+    [TestCase("::ffff:192.168.1.20", "192.168.1.20")]
+    [TestCase("192.168.1.20", "192.168.1.20")]
+    [TestCase("fe80::1", "fe80::1")]
+    public void The_log_shows_a_caller_the_way_the_user_knows_its_address(string address, string shown)
+    {
+        Assert.That(PhoneNetwork.Shown(IPAddress.Parse(address)), Is.EqualTo(shown));
+        Assert.That(PhoneNetwork.Shown(new IPEndPoint(IPAddress.Parse(address), 51000)), Is.EqualTo(shown + ":51000"));
     }
 
     [Test]

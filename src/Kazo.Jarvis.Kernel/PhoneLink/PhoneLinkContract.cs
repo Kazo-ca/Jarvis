@@ -89,6 +89,22 @@ public static class PhoneLinkContract
     public const string StopVoice = "StopVoice";
 
     /// <summary>
+    /// Phone to PC: lines of the phone's own log, written into the log of the PC so that one file tells both sides of a
+    /// test. Argument: an array of at most <see cref="MostLogLines"/> lines of at most <see cref="LongestLogLine"/>
+    /// characters, <see cref="LogBatchCharacters"/> in all (a hub message stays far below the 32 KB SignalR accepts).
+    /// </summary>
+    public const string ReportLog = "ReportLog";
+
+    /// <summary>The most lines of one <see cref="ReportLog"/>.</summary>
+    public const int MostLogLines = 50;
+
+    /// <summary>The longest line of a <see cref="ReportLog"/>; the rest is cut.</summary>
+    public const int LongestLogLine = 2000;
+
+    /// <summary>The most characters of one <see cref="ReportLog"/>, all lines together.</summary>
+    public const int LogBatchCharacters = 6000;
+
+    /// <summary>
     /// The sound of an utterance (ADR 0028, section 3; ADR 0029, section 5): signed 16-bit little-endian PCM, 16 kHz,
     /// mono, in blocks of about <see cref="UtteranceBlockMilliseconds"/>.
     /// </summary>

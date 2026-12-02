@@ -1,6 +1,9 @@
 @using Kazo.Jarvis.Mobile.UI.Mobile.Native
+@using Kazo.Jarvis.Mobile.UI.Mobile.Diagnostics
 @inject PcPairingClient Pairing
+@inject PhoneJournalDoor JournalDoor
 @inject IQrScanner Scanner
+@inject Microsoft.Extensions.Logging.ILogger<PhonePairingScreen> Logger
 @inject IStringLocalizer<PhonePairingScreen> T
 
 @* The pairing of the phone (US4.2): scan the code QR shown by the « Phones » page of the PC, or type its address and
@@ -54,6 +57,9 @@
     {
         <p class="pairing-problem" role="alert" data-pairing-problem="@done">@T["Problem_" + done]</p>
     }
+
+    @* For a pairing that fails: what the phone noted about each address it tried. *@
+    <button type="button" class="pairing-journal" data-phone-journal-open @onclick="JournalDoor.Open">@T["Journal"]</button>
 </main>
 
 @code {
@@ -74,6 +80,8 @@
 
         if (!PhonePairingContract.TryReadQr(text, out var invitation) || invitation is null)
         {
+            // Never the text itself: a real invitation holds the pairing code.
+            Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(Logger, "The code read ({Length} characters) is not a pairing invitation of Jarvis.", text.Length);
             outcome = PcPairingOutcome.Incomplete;
             return;
         }
@@ -90,6 +98,7 @@
 
         if (!PcPairingClient.TryReadAddress(address, out var typed))
         {
+            Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(Logger, "The typed text « {Typed} » is not an address.", address);
             outcome = PcPairingOutcome.Incomplete;
             return;
         }

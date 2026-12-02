@@ -1,4 +1,5 @@
 using Kazo.Jarvis.Kernel.PhoneLink;
+using Kazo.Jarvis.Mobile.UI.Mobile.Diagnostics;
 using Kazo.Jarvis.Mobile.UI.Mobile.Native;
 using Microsoft.AspNetCore.Http.Connections.Client;
 using Microsoft.AspNetCore.SignalR;
@@ -34,6 +35,7 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     private readonly ILogger<SignalRPcLink> logger;
     private readonly IPhoneMicrophone microphone;
     private readonly IPhoneSpeaker speaker;
+    private readonly PhoneJournal? journal;
     private readonly IPhoneNotifications? notifications;
     private readonly Lock gate = new();
     private readonly CancellationTokenSource stopping = new();
@@ -42,6 +44,8 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     private List<PhoneExchange> exchanges = [];
     private int started;
     private (long Turn, IPhoneCapture Capture)? capture;
+    private string? lastFailure;
+    private int failures;
     private PhoneNotice? openRequest;
 
     /// <summary>Creates the link; nothing is sent before <see cref="StartAsync"/>.</summary>
@@ -55,6 +59,7 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     /// The life of the host, when it has one (the Web host): the link stops when the host stops, so that a phone page
     /// kept by a disconnected circuit does not hold the hub open and delay the shutdown. The MAUI host has none.
     /// </param>
+    /// <param name="journal">The journal of the phone, whose lines are sent to the PC while it is reached.</param>
     public SignalRPcLink(
         IPairedPcStore store,
         TimeProvider time,
@@ -62,8 +67,10 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
         IPhoneMicrophone microphone,
         IPhoneSpeaker speaker,
         IPhoneNotifications? notifications = null,
-        IHostApplicationLifetime? lifetime = null)
+        IHostApplicationLifetime? lifetime = null,
+        PhoneJournal? journal = null)
     {
+        this.journal = journal;
         ArgumentNullException.ThrowIfNull(store);
         this.store = store;
         this.time = time;
@@ -149,11 +156,13 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
 
         try
         {
-            return await attempt.Connection.InvokeAsync<bool>(PhoneLinkContract.SubmitText, text, cancellationToken).ConfigureAwait(false);
+            var taken = await attempt.Connection.InvokeAsync<bool>(PhoneLinkContract.SubmitText, text, cancellationToken).ConfigureAwait(false);
+            LogSent(PhoneLinkContract.SubmitText, taken ? "taken by the PC" : "refused by the PC (busy)");
+            return taken;
         }
-        catch (Exception exception) when (exception is HubException or InvalidOperationException or IOException)
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            LogSendFailed(exception);
+            LogSendFailed(exception, PhoneLinkContract.SubmitText);
             return false;
         }
     }
@@ -167,13 +176,16 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
             return false;
         }
 
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
-            return await attempt.Connection.InvokeAsync<bool>(PhoneLinkContract.SubmitRecording, Blocks(wav), cancellationToken).ConfigureAwait(false);
+            var taken = await attempt.Connection.InvokeAsync<bool>(PhoneLinkContract.SubmitRecording, Blocks(wav), cancellationToken).ConfigureAwait(false);
+            LogSent(PhoneLinkContract.SubmitRecording, $"{wav.Length} bytes in {System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:F0} ms, {(taken ? "taken by the PC" : "refused by the PC (busy, too long or not a WAV: its log says which)")}");
+            return taken;
         }
-        catch (Exception exception) when (exception is HubException or InvalidOperationException or IOException)
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            LogSendFailed(exception);
+            LogSendFailed(exception, PhoneLinkContract.SubmitRecording);
             return false;
         }
     }
@@ -205,9 +217,10 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
             LogAnswerSent(id, approved, inApp, taken);
             return taken;
         }
-        catch (Exception exception) when (exception is HubException or InvalidOperationException or IOException)
+        catch (Exception exception)
         {
-            LogSendFailed(exception);
+            // Any error, Android's own kinds included: the answer is said not sent, the request stays in the app.
+            LogSendFailed(exception, PhoneLinkContract.AnswerConfirmation);
             return false;
         }
     }
@@ -253,17 +266,19 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     {
         if (Status != PcLinkStatus.Connected || current is not { } attempt)
         {
+            LogSent(method, $"not sent, the link is {Status}");
             return false;
         }
 
         try
         {
             await attempt.Connection.InvokeAsync(method, cancellationToken).ConfigureAwait(false);
+            LogSent(method, "sent");
             return true;
         }
-        catch (Exception exception) when (exception is HubException or InvalidOperationException or IOException)
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            LogSendFailed(exception);
+            LogSendFailed(exception, method);
             return false;
         }
     }
@@ -273,18 +288,23 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     {
         await StopListeningAsync(0).ConfigureAwait(false);
         IPhoneCapture opened;
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
             opened = await microphone.StartAsync(stopping.Token).ConfigureAwait(false);
         }
-        catch (NativeUnavailableException exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            // The PC would wait for sound that never comes: it is told to stop, and the screen says why.
-            LogMicrophoneUnavailable(exception.Availability.Reason);
-            Update(() => MicrophoneProblem = exception.Availability);
+            // The PC would wait for sound that never comes: it is told to stop, and the screen says why. Any error of
+            // the platform counts, not only the ones it names.
+            var problem = exception is NativeUnavailableException native ? native.Availability : NativeAvailability.Unavailable(NativeReasons.NoDevice);
+            LogMicrophoneUnavailable(exception, turn, problem.Reason);
+            Update(() => MicrophoneProblem = problem);
             await SendAsync(PhoneLinkContract.Stop, CancellationToken.None).ConfigureAwait(false);
             return;
         }
+
+        LogListening(turn, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
 
         lock (gate)
         {
@@ -301,9 +321,9 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
 
             await attempt.Connection.SendAsync(PhoneLinkContract.StreamUtterance, turn, opened.Blocks, stopping.Token).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is HubException or InvalidOperationException or IOException or OperationCanceledException)
+        catch (Exception exception)
         {
-            LogSendFailed(exception);
+            LogSendFailed(exception, PhoneLinkContract.StreamUtterance);
             await StopListeningAsync(turn).ConfigureAwait(false);
         }
     }
@@ -323,7 +343,16 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
 
         if (closing is not null)
         {
-            await closing.DisposeAsync().ConfigureAwait(false);
+            try
+            {
+                await closing.DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                LogMicrophoneCloseFailed(exception);
+            }
+
+            LogStoppedListening(turn);
             Update(() => Listening = false);
         }
     }
@@ -333,14 +362,22 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     {
         Update(() => Speaking = true);
         var played = false;
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
             played = await speaker.PlayAsync(clip, stopping.Token).ConfigureAwait(false);
             Update(() => SentencesPlayed++);
+            LogPlayed(clip.Id, clip.Pcm.Length, clip.SampleRate, clip.Duration.TotalMilliseconds, played ? "played to the end" : "stopped", System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         }
         catch (OperationCanceledException)
         {
             // The link stops.
+        }
+#pragma warning disable CA1031 // Any error of the speaker: the PC must still be told, or it waits for the whole sentence.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            LogPlayFailed(exception, clip.Id, clip.Pcm.Length, clip.SampleRate);
         }
         finally
         {
@@ -359,7 +396,7 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
         catch (Exception exception) when (exception is HubException or InvalidOperationException or IOException)
         {
             // The PC stops waiting by itself after the length of the sentence.
-            LogSendFailed(exception);
+            LogSendFailed(exception, PhoneLinkContract.VoicePlayed);
         }
     }
 
@@ -416,11 +453,15 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
                     notifications?.Remove(dropped.Id);
                 }
 
+                LogNotPaired();
                 SetStatus(PcLinkStatus.NotPaired);
                 return;
             }
 
-            attempt = current = new Attempt(Build(pc), CancellationTokenSource.CreateLinkedTokenSource(stopping.Token));
+            (lastFailure, failures) = (null, 0);
+            var pin = new PinnedCertificate(pc.Fingerprint);
+            LogReaching(pc.Name, pc.Address, pc.Fingerprint is null ? "none (plain HTTP, or kept at first use)" : pc.Fingerprint);
+            attempt = current = new Attempt(Build(pc, pin), CancellationTokenSource.CreateLinkedTokenSource(stopping.Token), pin);
             SetStatus(PcLinkStatus.Connecting);
         }
         finally
@@ -431,9 +472,8 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
         await TryConnectAsync(attempt, cancellationToken).ConfigureAwait(false);
     }
 
-    private HubConnection Build(PairedPc pc)
+    private HubConnection Build(PairedPc pc, PinnedCertificate pin)
     {
-        var pin = new PinnedCertificate(pc.Fingerprint);
         var https = pc.Address.Scheme == Uri.UriSchemeHttps;
         var connection = new HubConnectionBuilder()
             .WithUrl(new Uri(pc.Address, PhoneLinkContract.HubPath), (HttpConnectionOptions http) =>
@@ -462,15 +502,33 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
         connection.On<PhoneExchange>(PhoneLinkContract.Answered, exchange => Update(() => exchanges = [.. exchanges, exchange]));
         connection.On<PhoneCallState>(PhoneLinkContract.CallChanged, call => Update(() => Call = call));
         // The handlers return at once: the microphone and the voice run beside the link, so a stop gets through.
-        connection.On<long>(PhoneLinkContract.ListenNow, turn => _ = ListenAsync(turn));
-        connection.On<long>(PhoneLinkContract.StopListening, turn => _ = StopListeningAsync(turn));
-        connection.On<PhoneVoiceClip>(PhoneLinkContract.PlayVoice, clip => _ = PlayAsync(clip));
-        connection.On(PhoneLinkContract.StopVoice, speaker.Stop);
+        connection.On<long>(PhoneLinkContract.ListenNow, turn => _ = GuardAsync(PhoneLinkContract.ListenNow, () => ListenAsync(turn)));
+        connection.On<long>(PhoneLinkContract.StopListening, turn => _ = GuardAsync(PhoneLinkContract.StopListening, () => StopListeningAsync(turn)));
+        connection.On<PhoneVoiceClip>(PhoneLinkContract.PlayVoice, clip => _ = GuardAsync(PhoneLinkContract.PlayVoice, () => PlayAsync(clip)));
+        connection.On(PhoneLinkContract.StopVoice, () =>
+        {
+            LogStopVoice();
+            speaker.Stop();
+        });
         connection.On<PhoneNotice>(PhoneLinkContract.Notify, notice => IfCurrent(connection, () => Notice(notice)));
         connection.On<Guid>(PhoneLinkContract.Withdraw, id => IfCurrent(connection, () => Withdraw(id)));
-        connection.Reconnecting += _ => IfCurrent(connection, () => SetStatus(PcLinkStatus.Reconnecting));
+        connection.Reconnecting += error =>
+        {
+            LogLinkLost(error, "trying again at once");
+            return IfCurrent(connection, () => SetStatus(PcLinkStatus.Reconnecting));
+        };
         connection.Reconnected += _ => current is { } attempt && attempt.Connection == connection ? RefreshAsync(attempt, CancellationToken.None) : Task.CompletedTask;
-        connection.Closed += _ => current is { } attempt && attempt.Connection == connection ? RetryLaterAsync(attempt) : Task.CompletedTask;
+        connection.Closed += error =>
+        {
+            if (current is not { } attempt || attempt.Connection != connection)
+            {
+                return Task.CompletedTask;
+            }
+
+            // A PC that refuses the token closes the link right after it opens, without an error.
+            LogLinkLost(error, error is null ? "closed by the PC: when this follows each connection, the PC refuses this phone (revoked, or paired with another PC), and its log says so" : "trying again later");
+            return RetryLaterAsync(attempt);
+        };
         return connection;
     }
 
@@ -507,16 +565,16 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
             await attempt.Connection.StartAsync(cancellationToken).ConfigureAwait(false);
             await RefreshAsync(attempt, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is HttpRequestException or IOException or InvalidOperationException
-            or HubException or TimeoutException or System.Net.WebSockets.WebSocketException
-            || (exception is OperationCanceledException && !attempt.Stop.IsCancellationRequested))
-        {
-            LogConnectFailed(exception);
-            await RetryLaterAsync(attempt).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
+        catch (Exception) when (attempt.Stop.IsCancellationRequested)
         {
             // Dropped for another PC, or the page is gone.
+        }
+#pragma warning disable CA1031 // Whatever the platform raises (Android has its own errors), the phone tries again: an error that escaped here would stop the retries for good.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            NoteConnectFailed(attempt, exception);
+            await RetryLaterAsync(attempt).ConfigureAwait(false);
         }
     }
 
@@ -575,8 +633,83 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
             notifications?.Remove(stale.Id);
         }
 
-        LogConnected(snapshot.OpenRequest is not null);
+        LogConnected(attempt.Connection.ConnectionId, attempt.Pin.Describe(), snapshot.Exchanges.Count, failures);
+        LogNoticesReady(snapshot.OpenRequest is not null);
+        (lastFailure, failures) = (null, 0);
         Changed?.Invoke();
+        _ = GuardAsync(PhoneLinkContract.ReportLog, () => ReportJournalAsync(attempt));
+    }
+
+    // The same failure every three seconds would bury the rest of the journal: it is written in full the first time
+    // and when it changes, then once in twenty.
+    private void NoteConnectFailed(Attempt attempt, Exception exception)
+    {
+        var hint = attempt.Pin.Refused ? attempt.Pin.Describe() : PcLinkProblems.Hint(exception);
+        var failure = $"{exception.GetType().Name}: {exception.Message} | {hint}";
+        failures++;
+        if (failure != lastFailure)
+        {
+            lastFailure = failure;
+            LogConnectFailed(exception, failures, hint, attempt.Pin.Describe());
+        }
+        else if (failures % 20 == 0)
+        {
+            LogStillUnreachable(failures, hint);
+        }
+    }
+
+    // The lines of the journal go to the PC while it is reached, so that its log file tells both sides. What fails
+    // here is not logged above the debug level: a line about a line that could not be sent would feed itself.
+    private async Task ReportJournalAsync(Attempt attempt)
+    {
+        if (journal is null || Interlocked.Exchange(ref attempt.Reporting, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            var token = attempt.Stop.Token;
+            while (!token.IsCancellationRequested && attempt.Connection.State == HubConnectionState.Connected)
+            {
+                var (lines, last) = journal.After(attempt.Reported, PhoneLinkContract.MostLogLines, PhoneLinkContract.LongestLogLine, PhoneLinkContract.LogBatchCharacters);
+                if (lines.Count == 0)
+                {
+                    await Task.Delay(JournalStep, time, token).ConfigureAwait(false);
+                    continue;
+                }
+
+                await attempt.Connection.SendAsync(PhoneLinkContract.ReportLog, lines, token).ConfigureAwait(false);
+                attempt.Reported = last;
+            }
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or InvalidOperationException or IOException or HubException)
+        {
+            // The link is gone: the next connection goes on from the last line sent.
+        }
+        finally
+        {
+            Interlocked.Exchange(ref attempt.Reporting, 0);
+        }
+    }
+
+    // A handler of the hub returns at once and nobody waits for what it started: an error there would vanish.
+    private async Task GuardAsync(string what, Func<Task> work)
+    {
+        try
+        {
+            await work().ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
+        {
+            // The link stops.
+        }
+#pragma warning disable CA1031
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            LogHandlerFailed(exception, what);
+        }
     }
 
     // A notice of the PC (ADR 0030, section 2): an interaction is also the request the screen shows.
@@ -647,9 +780,9 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
                 Update(() => openRequest = snapshot.OpenRequest);
             }
         }
-        catch (Exception exception) when (exception is HubException or InvalidOperationException or IOException or OperationCanceledException or ObjectDisposedException)
+        catch (Exception exception)
         {
-            LogSendFailed(exception);
+            LogSendFailed(exception, PhoneLinkContract.GetSnapshot);
         }
     }
 
@@ -675,8 +808,11 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
         Changed?.Invoke();
     }
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "The phone is paired with no PC: the pairing screen shows.")]
+    private partial void LogNotPaired();
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Notices: the PC is reached (a request is open: {RequestOpen})")]
-    private partial void LogConnected(bool requestOpen);
+    private partial void LogNoticesReady(bool requestOpen);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Notices: {Id} received ({Kind}, critical: {Critical})")]
     private partial void LogNotice(Guid id, PhoneNoticeKind kind, bool critical);
@@ -699,17 +835,69 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     [LoggerMessage(Level = LogLevel.Warning, Message = "Notices: the answer from the notification for {Id} (approved: {Approved}) was not taken; the request stays in the app")]
     private partial void LogNotificationAnswerRefused(Guid id, bool approved);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "The PC was not reached; trying again later.")]
-    private partial void LogConnectFailed(Exception exception);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Reaching the PC « {Name} » at {Address}; pinned certificate SHA-256: {Fingerprint}.")]
+    private partial void LogReaching(string name, Uri address, string fingerprint);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The microphone could not open for the call: {Reason}")]
-    private partial void LogMicrophoneUnavailable(string? reason);
+    [LoggerMessage(Level = LogLevel.Information, Message = "The PC is reached (link {Connection}); {Certificate}; {Exchanges} exchange(s) received; {Failures} failed attempt(s) before.")]
+    private partial void LogConnected(string? connection, string certificate, int exchanges, int failures);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "A request could not be sent to the PC.")]
-    private partial void LogSendFailed(Exception exception);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The PC was not reached (attempt {Attempt}): {Hint}; {Certificate}. Trying again every few seconds.")]
+    private partial void LogConnectFailed(Exception exception, int attempt, string hint, string certificate);
 
-    /// <summary>The connection to one paired PC, and what stops its retries.</summary>
-    private sealed record Attempt(HubConnection Connection, CancellationTokenSource Stop);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The PC is still not reached after {Attempts} attempts, same cause: {Hint}.")]
+    private partial void LogStillUnreachable(int attempts, string hint);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The link to the PC was lost: {Next}.")]
+    private partial void LogLinkLost(Exception? exception, string next);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Turn {Turn} listens to this phone: the microphone opened in {Elapsed:F0} ms and streams to the PC.")]
+    private partial void LogListening(long turn, double elapsed);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The microphone is closed (asked for turn {Turn}; 0 means any turn).")]
+    private partial void LogStoppedListening(long turn);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The microphone could not open for turn {Turn}: {Reason}. The PC is told to stop listening.")]
+    private partial void LogMicrophoneUnavailable(Exception exception, long turn, string? reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The microphone did not close cleanly.")]
+    private partial void LogMicrophoneCloseFailed(Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Sentence {Clip}: {Bytes} bytes of PCM at {SampleRate} Hz ({Length:F0} ms), {Outcome} after {Elapsed:F0} ms.")]
+    private partial void LogPlayed(Guid clip, int bytes, int sampleRate, double length, string outcome, double elapsed);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Sentence {Clip} could not be played ({Bytes} bytes of PCM at {SampleRate} Hz).")]
+    private partial void LogPlayFailed(Exception exception, Guid clip, int bytes, int sampleRate);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The PC asked to stop the voice.")]
+    private partial void LogStopVoice();
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Method}: {Outcome}.")]
+    private partial void LogSent(string method, string outcome);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Method} could not be sent to the PC.")]
+    private partial void LogSendFailed(Exception exception, string method);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "What the phone does on {Method} failed.")]
+    private partial void LogHandlerFailed(Exception exception, string method);
+
+    /// <summary>How often the new lines of the journal are sent to the PC.</summary>
+    private static readonly TimeSpan JournalStep = TimeSpan.FromSeconds(2);
+
+    /// <summary>The connection to one paired PC, what stops its retries, and the check of its certificate.</summary>
+    private sealed class Attempt(HubConnection connection, CancellationTokenSource stop, PinnedCertificate pin)
+    {
+        /// <summary>The number of the last line of the journal the PC received over this connection.</summary>
+        public long Reported;
+
+        /// <summary>1 while the lines of the journal are being sent.</summary>
+        public int Reporting;
+
+        public HubConnection Connection { get; } = connection;
+
+        public CancellationTokenSource Stop { get; } = stop;
+
+        public PinnedCertificate Pin { get; } = pin;
+    }
 
     /// <summary>Tries again every few seconds, forever: the phone waits for its PC (US4.12).</summary>
     private sealed class ForeverRetry : IRetryPolicy

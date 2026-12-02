@@ -52,3 +52,13 @@
     color: #7fe3ff;
     font-size: 0.85rem;
 }
+
+.phone-settings-journal {
+    align-self: flex-start;
+    padding: 8px 12px;
+    border: 1px solid rgba(0, 200, 255, 0.35);
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font-size: 1rem;
+}
