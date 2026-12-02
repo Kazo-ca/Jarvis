@@ -2,13 +2,24 @@
 @rendermode InteractiveServer
 @using Kazo.Jarvis.Mobile.UI
 @using Kazo.Jarvis.Web.Simulated
+@using Kazo.Jarvis.Mobile.UI.Mobile.Native
 @inject SimulatedPairedPcStore PairedPc
+@inject IPhoneCallAudio CallAudio
 
 @* The phone in a browser (ADR 0028, section 4): the same root as the MAUI host, linked to the simulated Jarvis of this
    host through the real SignalR link and hub. The tests open it in a phone-sized window; ?paired=false starts it on the
    pairing screen. *@
 <PageTitle>Kazo.Jarvis (mobile)</PageTitle>
 <PhoneApp />
+
+@* Test hooks: what the car does to a call declared to Android (ADR 0029, section 4). *@
+@if (CallAudio is SimulatedPhoneCallAudio simulated)
+{
+    <div class="mobile-test-hooks">
+        <button type="button" id="simulate-car-hang-up" @onclick="simulated.HangUpOutside">The car hangs up</button>
+        <button type="button" id="simulate-car-bluetooth" @onclick="simulated.MoveToBluetooth">The car takes the sound</button>
+    </div>
+}
 
 @code {
     /// <summary><c>false</c> to start on the pairing screen.</summary>
