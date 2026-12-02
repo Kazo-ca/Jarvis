@@ -39,3 +39,8 @@
     font: inherit;
     cursor: pointer;
 }
+
+.pvp-text {
+    width: 16rem;
+    max-width: 100%;
+}
