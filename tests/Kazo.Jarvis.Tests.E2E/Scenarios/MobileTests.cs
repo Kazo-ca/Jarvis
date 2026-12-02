@@ -139,6 +139,21 @@ public sealed class MobileTests : PageTest
     }
 
     [Test]
+    public async Task The_car_takes_the_sound_then_hangs_up_and_the_PC_hangs_up_too()
+    {
+        await Phone.Locator("[data-phone-call-start]").ClickAsync();
+        await Expect(Phone).ToHaveAttributeAsync("data-call", "here", new() { Timeout = 10_000 });
+
+        // A call declared to Android (ADR 0029, section 4): the car takes the sound, then its hang-up button ends it.
+        await Page.Locator("#simulate-car-bluetooth").ClickAsync();
+        await Expect(Phone.Locator("[data-phone-output='Bluetooth']")).ToHaveAttributeAsync("aria-pressed", "true");
+        await Page.Locator("#simulate-car-hang-up").ClickAsync();
+
+        await Expect(Phone).ToHaveAttributeAsync("data-call", "none", new() { Timeout = 10_000 });
+        await Expect(Phone.Locator("[data-phone-call-start]")).ToBeVisibleAsync();
+    }
+
+    [Test]
     public async Task The_audio_source_settings_keep_the_choice()
     {
         await Phone.Locator("[data-phone-settings-open]").ClickAsync();

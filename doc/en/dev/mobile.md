@@ -189,6 +189,44 @@ Nothing has run on Android. To check with Benoit: the microphone permission, a r
 the phone's speaker, the delay, a call on earpiece, speaker and Bluetooth, echo during the call, and the sound in
 the car over Bluetooth (without the Android Auto screen).
 
+## Work item 4: the call declared to Android (Android Auto)
+
+Work item `stage4/4-android-auto`. Decision: [ADR 0029](adr/0029-phone-voice.md), section 4 (provisional point
+"showing the call on the Android Auto screen").
+
+In telecommunication mode, the call of Jarvis is declared to Android as a self-managed call: a "Jarvis" phone
+account and a `ConnectionService`. Android then routes the sound as for a phone call, and the car (Android Auto), a
+Bluetooth headset and the other communication devices see it, take the sound and can hang up.
+
+- `Platforms/Android/Telecom`: `JarvisCalls` (account, call placed, wait for the connection, 5 seconds at most),
+  `JarvisConnectionService` (service called by Android), `JarvisConnection` (the call as Android sees it: hung up
+  elsewhere, route of the sound).
+- `AndroidCallAudio` goes through the connection when the call is declared (routes and choice of the output through
+  `CallAudioState`), otherwise through `AudioManager` as in work item 3. Android refuses a self-managed call before
+  Android 8, during another call, or without a telephony service: the call then goes on with the audio mode alone.
+- The `IPhoneCallAudio` contract gets two events: `EndedOutside` (the car, a headset or Android hung up: the screen
+  hangs up with the PC too) and `OutputsChanged` (a Bluetooth device comes or goes).
+- Permission `MANAGE_OWN_CALLS` (granted at install).
+- **Logs:** every decision is written (`Telecom:` and `Call audio:` in the log): Android version, call declared or
+  not and why, output chosen, call state, route of the sound, who hung up.
+
+Playwright test: the car takes the sound (the output moves to Bluetooth), then hangs up, and the call ends on the PC
+too (test buttons of the Web host's `/mobile` page).
+
+### Provisional choices of work item 4
+
+1. The call is always declared in telecommunication mode, with no setting to turn it off; media mode does not
+   declare it.
+2. The "number" shown is `sip:jarvis`, the caller name "Jarvis".
+3. A wired headset counts as the earpiece, as in Android's Phone app.
+4. The call is not tied to the kept service yet (next work item): screen off or the app in the background may cut the
+   microphone on some Android versions.
+
+### Checks on a real phone (work item 4)
+
+In the car: the call of Jarvis shows on the Android Auto screen and in Bluetooth, the sound goes through the car, the
+car's button hangs up and the PC sees it. Outside the car: a Bluetooth headset takes the call, its button hangs up; a
+real incoming call during the call of Jarvis. Look for `Telecom:` in the log.
 ## Diagnostics: the logs (work item `stage4/x-diagnostics`)
 
 Nothing of stage 4 has run on a real phone or on Windows yet. This work item adds no feature: it makes a failed try

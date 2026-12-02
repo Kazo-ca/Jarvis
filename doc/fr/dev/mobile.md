@@ -196,6 +196,45 @@ Rien n'a tourné sur Android. À vérifier avec Benoit : la permission du micro,
 dans le haut-parleur du téléphone, le délai, un appel en combiné, en haut-parleur et en Bluetooth, l'écho pendant
 l'appel, et le son dans la voiture par Bluetooth (sans l'écran d'Android Auto).
 
+## Chantier 4 : l'appel déclaré à Android (Android Auto)
+
+Chantier `stage4/4-android-auto`. Décision : [ADR 0029](adr/0029-phone-voice.md), section 4 (point provisoire
+« affichage de l'appel sur l'écran d'Android Auto »).
+
+En mode télécommunication, l'appel de Jarvis est déclaré à Android comme un appel autogéré (*self-managed*) : un
+compte téléphonique « Jarvis » et un `ConnectionService`. Android route alors le son comme pour un appel
+téléphonique, et la voiture (Android Auto), un casque Bluetooth et les autres appareils de communication le voient,
+prennent le son et peuvent raccrocher.
+
+- `Platforms/Android/Telecom` : `JarvisCalls` (compte, appel placé, attente de la connexion 5 secondes au plus),
+  `JarvisConnectionService` (service appelé par Android), `JarvisConnection` (l'appel vu par Android : raccroché
+  ailleurs, route du son).
+- `AndroidCallAudio` passe par la connexion quand l'appel est déclaré (routes et choix de la sortie par
+  `CallAudioState`), sinon par `AudioManager` comme au chantier 3. Android refuse un appel autogéré avant Android 8,
+  pendant un autre appel, ou sans service de téléphonie : l'appel continue alors avec le seul mode audio.
+- Le contrat `IPhoneCallAudio` gagne deux événements : `EndedOutside` (la voiture, un casque ou Android a raccroché :
+  l'écran raccroche aussi avec le PC) et `OutputsChanged` (un appareil Bluetooth arrive ou part).
+- Permission `MANAGE_OWN_CALLS` (accordée à l'installation).
+- **Journaux :** chaque décision est écrite (`Telecom:` et `Call audio:` dans le journal) : version d'Android, appel
+  déclaré ou non et pourquoi, sortie choisie, état de l'appel, route du son, raccroché par qui.
+
+Test Playwright : la voiture prend le son (la sortie passe à Bluetooth), puis raccroche, et l'appel se termine aussi
+sur le PC (boutons de test de la page `/mobile` de l'hôte Web).
+
+### Choix provisoires du chantier 4
+
+1. L'appel est toujours déclaré en mode télécommunication, sans réglage pour le désactiver ; le mode média ne le
+   déclare pas.
+2. Le « numéro » affiché est `sip:jarvis`, le nom de l'appelant « Jarvis ».
+3. Un casque filaire compte comme le combiné, comme dans l'application Téléphone d'Android.
+4. L'appel n'est pas encore lié au service maintenu (chantier suivant) : l'écran éteint ou l'appli en arrière-plan
+   peuvent couper le micro sur certaines versions d'Android.
+
+### Vérifications sur un vrai téléphone (chantier 4)
+
+Dans la voiture : l'appel de Jarvis apparaît sur l'écran d'Android Auto et dans le Bluetooth, le son passe par la
+voiture, le bouton de la voiture raccroche et le PC le voit. Hors de la voiture : un casque Bluetooth prend l'appel,
+son bouton raccroche ; un vrai appel entrant pendant l'appel de Jarvis. Chercher `Telecom:` dans le journal.
 ## Diagnostic : les journaux (chantier `stage4/x-diagnostics`)
 
 Rien de l'étape 4 n'a encore tourné sur un vrai téléphone ni sur Windows. Ce chantier n'ajoute aucune fonction : il

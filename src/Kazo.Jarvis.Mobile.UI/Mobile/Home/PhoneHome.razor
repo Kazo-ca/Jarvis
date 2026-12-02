@@ -171,7 +171,12 @@ else
     private string? MicrophoneReason => (Link.MicrophoneProblem ?? microphone) is { IsAvailable: false } problem ? problem.Reason : null;
 
     /// <inheritdoc />
-    protected override void OnInitialized() => Link.Changed += OnChanged;
+    protected override void OnInitialized()
+    {
+        Link.Changed += OnChanged;
+        CallAudio.EndedOutside += OnCallEndedOutside;
+        CallAudio.OutputsChanged += OnOutputsChanged;
+    }
 
     /// <inheritdoc />
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -187,6 +192,8 @@ else
     public async ValueTask DisposeAsync()
     {
         Link.Changed -= OnChanged;
+        CallAudio.EndedOutside -= OnCallEndedOutside;
+        CallAudio.OutputsChanged -= OnOutputsChanged;
         if (recording is not null)
         {
             recording.Changed -= OnRecordingChanged;
@@ -326,6 +333,27 @@ else
     private static string Clock(TimeSpan length) => length.ToString(@"m\:ss", CultureInfo.InvariantCulture);
 
     private void OnRecordingChanged() => _ = InvokeAsync(StateHasChanged);
+
+    // The car, a headset or Android hung up (ADR 0029, section 4): the audio is already back to normal, the PC hangs up too.
+    private void OnCallEndedOutside() => _ = InvokeAsync(async () =>
+    {
+        audioInCall = false;
+        if (InCall)
+        {
+            await Link.EndCallAsync();
+        }
+
+        StateHasChanged();
+    });
+
+    private void OnOutputsChanged() => _ = InvokeAsync(async () =>
+    {
+        if (audioInCall)
+        {
+            outputs = await CallAudio.ListOutputsAsync();
+            StateHasChanged();
+        }
+    });
 
     private void OnChanged() => _ = InvokeAsync(async () =>
     {
