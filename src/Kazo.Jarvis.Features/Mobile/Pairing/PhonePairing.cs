@@ -23,6 +23,7 @@ public sealed class PhonePairing
     private readonly TimeProvider time;
     private readonly Lock gate = new();
     private PairingCode? current;
+    private int attempts;
 
     /// <summary>Creates the pairing.</summary>
     /// <param name="phones">Where a paired phone goes.</param>
@@ -119,7 +120,6 @@ public sealed class PhonePairing
         return new PairingOutcome(token, null);
     }
 
-    private int attempts;
 }
 
 /// <summary>A one-time pairing code.</summary>

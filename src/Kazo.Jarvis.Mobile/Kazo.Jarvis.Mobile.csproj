@@ -42,6 +42,14 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.15" />
     <!-- The code QR of the pairing (US4.2): the scanner screen of Google Play services, no camera permission. -->
     <PackageReference Include="Xamarin.GooglePlayServices.Code.Scanner" Version="116.1.0.17" />
+    <!--
+      The scanner brings newer AndroidX libraries than MAUI; their "-ktx" companions, still at the MAUI versions, would
+      define the same classes twice (D8 fails). They are lifted to the versions the scanner brings.
+    -->
+    <PackageReference Include="Xamarin.AndroidX.Fragment.Ktx" Version="1.9.0" />
+    <PackageReference Include="Xamarin.AndroidX.Lifecycle.LiveData" Version="2.11.0.1" />
+    <PackageReference Include="Xamarin.AndroidX.Lifecycle.LiveData.Core.Ktx" Version="2.11.0.1" />
+    <PackageReference Include="Xamarin.AndroidX.Collection.Ktx" Version="1.6.0.1" />
   </ItemGroup>
 
   <ItemGroup>
