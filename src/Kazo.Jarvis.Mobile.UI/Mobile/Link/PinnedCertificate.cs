@@ -11,6 +11,9 @@ namespace Kazo.Jarvis.Mobile.UI.Mobile.Link;
 /// </summary>
 public sealed class PinnedCertificate
 {
+    /// <summary>How long a connection may take to open before the address counts as unreachable.</summary>
+    public static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(8);
+
     private readonly string? expected;
 
     /// <summary>Creates the check.</summary>
@@ -22,6 +25,12 @@ public sealed class PinnedCertificate
 
     /// <summary>The fingerprint of the last certificate the PC showed, in hexadecimal.</summary>
     public string? Seen { get; private set; }
+
+    /// <summary>The fingerprint received at pairing, or <see langword="null"/> when the first certificate seen is taken.</summary>
+    public string? Expected => expected;
+
+    /// <summary>Whether the last certificate shown was another one than the pinned one: the cause to name in the log.</summary>
+    public bool Refused { get; private set; }
 
     /// <summary>The SHA-256 of a certificate, in hexadecimal, as the PC computes it.</summary>
     /// <param name="certificate">The certificate.</param>
@@ -42,7 +51,14 @@ public sealed class PinnedCertificate
             return new HttpClientHandler();
         }
 
-        return new HttpClientHandler { ServerCertificateCustomValidationCallback = (_, certificate, _, _) => Accepts(certificate) };
+        // The managed handler on every platform, Android included: HTTP then goes through the same TLS code as the
+        // WebSocket of the link (SslStream), instead of Android's own stack, which also checks the host name against a
+        // certificate that names none.
+        return new SocketsHttpHandler
+        {
+            ConnectTimeout = ConnectTimeout,
+            SslOptions = new SslClientAuthenticationOptions { RemoteCertificateValidationCallback = Validate },
+        };
     }
 
     /// <summary>Applies the check to a WebSocket (<c>ClientWebSocketOptions.RemoteCertificateValidationCallback</c>).</summary>
@@ -53,6 +69,16 @@ public sealed class PinnedCertificate
     /// <returns>Whether the certificate is the one of the PC.</returns>
     public bool Validate(object sender, X509Certificate? certificate, X509Chain? chain, SslPolicyErrors errors) => Accepts(certificate);
 
+    /// <summary>What the check saw, for the log: fingerprints are not secrets.</summary>
+    /// <returns>A sentence.</returns>
+    public string Describe() => (Seen, expected) switch
+    {
+        (null, _) => "no certificate was shown (plain HTTP, or TLS did not get that far)",
+        (_, null) => $"certificate SHA-256 {Seen} taken at first use",
+        _ when Refused => $"certificate REFUSED: the PC showed SHA-256 {Seen}, the phone was paired with {expected} (the certificate of the PC changed, or another computer answers at this address): pair again",
+        _ => $"certificate SHA-256 {Seen} is the pinned one",
+    };
+
     private bool Accepts(X509Certificate? certificate)
     {
         if (certificate is null)
@@ -61,6 +87,8 @@ public sealed class PinnedCertificate
         }
 
         Seen = FingerprintOf(certificate);
-        return expected is null || string.Equals(Seen, expected, StringComparison.OrdinalIgnoreCase);
+        var accepted = expected is null || string.Equals(Seen, expected, StringComparison.OrdinalIgnoreCase);
+        Refused = !accepted;
+        return accepted;
     }
 }

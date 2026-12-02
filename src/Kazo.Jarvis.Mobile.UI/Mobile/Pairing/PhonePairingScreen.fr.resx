@@ -16,4 +16,5 @@
   <data name="Problem_WrongCode" xml:space="preserve"><value>Le PC a refusé le code. Il a peut-être expiré : demandez-en un nouveau sur le PC.</value></data>
   <data name="Problem_Unreachable" xml:space="preserve"><value>Le PC ne répond pas. Vérifiez que le téléphone est sur le même réseau ou sur le VPN, et que le serveur est ouvert sur le PC.</value></data>
   <data name="Problem_WrongCertificate" xml:space="preserve"><value>L'ordinateur qui a répondu n'est pas celui du code QR. Rien ne lui a été envoyé.</value></data>
+  <data name="Journal" xml:space="preserve"><value>Journal de diagnostic</value></data>
 </root>

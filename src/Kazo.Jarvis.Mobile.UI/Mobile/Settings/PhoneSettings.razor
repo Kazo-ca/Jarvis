@@ -1,5 +1,7 @@
 @using Kazo.Jarvis.Mobile.UI.Mobile.Native
+@using Kazo.Jarvis.Mobile.UI.Mobile.Diagnostics
 @inject IPhoneSettings Settings
+@inject PhoneJournalDoor JournalDoor
 @inject IStringLocalizer<PhoneSettings> T
 
 @* The settings kept on the phone (ADR 0029, section 4): the "Audio source" section, the audio mode of a call and the
@@ -33,6 +35,9 @@
             </label>
         }
     </fieldset>
+
+    @* For a test that goes wrong: what the phone noted about the link and the audio. *@
+    <button type="button" class="phone-settings-journal" data-phone-journal-open @onclick="JournalDoor.Open">@T["Journal"]</button>
 
     @if (saved)
     {

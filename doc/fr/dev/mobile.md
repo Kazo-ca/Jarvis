@@ -195,3 +195,67 @@ Tests unitaires : `PhoneTurnTransitionsTests`, `PhoneWavTests`, `PhoneVoiceDeskT
 Rien n'a tourné sur Android. À vérifier avec Benoit : la permission du micro, un message enregistré et sa réponse
 dans le haut-parleur du téléphone, le délai, un appel en combiné, en haut-parleur et en Bluetooth, l'écho pendant
 l'appel, et le son dans la voiture par Bluetooth (sans l'écran d'Android Auto).
+
+## Diagnostic : les journaux (chantier `stage4/x-diagnostics`)
+
+Rien de l'étape 4 n'a encore tourné sur un vrai téléphone ni sur Windows. Ce chantier n'ajoute aucune fonction : il
+fait en sorte qu'un essai qui échoue dise pourquoi. Un jeton et un code de jumelage ne sont jamais écrits, ni sur le
+PC ni sur le téléphone ; les empreintes de certificat le sont (elles ne sont pas secrètes).
+
+### Où lire
+
+| Où | Quoi |
+| --- | --- |
+| PC : `%USERPROFILE%\.kazo\jarvis\logs\jarvis-AAAA-MM-JJ.log` | Le serveur des téléphones, chaque connexion et son TLS, le jumelage, le hub, la voix, **et les lignes du téléphone** (préfixe `[phone <nom>]`) dès que le lien est ouvert |
+| Téléphone : roue dentée › « Journal de diagnostic », ou le bouton du même nom en bas de l'écran de jumelage | Les 300 dernières lignes, l'état du lien, l'adresse et l'empreinte du PC ; « Partager » envoie tout le journal (courriel, Drive…) |
+| Téléphone branché en USB : `adb logcat -s Jarvis` | Les mêmes lignes en direct, en Debug comme en Release, et ce qu'Android dit autour |
+
+Le journal du téléphone (`Mobile/Diagnostics/PhoneJournal`) garde 2 000 lignes en mémoire et un fichier de 1 Mo au
+plus (plus le précédent) dans les données de l'application : une erreur que personne n'a rattrapée y est écrite avant
+que l'application ne s'arrête, et se lit à l'ouverture suivante. Le lien envoie les lignes au PC toutes les deux
+secondes (`ReportLog`), y compris celles d'avant la connexion : un seul fichier, celui du PC, raconte alors les deux
+côtés. L'heure de chaque ligne du téléphone est celle du téléphone.
+
+### Lire un essai qui échoue
+
+| Ce qu'on voit | Ce que ça veut dire |
+| --- | --- |
+| PC : pas de ligne « The phone server listens on port … » | Le serveur est fermé (case « Ouvrir » de la page « Téléphones »), ou une ligne dit pourquoi il n'a pas pu ouvrir (port pris, certificat) |
+| PC : « listens », mais aucune ligne « Connection … from … » pendant l'essai | Le téléphone n'arrive pas jusqu'à Jarvis : mauvaise adresse, téléphone sur un autre réseau (données mobiles, Wi-Fi invité), ou **pare-feu de Windows**. Le téléphone écrit de son côté « no answer from this address » |
+| Téléphone : « the PC answers but nothing listens on this port » | Le PC est joint, le port est fermé : serveur fermé, ou mauvais port |
+| PC : « Connection … closed after TLS without asking anything » ; téléphone : « certificate REFUSED: the PC showed … paired with … » | Le certificat du PC n'est pas celui du jumelage (certificat refait, ou un autre PC à cette adresse) : jumeler de nouveau |
+| PC : « A caller from … was cut » | L'adresse n'est ni du réseau local ni d'un VPN (`PhoneNetwork`) |
+| PC : « The pairing of « … » was refused: … » | La raison est dite : mauvais code et numéro de l'essai, code expiré, aucun code en cours |
+| PC : « A phone link from … was refused: its token is unknown » ; téléphone : « closed by the PC » à chaque connexion | Téléphone révoqué, ou jumelé avec un autre PC : « Changer de PC » puis jumeler |
+| Téléphone : « The microphone permission is refused » | Permission refusée ; après deux refus Android ne la demande plus, elle se donne dans les réglages de l'application |
+| Téléphone : « The microphone is closed … SILENCE » ou « NOTHING was read » | Le micro s'ouvre mais ne donne pas de son : coupé, pris par une autre application, ou bloqué par Android |
+| PC : « The microphone stream of … ended … : 0 bytes kept, N dropped » | Le son arrive, mais pour un autre tour que celui qui écoute |
+| Téléphone : « Sentence … plays: usage …, routed to …, volume 0 of … » | La phrase joue, personne ne l'entend : volume à zéro, ou sortie qui n'est pas celle attendue (la ligne nomme l'appareil) |
+| PC : « the phone never said it was played » | Le téléphone n'a pas répondu après une phrase : son journal dit ce que le haut-parleur a fait |
+| Téléphone : « The code scanner failed: … » | Pas de Google Play services, ou module du lecteur encore en téléchargement : taper l'adresse et le code |
+| Téléphone : ligne `CRT App: An error nobody caught …` | Un plantage, avec sa pile |
+
+### Ce qui a été corrigé en passant
+
+1. **Une erreur propre à Android arrêtait les nouveaux essais pour de bon.** Le lien ne rattrapait qu'une liste
+   d'erreurs .NET ; une erreur d'un autre type (Android a les siennes) sortait de `TryConnectAsync` et le téléphone ne
+   réessayait plus jamais. Toute erreur relance maintenant un essai ; le jumelage fait de même.
+2. **Le certificat refusé se reconnaît à la vérification elle-même** (`PinnedCertificate.Refused`), plus à la forme
+   de l'erreur, qui change d'une plateforme à l'autre.
+3. **Une seule pile TLS.** La requête de jumelage et la négociation SignalR passent par `SocketsHttpHandler`, comme le
+   WebSocket du lien (TLS de .NET), au lieu de la pile d'Android, qui vérifie aussi le nom d'hôte, alors que le
+   certificat du PC n'en porte pas. Délai de connexion : 8 secondes.
+4. **Une phrase qui ne joue pas n'attend plus.** Toute erreur du haut-parleur répond « non jouée » au PC, au lieu de
+   le laisser attendre la durée de la phrase plus 10 secondes ; une piste qui n'avance pas est abandonnée après la
+   durée de la phrase plus 3 secondes ; un `AudioTrack` mal créé ou une écriture refusée sont dits.
+5. **Un micro qu'Android crée sans enregistrer** (pris par une autre application) est dit « indisponible » au lieu de
+   donner du silence ; toute erreur à l'ouverture du micro prévient le PC, qui cesse d'écouter.
+6. **Ce que le hub lance sans attendre** (`ListenNow`, `PlayVoice`) passe par une garde qui écrit l'erreur.
+7. **Le serveur du PC** écrit toute erreur d'ouverture ou de fermeture (un réglage changé l'appelait sans que
+   personne n'attende le résultat), et le lecteur de code QR ne fait plus tomber l'écran de jumelage si Google Play
+   lève une erreur à l'ouverture.
+
+Tests : `PhoneJournalTests`, cinq cas de `PhoneServerTests` (le journal du PC raconte un essai entier et reçoit les
+lignes du téléphone, jumelage refusé, certificat refusé, jeton inconnu, port fermé), et Playwright : le journal
+s'ouvre depuis les paramètres et depuis l'écran de jumelage. Rien de tout cela n'a tourné sur Android : l'APK est
+seulement construit par la CI.

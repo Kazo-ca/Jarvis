@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Security.Authentication;
 using Kazo.Jarvis.Kernel.PhoneLink;
 using Kazo.Jarvis.Mobile.UI.Mobile.Link;
 using Kazo.Jarvis.Mobile.UI.Mobile.Native;
@@ -74,10 +73,13 @@ public sealed partial class PcPairingClient
             return PcPairingOutcome.Incomplete;
         }
 
+        LogStarted(string.Join(", ", invitation.Addresses), invitation.Fingerprint is null ? "typed, the first certificate seen is kept" : "code QR, certificate SHA-256 " + invitation.Fingerprint);
         var outcome = PcPairingOutcome.Unreachable;
         foreach (var address in invitation.Addresses)
         {
+            var started = System.Diagnostics.Stopwatch.GetTimestamp();
             outcome = await TryAsync(address, invitation, cancellationToken).ConfigureAwait(false);
+            LogOutcome(address, outcome, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
 
             // Only an address that does not answer sends to the next one: a refused code is refused everywhere.
             if (outcome != PcPairingOutcome.Unreachable)
@@ -99,6 +101,7 @@ public sealed partial class PcPairingClient
                 new Uri(address, PhonePairingContract.PairPath),
                 new PairingRequest(invitation.Code.Trim(), device.Name),
                 cancellationToken).ConfigureAwait(false);
+            LogAnswer(address, (int)response.StatusCode, pin.Describe());
             if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.BadRequest)
             {
                 return PcPairingOutcome.WrongCode;
@@ -116,16 +119,18 @@ public sealed partial class PcPairingClient
             await store.SaveAsync(new PairedPc(address, answer.Token, fingerprint, answer.Pc), cancellationToken).ConfigureAwait(false);
             return PcPairingOutcome.Paired;
         }
-        catch (HttpRequestException exception) when (exception.InnerException is AuthenticationException && invitation.Fingerprint is not null)
+        catch (Exception) when (pin.Refused)
         {
-            // Another certificate than the one of the code QR: perhaps not the PC of the user.
-            LogWrongCertificate(address);
+            // Another certificate than the one of the code QR: perhaps not the PC of the user. The check itself says
+            // so, whatever error the platform raises for a refused certificate.
+            LogWrongCertificate(address, pin.Describe());
             return PcPairingOutcome.WrongCertificate;
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException
-            && !cancellationToken.IsCancellationRequested)
+#pragma warning disable CA1031 // Whatever the platform raises (Android has its own errors), the address did not answer: the screen says so and the log says why.
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
         {
-            LogUnreachable(address, exception);
+            LogUnreachable(exception, address, PcLinkProblems.Hint(exception), pin.Describe());
             return PcPairingOutcome.Unreachable;
         }
     }
@@ -137,11 +142,20 @@ public sealed partial class PcPairingClient
         return authority.LastIndexOf(':') > authority.LastIndexOf(']');
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "The PC at {Address} did not answer the pairing.")]
-    private partial void LogUnreachable(Uri address, Exception exception);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Pairing starts. Addresses, in order: {Addresses}. Invitation: {Invitation}.")]
+    private partial void LogStarted(string addresses, string invitation);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The PC at {Address} showed another certificate than the one of the code QR.")]
-    private partial void LogWrongCertificate(Uri address);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Pairing with {Address}: {Outcome} after {Elapsed:F0} ms.")]
+    private partial void LogOutcome(Uri address, PcPairingOutcome outcome, double elapsed);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The PC at {Address} answered the pairing with HTTP {Status}; {Certificate}.")]
+    private partial void LogAnswer(Uri address, int status, string certificate);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The PC at {Address} did not answer the pairing: {Hint}; {Certificate}.")]
+    private partial void LogUnreachable(Exception exception, Uri address, string hint, string certificate);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The computer at {Address} is not the one of the code QR, nothing was sent to it: {Certificate}.")]
+    private partial void LogWrongCertificate(Uri address, string certificate);
 }
 
 /// <summary>What a pairing attempt gave.</summary>

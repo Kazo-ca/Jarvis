@@ -157,6 +157,27 @@ public sealed class MobileTests : PageTest
         await Expect(settings.Locator("[data-phone-call-output='Speaker']")).ToBeCheckedAsync();
     }
 
+    [Test]
+    public async Task The_journal_shows_what_the_phone_noted_about_the_link()
+    {
+        await Phone.Locator("[data-phone-settings-open]").ClickAsync();
+        await Page.Locator("[data-phone-settings] [data-phone-journal-open]").ClickAsync();
+
+        var journal = Page.Locator("[data-phone-journal]");
+        await Expect(journal.Locator("[data-phone-journal-link]")).ToHaveTextAsync("Connected");
+        await Expect(journal.Locator("[data-phone-journal-pc]")).ToContainTextAsync(new Uri(WebHost.BaseAddress.ToString()).Authority);
+        await Expect(journal.Locator("[data-phone-journal-line]").Filter(new() { HasText = "The PC is reached" }).First).ToBeVisibleAsync();
+
+        // No share sheet in a browser: the button is greyed with its reason (ADR 0028, section 5).
+        await Expect(journal.Locator("[data-phone-journal-share]")).ToBeDisabledAsync();
+        await Expect(journal.Locator("[data-phone-journal-share-unavailable]")).ToBeVisibleAsync();
+
+        // The screen underneath stayed alive: going back shows the settings again.
+        await journal.Locator("[data-phone-journal-back]").ClickAsync();
+        await Expect(journal).ToHaveCountAsync(0);
+        await Expect(Page.Locator("[data-phone-settings]")).ToBeVisibleAsync();
+    }
+
     private async Task<IPage> OpenPcAsync()
     {
         var pc = await Context.NewPageAsync();

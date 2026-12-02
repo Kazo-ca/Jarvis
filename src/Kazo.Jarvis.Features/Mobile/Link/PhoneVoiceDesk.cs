@@ -136,6 +136,7 @@ public sealed partial class PhoneVoiceDesk : IDeviceAudio, IEventHandler<TurnSta
             return false;
         }
 
+        LogRecordingTaken(phone, received.Length, samples.Length / (double)MicrophoneFormat.SampleRate);
         await bus.PublishAsync<AssistantInput>(new RecordingSubmitted(samples, phone), cancellationToken).ConfigureAwait(false);
         return true;
     }
@@ -153,15 +154,29 @@ public sealed partial class PhoneVoiceDesk : IDeviceAudio, IEventHandler<TurnSta
     {
         ArgumentNullException.ThrowIfNull(blocks);
         var feed = IsReached(phone) ? FeedOf(phone) : null;
-        await foreach (var block in blocks.WithCancellation(cancellationToken).ConfigureAwait(false))
+        long kept = 0;
+        long dropped = 0;
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        LogUtteranceStarted(phone, turn, feed is not null && IsListening(phone, turn) ? "listened to" : "not listened to (another turn, or the phone is not reached)");
+        try
         {
-            if (feed is null || !IsListening(phone, turn))
+            await foreach (var block in blocks.WithCancellation(cancellationToken).ConfigureAwait(false))
             {
-                // Read to the end without keeping: the phone stops at StopListening.
-                continue;
-            }
+                if (feed is null || !IsListening(phone, turn))
+                {
+                    // Read to the end without keeping: the phone stops at StopListening.
+                    dropped += block.Length;
+                    continue;
+                }
 
-            feed.Write(PhonePcm.ToSamples(block));
+                kept += block.Length;
+                feed.Write(PhonePcm.ToSamples(block));
+            }
+        }
+        finally
+        {
+            // Bytes kept far below 32 000 per second of listening mean the microphone of the phone gave little or nothing.
+            LogUtteranceEnded(phone, turn, kept, dropped, System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         }
     }
 
@@ -181,10 +196,13 @@ public sealed partial class PhoneVoiceDesk : IDeviceAudio, IEventHandler<TurnSta
             listening = (message.Turn, phone);
         }
 
-        if (channel is not null)
+        if (channel is null)
         {
-            await channel.ListenNowAsync(phone, message.Turn.Value).ConfigureAwait(false);
+            LogNoChannel(phone, message.Turn.Value);
+            return;
         }
+
+        await channel.ListenNowAsync(phone, message.Turn.Value).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -226,6 +244,18 @@ public sealed partial class PhoneVoiceDesk : IDeviceAudio, IEventHandler<TurnSta
             return listening.Turn.Value == turn && string.Equals(listening.Phone, phone, StringComparison.Ordinal);
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "A recording from {Phone} was taken: {Bytes} bytes, {Seconds:F1} s.")]
+    private partial void LogRecordingTaken(string phone, long bytes, double seconds);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The microphone stream of {Phone} for turn {Turn} starts: {Outcome}.")]
+    private partial void LogUtteranceStarted(string phone, long turn, string outcome);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The microphone stream of {Phone} for turn {Turn} ended after {Elapsed:F0} ms: {Kept} bytes kept, {Dropped} dropped.")]
+    private partial void LogUtteranceEnded(string phone, long turn, long kept, long dropped, double elapsed);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Turn {Turn} listens to {Phone}, but the phone server is not open: the phone is not told to open its microphone.")]
+    private partial void LogNoChannel(string phone, long turn);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "A recording from {Phone} was refused: {Reason}")]
     private partial void LogRecordingRefused(string phone, string reason);

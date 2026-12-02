@@ -1,4 +1,6 @@
+using Kazo.Jarvis.Mobile.Diagnostics;
 using Kazo.Jarvis.Mobile.UI;
+using Kazo.Jarvis.Mobile.UI.Mobile.Diagnostics;
 using Kazo.Jarvis.Mobile.Native;
 using Kazo.Jarvis.Mobile.Voice;
 using Kazo.Jarvis.Mobile.UI.Mobile.Native;
@@ -21,6 +23,19 @@ public static class MauiProgram
         builder.Services.AddBlazorWebViewDeveloperTools();
         builder.Logging.AddDebug();
 #endif
+
+        // The technical log, in Debug and in Release: the journal of the phone (memory, a file that survives a crash,
+        // its screen, and its lines sent to the PC) and logcat (adb logcat -s Jarvis). The app says everything from
+        // the debug level; the libraries from the information level, which gives the steps of the SignalR connection.
+        var journal = new PhoneJournal(TimeProvider.System, Path.Combine(Microsoft.Maui.Storage.FileSystem.AppDataDirectory, "logs"));
+        builder.Services.AddSingleton(journal);
+        builder.Logging.SetMinimumLevel(LogLevel.Debug);
+        builder.Logging.AddFilter("Microsoft", LogLevel.Information);
+        builder.Logging.AddFilter("System", LogLevel.Information);
+        builder.Logging.AddProvider(new PhoneJournalLoggerProvider(journal, LogLevel.Debug));
+        builder.Logging.AddProvider(new LogcatLoggerProvider());
+        builder.Services.AddSingleton<IJournalSharing, AndroidJournalSharing>();
+        CrashNotes.Watch(journal);
 
         // The native functions first (ADR 0028, section 5), then the phone slices and their texts in the language of
         // the device. The link is scoped: one BlazorWebView, so one link for the whole app.

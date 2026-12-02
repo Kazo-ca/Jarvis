@@ -1,5 +1,6 @@
 using Kazo.Jarvis.Features.Shared;
 using Kazo.Jarvis.Kernel.Localization;
+using Kazo.Jarvis.Mobile.UI.Mobile.Diagnostics;
 using Kazo.Jarvis.Mobile.UI.Mobile.Link;
 using Kazo.Jarvis.Mobile.UI.Mobile.Native;
 using Kazo.Jarvis.Mobile.UI.Mobile.Native.Browser;
@@ -35,6 +36,11 @@ public static class MobileUiServiceCollectionExtensions
         services.TryAddScoped<IPcLink>(provider => provider.GetRequiredService<SignalRPcLink>());
         services.TryAddScoped<PcPairingClient>();
         services.TryAddSingleton<IQrScanner, NoQrScanner>();
+
+        // The journal of the phone: a host that wants its file and its sharing registers them before (the MAUI host).
+        services.TryAddSingleton<PhoneJournal>();
+        services.TryAddSingleton<IJournalSharing, NoJournalSharing>();
+        services.TryAddScoped<PhoneJournalDoor>();
         return services;
     }
 

@@ -1,7 +1,11 @@
 using Kazo.Jarvis.Features.Mobile.Link;
 using Kazo.Jarvis.Kernel.PhoneLink;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.Http.Connections.Features;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Kazo.Jarvis.Mobile.Server;
 
@@ -9,13 +13,14 @@ namespace Kazo.Jarvis.Mobile.Server;
 /// The hub the phones connect to (ADR 0028, section 3). It answers nothing without the token of a paired phone
 /// (US4.2): a connection without one is closed at once. Each method only hands over to <see cref="PhoneLinkDesk"/>.
 /// </summary>
-public sealed class PhoneLinkHub : Hub
+public sealed partial class PhoneLinkHub : Hub
 {
     private readonly PhoneLinkDesk desk;
     private readonly IPairedPhones phones;
     private readonly PhoneVoiceDesk voice;
     private readonly PhoneConnections connections;
     private readonly PhoneVoiceChannel channel;
+    private readonly ILogger logger;
 
     /// <summary>Creates the hub for one call.</summary>
     /// <param name="desk">The PC side of the link.</param>
@@ -23,8 +28,10 @@ public sealed class PhoneLinkHub : Hub
     /// <param name="voice">The PC side of the phone voice (ADR 0029).</param>
     /// <param name="connections">The open links of each phone, closed when their phone is revoked.</param>
     /// <param name="channel">The voice sent to the phones, told when a sentence was played.</param>
-    public PhoneLinkHub(PhoneLinkDesk desk, IPairedPhones phones, PhoneVoiceDesk voice, PhoneConnections connections, PhoneVoiceChannel channel)
+    /// <param name="logger">Logs who connects, what is asked and what the phone itself reports; never a token.</param>
+    public PhoneLinkHub(PhoneLinkDesk desk, IPairedPhones phones, PhoneVoiceDesk voice, PhoneConnections connections, PhoneVoiceChannel channel, ILogger<PhoneLinkHub>? logger = null)
     {
+        this.logger = logger ?? NullLogger<PhoneLinkHub>.Instance;
         this.channel = channel;
         this.desk = desk;
         this.phones = phones;
@@ -35,9 +42,12 @@ public sealed class PhoneLinkHub : Hub
     /// <inheritdoc />
     public override async Task OnConnectedAsync()
     {
-        var phone = await phones.FindAsync(TokenOf(Context.GetHttpContext()), Context.ConnectionAborted).ConfigureAwait(false);
+        var http = Context.GetHttpContext();
+        var token = TokenOf(http);
+        var phone = await phones.FindAsync(token, Context.ConnectionAborted).ConfigureAwait(false);
         if (phone is null)
         {
+            LogRefused(http?.Connection.RemoteIpAddress, string.IsNullOrEmpty(token) ? "it sent no token" : "its token is unknown (revoked, or paired with another PC)");
             Context.Abort();
             return;
         }
@@ -45,6 +55,7 @@ public sealed class PhoneLinkHub : Hub
         Context.Items[nameof(IPairedPhones)] = phone;
         connections.Add(phone.Id, Context);
         voice.Connected(phone.Id);
+        LogConnected(phone.Name, phone.Id, Context.ConnectionId, http?.Connection.RemoteIpAddress, Context.Features.Get<IHttpTransportFeature>()?.TransportType.ToString() ?? "?", connections.Count);
         await base.OnConnectedAsync().ConfigureAwait(false);
     }
 
@@ -55,6 +66,7 @@ public sealed class PhoneLinkHub : Hub
         {
             voice.Disconnected(phone);
             channel.Gone(phone);
+            LogDisconnected(exception, phone, Context.ConnectionId, exception is null ? "closed" : exception.GetType().Name, connections.Count);
         }
 
         await base.OnDisconnectedAsync(exception).ConfigureAwait(false);
@@ -75,7 +87,9 @@ public sealed class PhoneLinkHub : Hub
     public async Task<bool> SubmitText(string text)
     {
         EnsurePaired();
-        return await desk.SubmitTextAsync(text, Context.ConnectionAborted).ConfigureAwait(false);
+        var taken = await desk.SubmitTextAsync(text, Context.ConnectionAborted).ConfigureAwait(false);
+        LogAsked(Phone, PhoneLinkContract.SubmitText, taken ? $"taken ({text?.Length ?? 0} characters)" : "refused (Jarvis is busy, or the text is empty)");
+        return taken;
     }
 
     /// <summary>A recording sent with "Send" (ADR 0029, section 1): a WAV file in blocks.</summary>
@@ -90,21 +104,25 @@ public sealed class PhoneLinkHub : Hub
     [HubMethodName(PhoneLinkContract.Stop)]
     public async Task Stop()
     {
-        EnsurePaired();
+        LogAsked(Phone, PhoneLinkContract.Stop, "published");
         await voice.StopAsync(Context.ConnectionAborted).ConfigureAwait(false);
     }
 
     /// <summary>Start the live call on this phone (ADR 0029, section 4).</summary>
     /// <returns>When it is asked.</returns>
     [HubMethodName(PhoneLinkContract.StartCall)]
-    public async Task StartCall() => await voice.StartCallAsync(Phone, Context.ConnectionAborted).ConfigureAwait(false);
+    public async Task StartCall()
+    {
+        LogAsked(Phone, PhoneLinkContract.StartCall, "published");
+        await voice.StartCallAsync(Phone, Context.ConnectionAborted).ConfigureAwait(false);
+    }
 
     /// <summary>Hang up (ADR 0029, section 4).</summary>
     /// <returns>When it is asked.</returns>
     [HubMethodName(PhoneLinkContract.EndCall)]
     public async Task EndCall()
     {
-        EnsurePaired();
+        LogAsked(Phone, PhoneLinkContract.EndCall, "published");
         await voice.EndCallAsync(Context.ConnectionAborted).ConfigureAwait(false);
     }
 
@@ -113,6 +131,7 @@ public sealed class PhoneLinkHub : Hub
     [HubMethodName(PhoneLinkContract.Activate)]
     public async Task<bool> Activate()
     {
+        LogAsked(Phone, PhoneLinkContract.Activate, "published");
         await voice.ActivateAsync(Phone, Context.ConnectionAborted).ConfigureAwait(false);
         return true;
     }
@@ -131,6 +150,24 @@ public sealed class PhoneLinkHub : Hub
     [HubMethodName(PhoneLinkContract.VoicePlayed)]
     public void VoicePlayed(Guid clip, bool played) => channel.Played(Phone, clip, played);
 
+    /// <summary>
+    /// Lines of the phone's own log (connection, audio, errors), written into the log of the PC so that one file tells
+    /// both sides of a test. They are text from a paired phone: shown, never acted on.
+    /// </summary>
+    /// <param name="lines">The lines, oldest first.</param>
+    [HubMethodName(PhoneLinkContract.ReportLog)]
+    public void ReportLog(string[] lines)
+    {
+        var phone = PhoneName;
+        foreach (var line in (lines ?? []).Take(PhoneLinkContract.MostLogLines))
+        {
+            if (!string.IsNullOrWhiteSpace(line))
+            {
+                LogFromPhone(phone, Clean(line));
+            }
+        }
+    }
+
     /// <summary>The identity of this paired phone (<see cref="PhoneIdentity.Id"/>); throws for an unknown one.</summary>
     private string Phone
     {
@@ -140,6 +177,37 @@ public sealed class PhoneLinkHub : Hub
             return ((PhoneIdentity)Context.Items[nameof(IPairedPhones)]!).Id;
         }
     }
+
+    private string PhoneName
+    {
+        get
+        {
+            EnsurePaired();
+            return ((PhoneIdentity)Context.Items[nameof(IPairedPhones)]!).Name;
+        }
+    }
+
+    // A line of the phone cannot pass for a line of the PC: cut to size, and every line after the first is marked.
+    private static string Clean(string line)
+    {
+        var cut = line.Length > PhoneLinkContract.LongestLogLine ? line[..PhoneLinkContract.LongestLogLine] + "…" : line;
+        return cut.Replace("\r", string.Empty, StringComparison.Ordinal).Replace("\n", "\n    | ", StringComparison.Ordinal);
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A phone link from {Remote} was refused: {Reason}.")]
+    private partial void LogRefused(System.Net.IPAddress? remote, string reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Phone « {Name} » ({Phone}) connected: link {Connection} from {Remote} over {Transport}; {Open} link(s) open.")]
+    private partial void LogConnected(string name, string phone, string connection, System.Net.IPAddress? remote, string transport, int open);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Phone {Phone} disconnected: link {Connection}, {Cause}; {Open} link(s) open.")]
+    private partial void LogDisconnected(Exception? exception, string phone, string connection, string cause, int open);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Phone {Phone} asked {Method}: {Outcome}.")]
+    private partial void LogAsked(string phone, string method, string outcome);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "[phone {Name}] {Line}")]
+    private partial void LogFromPhone(string name, string line);
 
     // WebSocket carries the token in the query; the other transports in the Authorization header.
     private static string? TokenOf(HttpContext? http)

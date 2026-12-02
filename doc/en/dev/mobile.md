@@ -188,3 +188,64 @@ and two cases of `UtteranceListenerTests`.
 Nothing has run on Android. To check with Benoit: the microphone permission, a recorded message and its answer in
 the phone's speaker, the delay, a call on earpiece, speaker and Bluetooth, echo during the call, and the sound in
 the car over Bluetooth (without the Android Auto screen).
+
+## Diagnostics: the logs (work item `stage4/x-diagnostics`)
+
+Nothing of stage 4 has run on a real phone or on Windows yet. This work item adds no feature: it makes a failed try
+say why. A token and a pairing code are never written, on the PC or on the phone; certificate fingerprints are (they
+are not secret).
+
+### Where to read
+
+| Where | What |
+| --- | --- |
+| PC: `%USERPROFILE%\.kazo\jarvis\logs\jarvis-YYYY-MM-DD.log` | The phone server, each connection and its TLS, the pairing, the hub, the voice, **and the lines of the phone** (prefix `[phone <name>]`) as soon as the link is open |
+| Phone: gear icon › "Diagnostic log", or the button of the same name at the bottom of the pairing screen | The last 300 lines, the state of the link, the address and the fingerprint of the PC; "Share" sends the whole journal (mail, Drive…) |
+| Phone plugged in USB: `adb logcat -s Jarvis` | The same lines live, in Debug and in Release, with what Android says around them |
+
+The journal of the phone (`Mobile/Diagnostics/PhoneJournal`) keeps 2,000 lines in memory and a file of 1 MB at most
+(plus the previous one) in the data of the app: an error nobody caught is written there before the app stops, and is
+read at the next opening. The link sends the lines to the PC every two seconds (`ReportLog`), including those from
+before the connection: one file, the PC's, then tells both sides. The time of each phone line is the phone's.
+
+### Reading a failed try
+
+| What shows | What it means |
+| --- | --- |
+| PC: no line "The phone server listens on port …" | The server is closed ("Open" box of the "Phones" page), or a line says why it could not open (port taken, certificate) |
+| PC: "listens", but no line "Connection … from …" during the try | The phone does not get to Jarvis: wrong address, phone on another network (mobile data, guest Wi-Fi), or the **Windows firewall**. The phone writes "no answer from this address" on its side |
+| Phone: "the PC answers but nothing listens on this port" | The PC is reached, the port is closed: server closed, or wrong port |
+| PC: "Connection … closed after TLS without asking anything"; phone: "certificate REFUSED: the PC showed … paired with …" | The certificate of the PC is not the one of the pairing (certificate made again, or another PC at this address): pair again |
+| PC: "A caller from … was cut" | The address is neither on the local network nor on a VPN (`PhoneNetwork`) |
+| PC: "The pairing of « … » was refused: …" | The reason is given: wrong code and number of the try, expired code, no code in force |
+| PC: "A phone link from … was refused: its token is unknown"; phone: "closed by the PC" at each connection | Phone revoked, or paired with another PC: "Change PC", then pair |
+| Phone: "The microphone permission is refused" | Permission refused; after two refusals Android no longer asks, it is given in the settings of the app |
+| Phone: "The microphone is closed … SILENCE" or "NOTHING was read" | The microphone opens but gives no sound: muted, held by another app, or blocked by Android |
+| PC: "The microphone stream of … ended … : 0 bytes kept, N dropped" | The sound arrives, but for another turn than the one that listens |
+| Phone: "Sentence … plays: usage …, routed to …, volume 0 of …" | The sentence plays, nobody hears it: volume at zero, or an output that is not the expected one (the line names the device) |
+| PC: "the phone never said it was played" | The phone did not answer after a sentence: its journal says what the speaker did |
+| Phone: "The code scanner failed: …" | No Google Play services, or the scanner module still being fetched: type the address and the code |
+| Phone: line `CRT App: An error nobody caught …` | A crash, with its stack |
+
+### What was fixed on the way
+
+1. **An error specific to Android stopped the retries for good.** The link only caught a list of .NET errors; an error
+   of another type (Android has its own) escaped `TryConnectAsync` and the phone never tried again. Any error now
+   starts a new attempt; the pairing does the same.
+2. **A refused certificate is recognised by the check itself** (`PinnedCertificate.Refused`), no longer by the shape
+   of the error, which changes from one platform to another.
+3. **One TLS stack.** The pairing request and the SignalR negotiation go through `SocketsHttpHandler`, like the
+   WebSocket of the link (.NET's TLS), instead of Android's stack, which also checks the host name, while the
+   certificate of the PC names none. Connection timeout: 8 seconds.
+4. **A sentence that does not play no longer waits.** Any error of the speaker answers "not played" to the PC, instead
+   of leaving it waiting for the length of the sentence plus 10 seconds; a track that does not advance is given up
+   after the length of the sentence plus 3 seconds; a badly created `AudioTrack` or a refused write are said.
+5. **A microphone Android creates without recording** (held by another app) is told "unavailable" instead of giving
+   silence; any error while opening the microphone warns the PC, which stops listening.
+6. **What the hub starts without waiting** (`ListenNow`, `PlayVoice`) goes through a guard that writes the error.
+7. **The PC server** writes any error while opening or closing (a changed setting called it with nobody waiting for
+   the result), and the QR code scanner no longer takes the pairing screen down if Google Play throws at opening.
+
+Tests: `PhoneJournalTests`, five cases of `PhoneServerTests` (the log of the PC tells a whole try and receives the
+lines of the phone, refused pairing, refused certificate, unknown token, closed port), and Playwright: the journal
+opens from the settings and from the pairing screen. None of this has run on Android: the APK is only built by CI.

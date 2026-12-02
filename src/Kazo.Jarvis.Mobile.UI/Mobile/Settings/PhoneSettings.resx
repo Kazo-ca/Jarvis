@@ -15,4 +15,5 @@
   <data name="Output_Speaker" xml:space="preserve"><value>Speaker</value></data>
   <data name="Output_Bluetooth" xml:space="preserve"><value>Bluetooth</value></data>
   <data name="Saved" xml:space="preserve"><value>Saved.</value></data>
+  <data name="Journal" xml:space="preserve"><value>Diagnostic log</value></data>
 </root>

@@ -121,6 +121,11 @@ public sealed partial class PhoneServer : IPhoneServer, IHostedService, IAsyncDi
 
             if (!options.Open)
             {
+                if (app is not null && logger is not null)
+                {
+                    LogClosed(logger, "the setting Mobile.Server.Open is off");
+                }
+
                 await CloseAsync().ConfigureAwait(false);
                 status = PhoneServerStatus.Closed(port);
                 return;
@@ -143,6 +148,16 @@ public sealed partial class PhoneServer : IPhoneServer, IHostedService, IAsyncDi
                 LogNoCertificate(logger, exception);
             }
         }
+#pragma warning disable CA1031 // Called without anyone waiting (a changed setting): an error nobody logs would vanish.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            status = PhoneServerStatus.Closed(fixedPort ?? settings.Read(PhoneServerOptions.Section).Port) with { Problem = exception.Message };
+            if (logger is not null)
+            {
+                LogFailed(logger, exception);
+            }
+        }
         finally
         {
             turn.Release();
@@ -153,14 +168,20 @@ public sealed partial class PhoneServer : IPhoneServer, IHostedService, IAsyncDi
 
     private async Task ListenAsync(int port)
     {
-        var certificate = await PhoneServerCertificate.LoadOrCreateAsync(vault).ConfigureAwait(false);
+        var certificate = await PhoneServerCertificate.LoadOrCreateAsync(vault, logger).ConfigureAwait(false);
         var fingerprint = PhoneServerCertificate.FingerprintOf(certificate);
 
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
         builder.WebHost.UseKestrelCore().ConfigureKestrel(kestrel =>
         {
             // Every address of the PC: the filter below keeps only the local network and the VPN.
-            kestrel.ListenAnyIP(port, listen => listen.UseHttps(certificate));
+            // Around HTTPS, two notes for the log (see ConnectionLog): who knocked, and whether TLS went through.
+            kestrel.ListenAnyIP(port, listen =>
+            {
+                listen.Use(next => connection => NoteConnectionAsync(connection, next));
+                listen.UseHttps(certificate);
+                listen.Use(next => connection => NoteTlsAsync(connection, next));
+            });
             kestrel.AddServerHeader = false;
             kestrel.Limits.MaxRequestBodySize = 64 * 1024;
         });
@@ -181,6 +202,7 @@ public sealed partial class PhoneServer : IPhoneServer, IHostedService, IAsyncDi
         builder.Services.AddJarvisPhoneLinkServer();
         var built = builder.Build();
         built.Use(RefuseOutsidersAsync);
+        built.Use(NoteRequestAsync);
         built.UseRouting();
         built.MapJarvisPhoneLink();
         built.MapJarvisPhonePairing();
@@ -194,10 +216,15 @@ public sealed partial class PhoneServer : IPhoneServer, IHostedService, IAsyncDi
             var bound = built.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()?.Addresses
                 .Select(address => new Uri(address.Replace("[::]", "localhost", StringComparison.Ordinal)).Port)
                 .FirstOrDefault() ?? port;
-            status = new PhoneServerStatus(true, bound, PhoneNetwork.AddressesOf(bound, Uri.UriSchemeHttps), fingerprint);
+            var addresses = PhoneNetwork.AddressesOf(bound, Uri.UriSchemeHttps);
+            status = new PhoneServerStatus(true, bound, addresses, fingerprint);
             if (logger is not null)
             {
-                LogListening(logger, bound);
+                LogListening(logger, bound, string.Join(", ", addresses), fingerprint);
+                if (addresses.Count == 0)
+                {
+                    LogNoAddress(logger);
+                }
             }
         }
         catch (Exception exception) when (exception is IOException or InvalidOperationException or System.Net.Sockets.SocketException)
@@ -217,6 +244,11 @@ public sealed partial class PhoneServer : IPhoneServer, IHostedService, IAsyncDi
         {
             app = null;
             status = status with { Listening = false, Addresses = [] };
+            if (logger is not null && stopped)
+            {
+                LogClosed(logger, "Jarvis stops");
+            }
+
             services.GetRequiredService<PhoneVoiceDesk>().Attach(null);
             await running.StopAsync().ConfigureAwait(false);
             await running.DisposeAsync().ConfigureAwait(false);
@@ -224,10 +256,15 @@ public sealed partial class PhoneServer : IPhoneServer, IHostedService, IAsyncDi
     }
 
     // Before anything else, so that a caller from the Internet learns nothing, not even that Jarvis listens there.
-    private static Task RefuseOutsidersAsync(HttpContext context, RequestDelegate next)
+    private Task RefuseOutsidersAsync(HttpContext context, RequestDelegate next)
     {
         if (!PhoneNetwork.IsAllowed(context.Connection.RemoteIpAddress))
         {
+            if (logger is not null)
+            {
+                LogOutsider(logger, context.Connection.RemoteIpAddress);
+            }
+
             context.Abort();
             return Task.CompletedTask;
         }
@@ -235,8 +272,100 @@ public sealed partial class PhoneServer : IPhoneServer, IHostedService, IAsyncDi
         return next(context);
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "The phone server listens on port {Port}.")]
-    private static partial void LogListening(ILogger logger, int port);
+    // What each request got, never its query (the token of a WebSocket travels there).
+    private async Task NoteRequestAsync(HttpContext context, RequestDelegate next)
+    {
+        if (context.Features.Get<Microsoft.AspNetCore.Connections.Features.IConnectionItemsFeature>() is { } connection)
+        {
+            connection.Items[Asked] = true;
+        }
+
+        try
+        {
+            await next(context).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (logger is not null)
+            {
+                LogRequest(logger, context.Request.Method, context.Request.Path, context.Response.StatusCode, context.Connection.RemoteIpAddress);
+            }
+        }
+    }
+
+    // The first note of a connection: a phone that leaves no such line never reached the PC (wrong address, another
+    // network, or the Windows firewall).
+    private async Task NoteConnectionAsync(Microsoft.AspNetCore.Connections.ConnectionContext connection, Microsoft.AspNetCore.Connections.ConnectionDelegate next)
+    {
+        if (logger is not null)
+        {
+            LogConnection(logger, connection.ConnectionId, connection.RemoteEndPoint);
+        }
+
+        await next(connection).ConfigureAwait(false);
+
+        // Kestrel ends a failed TLS handshake without a word above the debug level: said here. With TLS 1.3 the PC
+        // has finished its part before the phone judges the certificate, so a phone that refuses it shows as a
+        // connection that did TLS and then asked nothing.
+        if (logger is null)
+        {
+            return;
+        }
+
+        if (!connection.Items.ContainsKey(TlsDone))
+        {
+            LogTlsFailed(logger, connection.ConnectionId, connection.RemoteEndPoint);
+        }
+        else if (!connection.Items.ContainsKey(Asked))
+        {
+            LogNothingAsked(logger, connection.ConnectionId, connection.RemoteEndPoint);
+        }
+    }
+
+    private async Task NoteTlsAsync(Microsoft.AspNetCore.Connections.ConnectionContext connection, Microsoft.AspNetCore.Connections.ConnectionDelegate next)
+    {
+        connection.Items[TlsDone] = true;
+        if (logger is not null)
+        {
+            var tls = connection.Features.Get<Microsoft.AspNetCore.Connections.Features.ITlsHandshakeFeature>();
+            LogTlsDone(logger, connection.ConnectionId, tls?.Protocol.ToString() ?? "?");
+        }
+
+        await next(connection).ConfigureAwait(false);
+    }
+
+    private static readonly object TlsDone = new();
+    private static readonly object Asked = new();
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The phone server listens on port {Port}. Addresses for the phones: {Addresses}. Certificate SHA-256: {Fingerprint}. A phone that cannot connect and leaves no \"Connection ... from\" line below is stopped before Jarvis: check the address, the network of the phone, and the Windows firewall for this port.")]
+    private static partial void LogListening(ILogger logger, int port, string addresses, string fingerprint);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The phone server found no local network or VPN address on this PC: a phone has nothing to reach.")]
+    private static partial void LogNoAddress(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The phone server is closed: {Reason}.")]
+    private static partial void LogClosed(ILogger logger, string reason);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The phone server could not be opened or closed.")]
+    private static partial void LogFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A caller from {Address} was cut: neither the local network nor a VPN.")]
+    private static partial void LogOutsider(ILogger logger, IPAddress? address);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Connection {Connection} from {Remote}.")]
+    private static partial void LogConnection(ILogger logger, string connection, EndPoint? remote);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Connection {Connection}: TLS done ({Protocol}).")]
+    private static partial void LogTlsDone(ILogger logger, string connection, string protocol);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Connection {Connection} from {Remote} ended before TLS was done: the caller does not speak HTTPS, or it refused the certificate of the PC.")]
+    private static partial void LogTlsFailed(ILogger logger, string connection, EndPoint? remote);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Connection {Connection} from {Remote} closed after TLS without asking anything: most likely the caller refused the certificate of the PC (a phone paired with another certificate must be paired again).")]
+    private static partial void LogNothingAsked(ILogger logger, string connection, EndPoint? remote);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Method} {Path} -> {Status} for {Remote}.")]
+    private static partial void LogRequest(ILogger logger, string method, string path, int status, IPAddress? remote);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The phone server could not listen on port {Port}.")]
     private static partial void LogNotListening(ILogger logger, int port, Exception exception);

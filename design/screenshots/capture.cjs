@@ -112,6 +112,13 @@ await phone.locator('[data-phone-answer]').last().waitFor({ timeout: 60000 });
 await phone.waitForTimeout(500);
 await phone.screenshot({ path: shot('phone') });
 
+// The journal of the phone (stage4/x-diagnostics): from the settings, what the phone noted about the link.
+await phone.locator('[data-phone-settings-open]').click();
+await phone.locator('[data-phone-settings] [data-phone-journal-open]').click();
+await phone.locator('[data-phone-journal-line]').first().waitFor();
+await phone.waitForTimeout(500);
+await phone.screenshot({ path: shot('phone-journal') });
+
 // Pairing (stage4/2-pairing): the « Phones » page with the code QR, and the pairing screen of the phone.
 await page.locator('#open-settings').click();
 await settings.locator("[data-settings-page='Mobile.Phones']").click();
