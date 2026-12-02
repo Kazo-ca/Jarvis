@@ -34,6 +34,7 @@ libre est indiqué dans la [mémoire du projet](../../memory/README.md).
 | [0026](0026-projects-subjects-and-their-threads.md) | La vue des projets, des sujets et de leurs fils : rail des projets, fil du sujet et fil de la tâche, réponse « T3> », projet Général, ouverte par le double-clic de l'ADR 0027 (complète 0013 et 0025) | Accepté |
 | [0027](0027-orb-gestures.md) | Les gestes sur l'orbe : clic gauche pour écouter, clic droit pour l'éventail, double-clic pour la vue des projets (remplace la section 3 de 0010) | Accepté |
 | [0028](0028-android-app-and-mobile-web-version.md) | L'application Android, sa version web et le pont vers les fonctions natives : RCL `Kazo.Jarvis.Mobile.UI`, contrat `IPcLink`, SignalR, pages `/mobile` de l'hôte Web (complète 0003) | Accepté |
+| [0029](0029-phone-voice.md) | La voix sur le téléphone : toucher l'orbe, fin de phrase trouvée par le PC, micro et sortie par appareil (`IDeviceAudio`), seul l'appareil qui a écouté parle, voix en PCM (complète 0005 et 0028) | Proposé |
 
 Les neuf premiers ADR sont ceux de l'étape 1, listés dans le
 [document de conception](../plans/design.md#méthode-de-travail-et-premiers-adr).
