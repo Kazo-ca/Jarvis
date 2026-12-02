@@ -531,17 +531,28 @@
         }
     </text>;
 
+    private readonly object orbGate = new();
+    private Kazo.Jarvis.Kernel.Desktop.IDialogService? dialogs;
+    private bool disposed;
+    private bool windowGone;
+
+    // The orb is held while the window of the view is on the screen. This follows the events of the window, not
+    // what was drawn: a page that no longer draws (its browser is gone, the test host keeps it a while) would
+    // otherwise keep the orb after the view is closed, and the host would never show its own orb again.
     private void HoldOrb()
     {
-        var shown = frame?.IsMinimized(ProjectsViewOpener.DialogKey) != true;
-        if (shown && orbHold is null && orbFace is not null)
+        lock (orbGate)
         {
-            orbHold = orbDock?.Hold();
-        }
-        else if (!shown && orbHold is not null)
-        {
-            orbHold.Dispose();
-            orbHold = null;
+            var shown = !disposed && !windowGone && frame?.IsMinimized(ProjectsViewOpener.DialogKey) != true;
+            if (shown && orbHold is null && orbFace is not null)
+            {
+                orbHold = orbDock?.Hold();
+            }
+            else if (!shown && orbHold is not null)
+            {
+                orbHold.Dispose();
+                orbHold = null;
+            }
         }
     }
 
@@ -549,11 +560,24 @@
     {
         if (key == ProjectsViewOpener.DialogKey)
         {
+            windowGone = false;
+            HoldOrb();
             _ = InvokeAsync(() =>
             {
-                HoldOrb();
-                StateHasChanged();
+                if (!disposed)
+                {
+                    StateHasChanged();
+                }
             });
+        }
+    }
+
+    private void OnWindowClosed(string key)
+    {
+        if (key == ProjectsViewOpener.DialogKey)
+        {
+            windowGone = true;
+            HoldOrb();
         }
     }
 
@@ -567,6 +591,12 @@
         if (frame is not null)
         {
             frame.Changed += OnFrameChanged;
+        }
+
+        dialogs = Services.GetService<Kazo.Jarvis.Kernel.Desktop.IDialogService>();
+        if (dialogs is not null)
+        {
+            dialogs.Closed += OnWindowClosed;
         }
 
         HoldOrb();
@@ -609,13 +639,18 @@
     /// <inheritdoc />
     public void Dispose()
     {
+        disposed = true;
         if (frame is not null)
         {
             frame.Changed -= OnFrameChanged;
         }
 
-        orbHold?.Dispose();
-        orbHold = null;
+        if (dialogs is not null)
+        {
+            dialogs.Closed -= OnWindowClosed;
+        }
+
+        HoldOrb();
         watching?.Dispose();
         Board.Changed -= OnChanged;
         State.Changed -= OnChanged;
