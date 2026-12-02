@@ -75,6 +75,9 @@ public sealed record SubjectBoard(string Key, string? Name, IReadOnlyList<TaskSt
     /// <summary>When the user made the subject with « + Nouveau sujet »; <see langword="null"/> for a subject that comes from its tasks.</summary>
     public DateTimeOffset? MadeAt { get; init; }
 
+    /// <summary>Whether the user put it in the archives. A subject with a task in progress is never in the archives.</summary>
+    public bool Archived { get; init; }
+
     /// <summary>How many tasks are done or stopped.</summary>
     public int Done => Steps.Count(step => step.Kind is StepKind.Done or StepKind.Stopped);
 
@@ -147,6 +150,9 @@ public sealed record ProjectsOverview(IReadOnlyList<ProjectBoard> Projects, IRea
     /// <summary>The identifier of the built-in project.</summary>
     public const string GeneralId = "_general";
 
+    /// <summary>The subject key of the thread of a project (ADR 0026, section 2).</summary>
+    public const string ThreadKey = Kazo.Jarvis.Kernel.Conversation.ThreadAddress.ProjectThread;
+
     /// <summary>How many tasks wait for the user, all projects together.</summary>
     public int Waiting => Projects.Sum(project => project.Waiting);
 
@@ -168,8 +174,9 @@ public sealed record ProjectsOverview(IReadOnlyList<ProjectBoard> Projects, IRea
     /// <param name="tasks">The tasks of the board.</param>
     /// <param name="catalog">The projects, when the host has them.</param>
     /// <param name="subjects">The subjects the user made (ADR 0026, section 11, point 2); those of a project that is gone are left out.</param>
+    /// <param name="marks">What the user changed about subjects: a name, the archives.</param>
     /// <returns>What the view shows.</returns>
-    public static ProjectsOverview From(IReadOnlyList<WorkTask> tasks, IProjectCatalog? catalog, IReadOnlyList<UserSubject>? subjects = null)
+    public static ProjectsOverview From(IReadOnlyList<WorkTask> tasks, IProjectCatalog? catalog, IReadOnlyList<UserSubject>? subjects = null, IReadOnlyList<SubjectMark>? marks = null)
     {
         ArgumentNullException.ThrowIfNull(tasks);
         var children = tasks.Where(task => task.ParentId is not null).ToLookup(task => task.ParentId!);
@@ -201,9 +208,9 @@ public sealed record ProjectsOverview(IReadOnlyList<ProjectBoard> Projects, IRea
         }
 
         var projects = definitions
-            .Select(project => new ProjectBoard(project.Id, project.Name, project.Folder, Subjects(byProject[project.Id], children, task => task.Topic, Made(subjects, project.Id))))
+            .Select(project => new ProjectBoard(project.Id, project.Name, project.Folder, Marked(Subjects(byProject[project.Id], children, task => task.Topic, Made(subjects, project.Id)), marks, project.Id)))
             // Outside a project, the folder or the repository of a task is the closest thing to a subject.
-            .Append(new ProjectBoard(GeneralId, string.Empty, null, Subjects(general, children, GeneralKey, Made(subjects, GeneralId))))
+            .Append(new ProjectBoard(GeneralId, string.Empty, null, Marked(Subjects(general, children, GeneralKey, Made(subjects, GeneralId)), marks, GeneralId)))
             .ToList();
         return new ProjectsOverview(projects, without);
     }
@@ -215,6 +222,19 @@ public sealed record ProjectsOverview(IReadOnlyList<ProjectBoard> Projects, IRea
     {
         ArgumentNullException.ThrowIfNull(task);
         return task.Project == TaskKeys.Inbox ? task.Topic : task.Project;
+    }
+
+    // The name the user gave wins; the archives come last. A subject that works again leaves the archives by itself.
+    private static List<SubjectBoard> Marked(List<SubjectBoard> subjects, IReadOnlyList<SubjectMark>? marks, string project)
+    {
+        var mine = (marks ?? []).Where(mark => mark.Project == project).ToList();
+        return mine.Count == 0
+            ? subjects
+            : [.. subjects
+                .Select(subject => mine.FirstOrDefault(mark => mark.Key == subject.Key) is { } mark
+                    ? subject with { Name = mark.Name ?? subject.Name, Archived = mark.Archived && subject.Active == 0 }
+                    : subject)
+                .OrderBy(subject => subject.Archived)];
     }
 
     private static List<UserSubject> Made(IReadOnlyList<UserSubject>? subjects, string project) =>

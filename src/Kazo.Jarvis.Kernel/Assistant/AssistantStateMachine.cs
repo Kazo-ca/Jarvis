@@ -20,7 +20,7 @@ public static class AssistantStateMachine
 
         return input switch
         {
-            ActivationRequested activation => Activate(state, activation.Source, activation.Device),
+            ActivationRequested activation => Activate(state, activation.Source, activation.Device, activation.Thread),
             TextSubmitted text => SubmitText(state, text),
             RecordingSubmitted recording => SubmitRecording(state, recording),
             StopRequested => Stop(state),
@@ -56,14 +56,14 @@ public static class AssistantStateMachine
         };
     }
 
-    private static AssistantTransition Activate(AssistantState state, ActivationSource source, string? device)
+    private static AssistantTransition Activate(AssistantState state, ActivationSource source, string? device, Kazo.Jarvis.Kernel.Conversation.ThreadAddress? thread)
     {
         switch (state.Phase)
         {
             case AssistantPhase.Idle:
                 return Refusal(state, source, device) is { } refusal
                     ? Applied(state, refusal)
-                    : StartTurn(state, TurnInput.Voice, null, device: device);
+                    : StartTurn(state, TurnInput.Voice, null, thread, device);
 
             case not AssistantPhase.Idle when source == ActivationSource.Call:
                 return Ignored(state, "a call only starts listening at rest");
@@ -85,7 +85,7 @@ public static class AssistantStateMachine
                     return Applied(idle, cancelled, refused);
                 }
 
-                var started = StartTurn(idle, TurnInput.Voice, null, device: device);
+                var started = StartTurn(idle, TurnInput.Voice, null, thread, device);
                 return started with { Effects = [cancelled, .. started.Effects] };
         }
     }

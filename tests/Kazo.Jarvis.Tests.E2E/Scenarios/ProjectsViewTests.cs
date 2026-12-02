@@ -17,7 +17,11 @@ public sealed class ProjectsViewTests : PageTest
 
     private ILocator Root => Page.Locator("#jarvis-root");
 
-    private ILocator Orb => Page.Locator(".orb-frame .orb");
+    // The orb that is on the screen: the one of the page, or the one the view shows while it holds the orb
+    // (ADR 0031, section 3). Never both.
+    private ILocator Orb => Page.Locator(".orb-frame:not([hidden]) .orb, [data-dialog-key='Projects.View']:not([hidden]) [data-view-orb] .orb");
+
+    private ILocator PageOrb => Page.Locator(".orb-frame");
 
     private ILocator View => Page.Locator("[data-dialog-key='Projects.View'] [data-projects-view]");
 
@@ -35,6 +39,83 @@ public sealed class ProjectsViewTests : PageTest
 
     [TearDown]
     public Task Restore() => RestoreAsync();
+
+    [Test]
+    public async Task The_view_draws_its_own_bar_with_the_status_of_Jarvis_and_the_buttons_of_its_window()
+    {
+        // ADR 0031, sections 1 and 2: no frame of the host around the view; its bar shows the state of the
+        // assistant, the model, the projects, the sessions, the spend and the time, and carries the buttons.
+        await Orb.DblClickAsync();
+        var window = Page.Locator("[data-dialog-key='Projects.View']");
+        var bar = window.Locator("[data-status-bar]");
+        await Expect(window.Locator(".dialog-close")).ToHaveCountAsync(0);
+        await Expect(bar.Locator("[data-status-look]")).ToHaveAttributeAsync("data-status-look", "Idle");
+        await Expect(bar.Locator("[data-status-model]")).Not.ToBeEmptyAsync();
+        await Expect(bar.Locator("[data-status-projects]")).ToBeVisibleAsync();
+        await Expect(bar.Locator("[data-status-spend]")).ToBeVisibleAsync();
+        await Expect(bar.Locator("[data-status-clock]")).Not.ToBeEmptyAsync();
+
+        // The state follows the assistant.
+        await Orb.ClickAsync();
+        await Expect(bar.Locator("[data-status-look]")).ToHaveAttributeAsync("data-status-look", "Listening");
+        await Orb.ClickAsync();
+        await Expect(bar.Locator("[data-status-look]")).ToHaveAttributeAsync("data-status-look", "Idle");
+
+        // Maximize / restore, then minimize: the window stays open, and asking for the view brings it back.
+        var maximize = bar.Locator("[data-window-maximize]");
+        await Expect(maximize).ToHaveAttributeAsync("data-window-maximized", "true");
+        await maximize.ClickAsync();
+        await Expect(maximize).ToHaveAttributeAsync("data-window-maximized", "false");
+        await bar.DblClickAsync(new() { Position = new() { X = 40, Y = 10 } });
+        await Expect(maximize).ToHaveAttributeAsync("data-window-maximized", "true");
+        await bar.Locator("[data-window-minimize]").ClickAsync();
+        await Expect(window).ToHaveAttributeAsync("data-dialog-minimized", "true");
+        await Expect(window).ToBeHiddenAsync();
+        await Orb.DblClickAsync();
+        await Expect(window).ToHaveAttributeAsync("data-dialog-minimized", "false");
+        await Expect(View).ToBeVisibleAsync();
+
+        // The gear opens the settings; the cross closes the view.
+        await bar.Locator("[data-status-settings]").ClickAsync();
+        await Expect(Settings).ToHaveCountAsync(1);
+        await Settings.Locator(".dialog-close").ClickAsync();
+        await bar.Locator("[data-window-close]").ClickAsync();
+        await Expect(window).ToHaveCountAsync(0);
+    }
+
+    [Test]
+    public async Task The_orb_has_its_place_in_the_view_and_the_floating_orb_is_hidden_meanwhile()
+    {
+        // ADR 0031, section 3.
+        await Expect(PageOrb).ToBeVisibleAsync();
+        await Orb.DblClickAsync();
+        var window = Page.Locator("[data-dialog-key='Projects.View']");
+        var inView = window.Locator("[data-view-orb] .orb");
+        await Expect(inView).ToBeVisibleAsync();
+        await Expect(PageOrb).ToBeHiddenAsync();
+
+        // It is on every entry of the rail, and it is the same orb: a click listens, a second one cancels.
+        await View.Locator($"[data-rail='{General}']").ClickAsync();
+        await Expect(inView).ToHaveCountAsync(1);
+        await View.Locator("[data-rail='_attention']").ClickAsync();
+        await Expect(inView).ToHaveCountAsync(1);
+        await inView.ClickAsync();
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Listening");
+        await inView.ClickAsync();
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Idle");
+
+        // Minimized, the view gives the orb back; asked for again, it takes it back.
+        await window.Locator("[data-window-minimize]").ClickAsync();
+        await Expect(PageOrb).ToBeVisibleAsync();
+        await Orb.DblClickAsync();
+        await Expect(inView).ToBeVisibleAsync();
+        await Expect(PageOrb).ToBeHiddenAsync();
+
+        // The gesture that opens the view closes it, and the floating orb comes back.
+        await inView.DblClickAsync();
+        await Expect(window).ToHaveCountAsync(0);
+        await Expect(PageOrb).ToBeVisibleAsync();
+    }
 
     [Test]
     public async Task A_double_click_on_the_orb_opens_the_view_and_a_single_click_still_listens()
@@ -98,6 +179,24 @@ public sealed class ProjectsViewTests : PageTest
         await Expect(View.Locator("[data-find-hit]").First).ToContainTextAsync(HandTitle);
         await View.Locator("#pv-find").FillAsync("zzz");
         await Expect(View.Locator("[data-find-hit]")).ToHaveCountAsync(0);
+        await Expect(View.Locator("[data-find-none]")).ToHaveCountAsync(1);
+
+        // Work item 39: the results are said day by day, a filter keeps a kind of task, and Ctrl+K leads back
+        // to the search from the thread of a task.
+        await View.Locator("#pv-find").FillAsync(string.Empty);
+        await Expect(View.Locator("[data-find-day]")).Not.ToHaveCountAsync(0);
+        await View.Locator("[data-find-filter='Done']").ClickAsync();
+        await Expect(View.Locator("[data-find-filter='Done']")).ToHaveAttributeAsync("aria-pressed", "true");
+        await Expect(View.Locator("[data-find-hit]").Filter(new() { HasTextString = HandTitle })).ToHaveCountAsync(0);
+        await View.Locator("[data-find-filter='Active']").ClickAsync();
+        await Expect(View.Locator("[data-find-hit]").First).ToContainTextAsync(HandTitle);
+        await View.Locator("[data-find-filter='All']").ClickAsync();
+        await HandStep.ClickAsync();
+        await Expect(thread.Locator("[data-task-back]")).ToHaveCountAsync(1);
+        await thread.Locator("[data-task-status]").ClickAsync();
+        await Page.Keyboard.PressAsync("Control+k");
+        await Expect(thread).ToHaveCountAsync(0);
+        await Expect(View.Locator("#pv-find")).ToBeFocusedAsync();
     }
 
     [Test]
@@ -385,6 +484,110 @@ public sealed class ProjectsViewTests : PageTest
         await Expect(Settings.Locator("[data-offer-settings-problem]")).ToHaveCountAsync(0);
     }
 
+    // Work item stage2/32-speak-in-thread: the microphone of a thread and the agent chosen there (ADR 0026, section 4).
+    [Test]
+    public async Task What_is_said_from_a_thread_is_written_there_for_the_task_named_and_the_agent_chosen_answers()
+    {
+        await PressAsync("#hand-session-work");
+        await Orb.DblClickAsync();
+        await View.Locator($"[data-rail='{General}']").ClickAsync();
+        await View.Locator("[data-subject='kazo-bar']").ClickAsync();
+        var requests = View.Locator("[data-thread-message='request']");
+        var answers = View.Locator("[data-thread-message='answer']");
+        var before = await requests.CountAsync();
+        var label = await HandStep.GetAttributeAsync("data-step");
+
+        // The agent chosen answers what is written in the thread.
+        await View.Locator("[data-thread-agent]").SelectOptionAsync("web");
+        await View.Locator("[data-thread-text]").FillAsync("où en est le pied de page ?");
+        await View.Locator("[data-thread-send]").ClickAsync();
+        await Expect(requests).ToHaveCountAsync(before + 1);
+        await Expect(answers.Last).ToHaveAttributeAsync("data-thread-pending", "false", new() { Timeout = 20_000 });
+        await Expect(answers.Last.Locator(".pv-who")).ToHaveTextAsync("Web");
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Idle", new() { Timeout = 20_000 });
+
+        // The microphone of the thread: Jarvis listens, and what is said goes to the thread, for the task named.
+        await View.Locator("[data-thread-speak]").ClickAsync();
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Listening");
+        await Page.Locator("#phrase-text").FillAsync($"For task {label![1..]}, yes, do it like that", new() { Force = true });
+        await Page.Locator("#say-text").DispatchEventAsync("click");
+        await Expect(requests).ToHaveCountAsync(before + 2, new() { Timeout = 20_000 });
+        await Expect(requests.Last.Locator("[data-thread-tag]")).ToHaveTextAsync(label);
+        await Expect(requests.Last).ToContainTextAsync("yes, do it like that");
+        await Expect(requests.Last).Not.ToContainTextAsync("For task");
+        await Expect(answers.Last).ToHaveAttributeAsync("data-thread-pending", "false", new() { Timeout = 20_000 });
+    }
+
+    // Work item stage2/33-project-thread-and-archives: the thread of the project (ADR 0026, section 2).
+    [Test]
+    public async Task The_thread_of_the_project_tells_what_moves_in_its_subjects_and_is_a_conversation_of_its_own()
+    {
+        await PressAsync("#hand-session-work");
+        await Orb.DblClickAsync();
+        await View.Locator($"[data-rail='{General}']").ClickAsync();
+        await View.Locator("[data-project-thread-open]").ClickAsync();
+        var centre = View.Locator("[data-subject-thread='_project']");
+        await Expect(centre).ToHaveCountAsync(1);
+        await Expect(centre.Locator("[data-project-thread-note]")).ToBeVisibleAsync();
+        await Expect(centre.Locator("[data-steps]")).ToBeHiddenAsync();
+
+        // A word when a subject moves, with the name of the subject.
+        var moved = centre.Locator("[data-thread-line='Opened']").Filter(new() { HasTextString = HandTitle });
+        await Expect(moved.Locator("[data-thread-subject='kazo-bar']")).ToHaveCountAsync(1);
+
+        // Written there, a message is answered there and does not show in the thread of a subject.
+        var requests = View.Locator("[data-thread-message='request']");
+        var before = await requests.CountAsync();
+        await View.Locator("[data-thread-text]").FillAsync("où en est le projet ?");
+        await View.Locator("[data-thread-send]").ClickAsync();
+        await Expect(requests).ToHaveCountAsync(before + 1);
+        await Expect(View.Locator("[data-thread-message='answer']").Last).ToHaveAttributeAsync("data-thread-pending", "false", new() { Timeout = 20_000 });
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Idle", new() { Timeout = 20_000 });
+
+        // The link opens the subject.
+        await moved.Locator("[data-thread-subject='kazo-bar']").First.ClickAsync();
+        await Expect(View.Locator("[data-subject-thread='kazo-bar']")).ToHaveCountAsync(1);
+        await Expect(View.Locator("[data-thread]")).Not.ToContainTextAsync("où en est le projet ?");
+    }
+
+    // Renaming, archiving and removing a subject (ADR 0026, section 11).
+    [Test]
+    public async Task A_subject_is_renamed_put_in_the_archives_taken_back_and_removed_when_it_has_no_task()
+    {
+        await Orb.DblClickAsync();
+        await View.Locator($"[data-rail='{General}']").ClickAsync();
+        var name = "Courriels " + Guid.NewGuid().ToString("N")[..6];
+        await View.Locator("[data-subject-new]").ClickAsync();
+        await View.Locator("[data-subject-new-name]").FillAsync(name);
+        await View.Locator("[data-subject-new-create]").ClickAsync();
+        var title = View.Locator("[data-subject-title]");
+        await Expect(title).ToHaveTextAsync(name);
+        var key = await View.Locator(".pv-centre").GetAttributeAsync("data-subject-thread");
+        var row = View.Locator($"[data-subject='{key}']");
+
+        // Renamed: the title and the row follow; the key of the subject does not change.
+        await View.Locator("[data-subject-rename]").ClickAsync();
+        await View.Locator("[data-subject-rename-name]").FillAsync(name + " bis");
+        await View.Locator("[data-subject-rename-save]").ClickAsync();
+        await Expect(title).ToHaveTextAsync(name + " bis");
+        await Expect(row).ToContainTextAsync(name + " bis");
+        await Expect(View.Locator("[data-subject-rename-name]")).ToHaveCountAsync(0);
+
+        // In the archives: it leaves the active subjects and is found under « Archives ».
+        await View.Locator("[data-subject-archive]").ClickAsync();
+        await Expect(View.Locator("[data-subject-archived]")).ToHaveCountAsync(1);
+        await Expect(View.Locator("[data-archives]").Locator($"[data-subject='{key}']")).ToHaveCountAsync(1);
+        await View.Locator("[data-subject-restore]").ClickAsync();
+        await Expect(View.Locator("[data-archives]")).ToHaveCountAsync(0);
+        await Expect(row).ToHaveCountAsync(1);
+
+        // Removed, after a second click: a subject that has no task only.
+        await View.Locator("[data-subject-remove]").ClickAsync();
+        await Expect(row).ToHaveCountAsync(1);
+        await View.Locator("[data-subject-remove-confirm]").ClickAsync();
+        await Expect(row).ToHaveCountAsync(0);
+    }
+
     // A message written while Jarvis speaks (the end of a session is announced) waits and is sent by itself.
     private async Task WriteAsync(string message)
     {
@@ -434,7 +637,7 @@ public sealed class ProjectsViewTests : PageTest
         var dialogs = Page.Locator(".dialog-layer");
         for (var open = await dialogs.CountAsync(); open > 0; open--)
         {
-            await dialogs.Last.Locator(".dialog-close").ClickAsync();
+            await dialogs.Last.Locator(".dialog-close, [data-window-close]").ClickAsync();
             await Expect(dialogs).ToHaveCountAsync(open - 1);
         }
     }

@@ -20,6 +20,8 @@ public static class OrbSlice
     {
         services.TryAddSingleton<OrbActivation>();
         services.TryAddSingleton<OrbQualityKeeper>();
+        // The orb as another slice may show it inside its own view (ADR 0031, section 3).
+        services.TryAddSingleton(new Kazo.Jarvis.Kernel.Desktop.OrbFace(typeof(OrbView)));
 
         // After the language page (order 0), before the language models (order 10).
         services.AddSingleton(new SettingsPage(PageKey, typeof(OrbSettingsPage), typeof(OrbSettingsPage), "Title", Order: 5));

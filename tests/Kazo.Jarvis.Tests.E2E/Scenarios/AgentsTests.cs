@@ -216,7 +216,7 @@ public sealed class AgentsTests : PageTest
         var dialogs = Page.Locator(".dialog-layer");
         for (var open = await dialogs.CountAsync(); open > 0; open--)
         {
-            await dialogs.Last.Locator(".dialog-close").ClickAsync();
+            await dialogs.Last.Locator(".dialog-close, [data-window-close]").ClickAsync();
             await Expect(dialogs).ToHaveCountAsync(open - 1);
         }
     }

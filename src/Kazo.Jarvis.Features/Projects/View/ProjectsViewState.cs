@@ -37,6 +37,17 @@ public sealed class ProjectsViewState
 
     /// <summary>Opens the thread of a task of the subject shown, or closes it.</summary>
     /// <param name="task">The task, or <see langword="null"/> to go back to the subject.</param>
+    /// <summary>The agent the user chose to answer in the threads; <see langword="null"/> for the agent of the thread.</summary>
+    public string? Agent { get; private set; }
+
+    /// <summary>Chooses who answers in the threads (ADR 0026, section 7).</summary>
+    /// <param name="agent">The identifier of an agent, or nothing for the agent of the thread.</param>
+    public void Choose(string? agent)
+    {
+        Agent = string.IsNullOrWhiteSpace(agent) ? null : agent;
+        Changed?.Invoke();
+    }
+
     public void Open(string? task)
     {
         Task = task;

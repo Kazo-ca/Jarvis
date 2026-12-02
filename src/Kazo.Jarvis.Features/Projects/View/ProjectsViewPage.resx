@@ -63,4 +63,10 @@
   <data name="OutOfRange" xml:space="preserve">
     <value>This value is out of range: nothing was changed.</value>
   </data>
+  <data name="UserNameLabel" xml:space="preserve">
+    <value>Your name in the threads</value>
+  </data>
+  <data name="UserNameHint" xml:space="preserve">
+    <value>Shown before what you write. Blank takes the name of your Windows session.</value>
+  </data>
 </root>

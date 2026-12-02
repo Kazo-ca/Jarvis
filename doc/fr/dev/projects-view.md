@@ -68,6 +68,57 @@ Chantier `stage2/26-subject-thread-writing` (ADR 0026, section 4).
   annonce qui prend le repos avant lui ne le perd pas. Au plus 20 messages attendent. La liste vit en
   mémoire : un message encore en attente quand Jarvis se ferme est perdu.
 
+## Parler dans un fil et choisir l'agent
+
+Chantier `stage2/32-speak-in-thread` (ADR 0026, sections 4 et 7 ; demande de Benoit du 30 novembre 2026).
+
+- **« Parler ».** À côté de « Envoyer », un bouton lance l'écoute pour ce fil : `ActivationRequested` porte
+  l'adresse du fil (`Thread`), la machine à états la met sur `TurnStarted`, et la conversation range le tour
+  parlé dans ce fil, avec sa réponse. Dire « Hey Jarvis » ou cliquer l'orbe reste un tour sans fil.
+- **« Pour la tâche 3, … »** dit dans un fil vaut `T3>` écrit (`SpokenTask.Parse`, tranche
+  `Conversation/Dialogue`) : « pour la tâche 3 », « à la tâche trois », "for task 3", "to task three" ; le
+  numéro en chiffres ou en lettres de un à dix. Le préfixe est retiré, le message porte l'étiquette `T3`. La
+  conversation demande la tâche à `ISubjectTasks` (noyau), tenu par la vue (`SubjectTasks`) : mêmes numéros
+  que la bande. Une tâche que le sujet n'a pas : la phrase entière va au sujet.
+- **Choisir l'agent.** Une liste devant la saisie : « Agent du fil » (défaut) ou un agent du catalogue.
+  L'identité va dans l'adresse (`ThreadAddress.Agent`) ; l'agent choisi répond à la place de l'agent du
+  projet ou de Jarvis, pour ce qui est écrit comme pour ce qui est dit. Un agent qui n'existe plus ne change
+  rien. Le nom de l'agent qui a répondu est montré devant la réponse.
+
+## Le fil du projet
+
+Chantier `stage2/33-project-thread-and-archives` (ADR 0026, section 2 ; demande de Benoit du 30 novembre 2026).
+
+![Le fil d'un projet](../../../design/screenshots/projects-thread.png)
+
+- « Ouvrir », dans le bloc « Fil du projet » du panneau, met le fil du projet au centre, à la place du fil
+  d'un sujet. Il n'a pas de bande de tâches.
+- **Ce qu'on y voit.** Le début, l'attente et la fin de chaque tâche de **tous** les sujets du projet, chaque
+  ligne précédée du nom de son sujet : un clic sur ce nom ouvre le sujet, un clic sur `T3` ouvre la tâche dans
+  son sujet. Et ce qui a été écrit ou dit au projet, avec les réponses.
+- **Une conversation à lui.** La saisie, « Parler » et le choix de l'agent sont les mêmes que dans un sujet.
+  L'adresse est `ThreadAddress(Projet, "_project")` (`ThreadAddress.ProjectThread`, noyau). L'agent « Projet »
+  répond (Jarvis dans Général), avec le dossier et la mémoire du projet et une ligne qui dit qu'on est dans le
+  fil du projet. Un message écrit là ne se voit pas dans le fil d'un sujet.
+- Un travail remis à Claude Code depuis ce fil n'appartient à aucun sujet fait à la main : il prend le sujet
+  de sa branche, comme une session lancée ailleurs.
+- `T3>` et « pour la tâche 3 » ne valent rien ici : le fil du projet n'a pas de tâches à lui.
+
+## Renommer, archiver, supprimer un sujet
+
+Même chantier (ADR 0026, section 11). Sous le titre d'un sujet :
+
+- **Renommer.** Tout sujet qui a un nom (pas « Sans sujet »). Le nom donné est gardé dans les réglages
+  (`ProjectsViewOptions.Marks`, un `SubjectMark` par sujet changé) ; la clé du sujet, sa branche et ses tâches
+  ne changent pas. Un nom vide lui rend son propre nom.
+- **Archiver.** Un sujet sans tâche en cours. Il quitte les sujets actifs et terminés et se retrouve sous
+  « Archives · N », repliées en bas du panneau ; « Restaurer » l'en sort. Un sujet archivé dont une tâche
+  repart revient de lui-même dans les sujets actifs.
+- **Les archives montrent aussi** les sujets terminés depuis plus de 7 jours, qui n'étaient plus montrés
+  nulle part.
+- **Supprimer.** Seulement un sujet fait à la main qui n'a aucune tâche, après un second clic. Ce qui a été
+  écrit dans son fil reste dans la conversation, mais n'est plus montré dans la vue.
+
 ## Répondre à la session d'une tâche (`T3>`)
 
 Chantier `stage2/27-answer-task-session` (ADR 0026, section 4 ; réponses de Benoit du 23 novembre 2026).
@@ -164,6 +215,110 @@ ADR 0026, section 5. Le fil d'une tâche montre **les fichiers qu'elle a écrits
 
 Le dossier de la tranche s'appelle `Journal` et non `Log` : `.gitignore` écarte tout dossier `log/`.
 
+## Habillage
+
+L'allure de la vue suit les maquettes de l'ADR 0026 ([ADR 0031](adr/0031-projects-window-and-orb-slot.md),
+section 4) : fond bleu nuit avec une trame, panneaux à coins marqués, étiquettes en petites capitales
+espacées, étiquettes de tâche pleines et colorées par état (vert faite, cyan en cours, ambre en attente).
+Tout est dans `ProjectsView.razor.css` ; les coins des panneaux sont des couches de fond, sans élément ajouté.
+Fait au chantier 35 : l'habillage commun. Restent les éléments manquants du
+panneau, du centre, de la colonne de droite et de « Tous les projets » (38 à 40).
+
+## La fenêtre et sa barre d'état
+
+Chantier 36 (ADR 0031, sections 1 et 2). La vue demande une fenêtre « sans cadre du système »
+(`DialogRequest.OwnFrame`) et dessine sa barre, `ProjectsStatusBar` : « J.A.R.V.I.S », l'état de l'assistant
+dans la couleur de l'orbe, le modèle du premier fournisseur, le nombre de projets, le nombre de sessions
+Claude Code, la dépense cloud sur son plafond (ambre à 80 %), la date et l'heure, les réglages, puis réduire,
+agrandir / restaurer et fermer. Appuyer sur la barre déplace la fenêtre, un double-clic l'agrandit ou la
+restaure. Les commandes passent par le contrat du noyau `IWindowFrame` ; la fermeture par `IDialogService`.
+
+- **Windows :** `DialogWindow` garde le cadre du système (la fenêtre s'agrandit sur la zone de travail, donc
+  la barre des tâches reste visible, et elle s'ancre) et `WindowChrome` retire ce que le système en dessine.
+  Une marge de 4 pixels autour de la page sert à redimensionner ; agrandie, la marge disparaît. Le
+  déplacement confie l'appui au système (`WM_NCLBUTTONDOWN` sur la barre de titre).
+- **Web de test :** `OverlayDialogService` joue le cadre : une vue réduite est cachée et revient quand on la
+  redemande, une vue restaurée est plus petite, rien ne se déplace.
+
+Choix provisoires : le mot d'éveil n'est pas dans la barre (son réglage appartient à une autre tranche, il
+faudrait un contrat du noyau) ; les sessions sont recomptées toutes les 30 secondes, avec l'heure ; le modèle
+montré est celui du premier fournisseur de la liste.
+
+## L'orbe dans la vue
+
+Chantier 37 (ADR 0031, section 3). L'en-tête du panneau du projet (en haut à droite), ou le bandeau de
+« Tous les projets » et de « À traiter », a un emplacement pour l'orbe. L'ADR 0031 le plaçait dans l'en-tête du
+panneau central ; le mainteneur l'a déplacé dans le panneau du projet le 1er décembre 2026, sur la capture du
+chantier 37. Tant que la fenêtre de la vue est ouverte et non réduite, la vue
+« retient » l'orbe (`IOrbDock.Hold`, noyau) : l'hôte cache son orbe flottante sans toucher au réglage
+« affichée ou cachée », et la vue dessine le composant que la tranche de l'orbe déclare (`OrbFace`, un
+`Type` ; la vue ne référence pas cette tranche). Réduite ou fermée, la vue rend l'orbe.
+
+Un double-clic sur l'orbe de la vue ferme la vue : `ProjectsViewOpener` ferme la fenêtre quand elle est déjà
+à l'écran et que l'hôte sait retenir l'orbe ; réduite, il la ramène.
+
+Choix provisoires : l'orbe de la vue fait 7 rem (112 px) de côté, plus petite que l'orbe flottante ; si une
+autre application passe devant la vue, l'orbe flottante ne revient pas.
+
+## Le panneau du projet et le centre
+
+Chantier 38, d'après la maquette 3.
+
+- **Panneau du projet.** La pastille dit « Agent : » et le nom du projet. La carte du fil du projet porte une
+  puce « Projet », l'heure du dernier mouvement et sa phrase entre guillemets, avec qui l'a dite. Chaque sujet
+  a un point de couleur (ambre s'il attend, cyan s'il travaille, vert s'il est terminé). « + Nouveau sujet » et
+  « Archives » sont au pied du panneau, qui reste en bas.
+- **Centre.** Sous le titre, une ligne dit « Sujet · Fil du sujet · Démarré » et l'heure (le jour aussi si ce
+  n'est pas aujourd'hui). « Tout voir » est à droite du titre des tâches. Dans le fil, une ligne centrée dit le
+  jour quand il change, et l'heure après plus d'une heure de silence. Les messages de l'utilisateur portent son
+  nom : celui de la page « Vue des projets » (`ProjectsViewOptions.UserName`), sinon celui de la session
+  Windows. La saisie est un seul champ : le micro (« Parler ») à gauche, l'agent qui répond et « Envoyer » à
+  droite.
+
+Pas fait, faute de donnée : le dépôt à côté du dossier, la branche et la PR d'un sujet. Jarvis ne lit pas
+encore Git ; il faudrait un contrat du noyau pour cela.
+
+Choix provisoires : le nom vide prend celui de la session Windows ; une heure de silence fait une ligne
+d'heure ; la pastille de l'agent porte le nom du projet, parce qu'un seul agent « Projet » sert tous les
+projets (ADR 0025).
+
+## La colonne de droite
+
+Chantier 39, d'après la maquette 3.
+
+- **Fil d'une tâche.** Un en-tête (« Fil de la tâche », « × Fermer », le titre, l'état coloré), puis une carte
+  par partie : résumé, sous-tâches, fichiers (avec leur nombre), messages de la tâche, journal, dossier. Le
+  pied reste en bas de la colonne : « Journal complet » et « ↩ Retour au sujet ».
+- **Retrouver.** Quand aucune tâche n'est ouverte : le champ, quatre filtres (Tout, En cours, En attente,
+  Terminées), puis les résultats rangés par jour, chacun avec son point de couleur et son heure. Ctrl+K y
+  mène depuis toute la vue, et referme d'abord le fil d'une tâche.
+
+Choix provisoires : la maquette 4 ne montre pas de colonne de droite quand aucune tâche n'est ouverte ; on
+garde « Retrouver » à cet endroit, parce que la recherche n'a pas d'autre place. Ctrl+K est écouté par la vue
+elle-même, pas par Windows : il faut que la vue ait le focus.
+
+## Tous les projets et À traiter
+
+Chantier 40, d'après la maquette 2.
+
+- **Tous les projets.** Chaque carte porte le pictogramme du projet (ses deux lettres), son nom, son dossier,
+  des pastilles (ce qui attend en ambre, ce qui est en cours, ce qui est terminé), les tâches en cours avec un
+  carré par sous-tâche, puis « Fil » avec l'heure et la dernière phrase. Un tri par activité ou par nom ;
+  « Général » reste le dernier. La carte d'un dossier sans projet a les boutons « Assigner à un projet » et
+  « Créer un projet » ; une carte en pointillé fait un « Nouveau projet ». Les trois mènent à la page
+  « Projets ».
+- **À traiter.** La colonne de droite de « Tous les projets », et la page du rail : une carte par tâche qui
+  attend, avec son état, depuis quand, son projet et son sujet, et « Voir » qui ouvre son fil.
+- **Proposition de Général.** La carte du panneau porte l'en-tête « Jarvis propose ».
+- **Jours.** Les jours (barre d'état, fil, Retrouver) sont écrits dans la langue de l'assistant.
+- **Captures.** `design/screenshots/capture.cjs` passe en français, donne un nom à l'utilisateur et ajoute
+  deux projets avant de prendre les images.
+
+Pas fait : « Autoriser » et « Refuser » directement sur une carte d'« À traiter » (ils sont sur le panneau de
+l'éventail et dans la fenêtre de confirmation) ; la grande carte de la proposition dans le fil du sujet
+(maquette 4), la proposition reste dans le panneau ; les erreurs dans « À traiter », la vue ne connaît que ce
+qui attend.
+
 ## Tranche `Projects/View`
 
 | Fichier | Rôle |
@@ -187,8 +342,8 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
 
 À confirmer par Benoit :
 
-1. La vue est une fenêtre ordinaire ouverte agrandie, avec sa barre de titre ; pas la barre d'état de la
-   maquette (modèle, sessions, dépense, heure).
+1. (Remplacé par l'ADR 0031, construit au chantier 36.) La vue était une fenêtre ordinaire ouverte agrandie,
+   avec sa barre de titre ; pas la barre d'état de la maquette (modèle, sessions, dépense, heure).
 2. Elle rouvre sur la dernière entrée du rail, oubliée à l'arrêt de Jarvis ; la première fois sur « Tous les
    projets ».
 3. Le nom d'un sujet est le nom de sa branche ; une tâche sur la branche principale va dans « Sans sujet ».
@@ -198,13 +353,14 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
    deux nombres peuvent différer.
 6. « + » et la carte d'un dossier sans projet ouvrent la page « Projets » des réglages.
 7. « Retrouver » cherche dans les tâches du projet ouvert seulement ; pas de Ctrl+K.
-8. L'agent affiché est toujours « Projet » (ADR 0025 : un seul agent de projet).
+8. (Remplacé au chantier 32 : l'agent se choisit dans le fil.) L'agent affiché était toujours « Projet ».
+   (ADR 0025 : un seul agent de projet).
 9. Un message écrit dans un fil est un tour ordinaire de la conversation, étiqueté : il n'y a pas une
    conversation séparée par sujet, et la mémoire de conversation le voit comme les autres.
 10. (Décidé le 30 novembre 2026 : la réponse est gardée et remise à la fin.) La fin de la session est
     annoncée, puis la session reprend avec la réponse : deux annonces de fin pour la même tâche. Une reprise
     qui échoue n'est dite que dans le journal de la tâche.
-11. Pas de choix de l'agent dans le fil, et rien à la voix (« pour la tâche 3 »).
+11. (Construit au chantier 32.) Pas de choix de l'agent dans le fil, et rien à la voix (« pour la tâche 3 »).
 12. (Décidé le 30 novembre 2026 : une page de réglages.) Les seuils ont leur propre page « Vue des projets »
     et non un bloc dans la page « Projets » : cette page appartient à une autre tranche (`Projects/Catalog`).
 13. « Plus tard » vaut 7 jours. « Changer le dossier » mène à la page « Projets » au lieu d'un champ dans la
@@ -213,8 +369,8 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
     récente au moment où il a été écrit.
 15. La proposition n'est montrée que dans le panneau de « Général » ; Jarvis ne la dit pas à voix haute et
     l'orbe ne la signale pas.
-16. Un sujet fait à la main ne se renomme pas et ne se supprime pas encore (les archives ne sont pas
-    construites) ; un sujet d'un projet supprimé n'est plus montré mais reste dans les réglages.
+16. (Construit au chantier 33.) Un sujet fait à la main ne se renomme pas et ne se supprime pas encore (les
+    archives ne sont pas construites) ; un sujet d'un projet supprimé n'est plus montré mais reste dans les réglages.
 17. Une session Claude Code lancée **à la main** garde le sujet de sa branche : seuls les travaux lancés par
     Jarvis depuis un fil prennent le sujet de ce fil.
 18. Le journal d'une tâche garde l'outil et sa cible, pas le détail du travail (ni contenu écrit, ni sortie des
@@ -224,19 +380,35 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
 20. Les fichiers d'une tâche sont une liste de chemins : pas de lien pour les ouvrir, pas d'aperçu.
 21. Tant que le tableau ne garde aucune tâche, les journaux restants ne sont pas effacés (un tableau vide peut
     être un tableau pas encore lu).
+22. L'agent choisi vaut pour tous les fils tant que Jarvis tourne ; il est oublié à l'arrêt.
+23. Le bouton « Parler » pendant que Jarvis écoute, réfléchit ou parle fait ce que fait un clic sur l'orbe
+    (il annule l'écoute ou coupe la réponse) : ce qui est dit n'est pas gardé comme un message écrit.
+24. « Pour la tâche 3 » n'est compris qu'au début de la phrase, et seulement pour un tour lancé par le bouton
+    « Parler » d'un fil : dit après « Hey Jarvis », c'est une phrase ordinaire.
+25. Un numéro mal entendu (une tâche que le sujet n'a pas) n'est pas refusé à voix haute : la phrase entière
+    va au sujet.
+26. Dans le fil du projet, « un mot de l'agent quand un sujet avance » est la ligne du tableau des tâches
+    (début, attente, fin), pas une phrase écrite par un modèle.
+27. L'agent du projet ne reçoit pas l'avancement des sujets dans sa demande : il a ses outils (sessions Claude
+    Code, fichiers) et la mémoire du projet.
+28. Les conversations des sujets ne sont pas recopiées dans le fil du projet : on y voit ce qui avance, et un
+    clic mène au sujet.
+29. « Archives » réunit ce que l'utilisateur a archivé et les sujets terminés depuis plus de 7 jours ; seuls
+    les premiers ont « Restaurer ».
+30. Un sujet qui a des tâches ne se supprime pas (ses tâches sont celles du tableau) : il s'archive.
+31. Supprimer un sujet ne supprime pas ce qui a été écrit dans son fil.
 
 ## Pas encore construit
 
-- Parler dans le fil d'un sujet, « pour la tâche 3 » (section 4) ; le choix de l'agent.
 - Le journal d'une session lancée à la main, et les fichiers créés par une commande (section 5).
-- Le fil du projet comme conversation avec l'agent du projet (section 2).
-- Les archives ; renommer ou supprimer un sujet (section 11).
 
 ## Non vérifié
 
 - Rien n'a tourné sur Windows : la fenêtre agrandie, le double-clic réel et son délai.
 - Aucune session Claude Code réelle : les tâches viennent des sessions simulées de l'hôte Web. En particulier,
   `claude --resume` avec un message n'a jamais été lancé pour de vrai depuis Jarvis.
+- « Pour la tâche 3 » n'a jamais été dit dans un vrai micro : ce que Whisper écrit pour cette phrase (accents,
+  ponctuation, numéro en lettres) n'est connu que par les essais sur du texte.
 
 ## Tests
 
@@ -258,6 +430,13 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
   le scénario Playwright du message écrit pendant que Jarvis écoute ; `ProjectsViewOptionsTests` et le scénario
   de la page des seuils ; `ClaudeTaskRunnerTests` (réponse gardée puis remise, session arrêtée, limite de 10)
   et le scénario Playwright d'une réponse gardée pour une session qu'on arrête.
+- Parler et choisir l'agent : `SpokenTaskTests` (les phrases comprises ou non), `SubjectTasksTests` (le numéro
+  de la bande), `AssistantStateMachineTests` (l'activation porte le fil), `ConversationEngineAgentsTests` (tour
+  parlé rangé dans le fil, tâche nommée, agent choisi) et le scénario Playwright « ce qui est dit depuis un
+  fil ».
+- Fil du projet et archives : `SubjectMarksTests` (renommer, archiver, supprimer, ordre dans la vue, réglages
+  refusés), `ConversationEngineAgentsTests` (demande écrite dans le fil du projet, travail sans sujet) et deux
+  scénarios Playwright (le fil du projet ; un sujet renommé, archivé, restauré, supprimé).
 - Journal : `TaskLogTests` (ordre, redémarrage, coupe, masque, limite, effacement avec la tâche),
   `ToolNoteTests` (ce qu'on garde de chaque outil), `ClaudeTaskRunnerTests` (les lignes écrites par une
   session) ; le scénario Playwright du nouveau sujet ouvre le fil de la tâche (fichier `NOTES.md`, journal
@@ -269,3 +448,12 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
 2. Lancer Claude Code dans un dossier de projet : la tâche apparaît dans le projet, sous le sujet de sa
    branche.
 3. Une permission demandée : le rail et « À traiter » la comptent, un clic ouvre le fil de la tâche.
+4. La fenêtre sans cadre (chantier 36) : elle s'ouvre agrandie et la barre des tâches de Windows reste
+   visible ; rien ne dépasse de l'écran et aucun liseré clair n'apparaît ; tirer la barre déplace la fenêtre
+   (et la restaure si elle était agrandie), un double-clic l'agrandit ou la restaure ; les bords la
+   redimensionnent ; Win+flèches l'ancre ; réduire puis double-clic sur l'orbe la ramène agrandie ; même chose
+   sur un second écran d'échelle différente.
+5. L'orbe dans la vue (chantier 37) : à l'ouverture de la vue l'orbe flottante disparaît et l'orbe est dans
+   l'en-tête ; elle s'anime comme l'autre (écoute, parole) ; réduire ou fermer la vue ramène l'orbe flottante
+   à sa place ; une orbe cachée par l'icône de la zone de notification reste cachée après la vue ; clic droit
+   sur l'orbe de la vue : l'éventail s'ouvre au bon endroit.

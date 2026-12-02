@@ -36,6 +36,7 @@ free number is given in the [project memory](../../memory/README.md).
 | [0028](0028-android-app-and-mobile-web-version.md) | The Android app, its web version and the bridge to native functions: RCL `Kazo.Jarvis.Mobile.UI`, `IPcLink` contract, SignalR, `/mobile` pages of the Web host (completes 0003) | Accepted |
 | [0029](0029-phone-voice.md) | The voice on the phone: recorded message ("Send" / "Cancel"), call mode ("Phone" icon, telecommunication audio mode, speaker / earpiece / Bluetooth), microphone and output per device (`IDeviceAudio`), only the device that listened speaks, voice as PCM (completes 0005, 0025 and 0028) | Accepted |
 | [0030](0030-phone-service-and-notifications.md) | The phone's kept service and its notifications: foreground service from launch until "Quit", interaction requests and announcements notified after 5 minutes without activity at the PC, "Approve" / "Refuse" from the notification except security home automation, approved in the open app (completes 0009, 0023, 0024 and 0028) | Accepted |
+| [0031](0031-projects-window-and-orb-slot.md) | The window of the projects view: a real window in the style of Jarvis, status bar, floating orb hidden and drawn in the view (completes 0026 and 0027) | Accepted |
 
 The first nine ADRs are those of stage 1, listed in the
 [design document](../plans/design.md#working-method-and-first-adrs).

@@ -23,6 +23,11 @@ public static class ProjectsViewSlice
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<ProjectsViewState>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<ProjectsViewRequested>, ProjectsViewOpener>());
+        // « Pour la tâche 3 » said in a thread: the conversation asks which task that is.
+        services.TryAddSingleton<Kazo.Jarvis.Kernel.Conversation.ISubjectTasks>(provider => new SubjectTasks(
+            provider.GetRequiredService<Kazo.Jarvis.Kernel.Tasks.ITaskBoard>(),
+            provider.GetService<Kazo.Jarvis.Kernel.Projects.IProjectCatalog>(),
+            provider.GetService<ISettingsStore>()));
         if (!services.Any(known => known.ServiceType == typeof(KeptMessages)))
         {
             // The messages written while Jarvis is busy: sent when it is back at rest.

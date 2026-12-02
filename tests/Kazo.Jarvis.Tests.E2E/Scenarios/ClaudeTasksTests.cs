@@ -375,7 +375,7 @@ public sealed class ClaudeTasksTests : PageTest
         var dialogs = keepConfirmation ? Page.Locator(".dialog-layer:not(:has([data-confirmation-window]))") : Page.Locator(".dialog-layer");
         for (var open = await dialogs.CountAsync(); open > 0; open--)
         {
-            await dialogs.Last.Locator(".dialog-close").ClickAsync();
+            await dialogs.Last.Locator(".dialog-close, [data-window-close]").ClickAsync();
             await Expect(dialogs).ToHaveCountAsync(open - 1);
         }
     }

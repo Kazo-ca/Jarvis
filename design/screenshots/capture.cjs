@@ -21,6 +21,23 @@ const settings = page.locator("[data-dialog-key='Settings.Window']");
 // The orb at rest.
 await page.locator('.orb-frame').screenshot({ path: shot('orb') });
 
+// The pictures are taken in French, with the name of the user and a few projects that have no session yet.
+await press(page, '#open-settings');
+await settings.locator("[data-settings-page='Settings.Language']").click();
+await settings.locator("[data-language='fr']").check();
+await settings.locator("[data-settings-page='Projects.View']").click();
+await settings.locator('[data-view-user-name]').fill('Benoit');
+await settings.locator('[data-view-user-name]').blur();
+await settings.locator("[data-settings-page='Projects.Catalog']").click();
+for (const [name, folder] of [['Kazo.Jarvis', '/home/demo/projets/kazo-jarvis'], ['Domotique', '/home/demo/projets/domotique']]) {
+  await settings.locator('[data-project-add-name]').fill(name);
+  await settings.locator('[data-project-add-folder]').fill(folder);
+  await settings.locator('[data-project-add]').click();
+  await settings.locator('[data-project]').filter({ hasText: name }).first().waitFor();
+}
+await settings.locator("[data-settings-page='Settings.Language']").click();
+await settings.locator('.dialog-close').click();
+
 // Four sessions started by hand ended in the same folder: the subject takes a lot of room in « Général ».
 for (let ended = 0; ended < 4; ended++) {
   await press(page, '#hand-session-work');
@@ -90,16 +107,25 @@ await view.screenshot({ path: shot('projects-attention') });
 // and unfolds its full log (ADR 0026, section 5).
 await view.locator("[data-rail='kazo-bar']").click();
 await page.locator('#jarvis-root[data-phase="Idle"]').waitFor({ timeout: 60000 });
-await view.locator('[data-thread-text]').fill('Ask Claude Code to write the notes');
+await view.locator('[data-thread-text]').fill('Demande à Claude Code d\'écrire les notes');
 await view.locator('[data-thread-send]').click();
 const confirmation = page.locator("[data-dialog-key='Permissions.Confirmation']");
 await confirmation.locator('[data-confirmation-approve]').click({ timeout: 60000 });
-const written = view.locator('[data-step][data-step-kind="Done"]').filter({ hasText: 'write the notes' });
+const written = view.locator('[data-step][data-step-kind="Done"]').filter({ hasText: 'notes' });
 await written.click({ timeout: 60000 });
 await view.locator('[data-task-log-toggle]').click();
 await view.locator("[data-task-log] [data-log-kind='Ended']").waitFor();
 await page.locator('#jarvis-root[data-phase="Idle"]').waitFor({ timeout: 60000 });
 await view.screenshot({ path: shot('projects-task-log') });
+
+// The thread of the project (ADR 0026, section 2): what moves in its subjects, and a conversation of its own.
+await view.locator('[data-project-thread-open]').click();
+await view.locator("[data-subject-thread='_project']").waitFor();
+await view.locator('[data-thread-text]').fill('où en est le projet ?');
+await view.locator('[data-thread-send]').click();
+await view.locator("[data-thread-message='answer'][data-thread-pending='false']").last().waitFor();
+await page.locator('#jarvis-root[data-phase="Idle"]').waitFor({ timeout: 60000 });
+await view.screenshot({ path: shot('projects-thread') });
 
 // The phone (ADR 0028): the /mobile page in a phone-sized window, linked to this host, after a typed text.
 const phone = await browser.newPage({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });

@@ -30,6 +30,12 @@ public sealed record ProjectsViewOptions
     /// <summary>The subjects whose offer was put off, and until when.</summary>
     public IReadOnlyDictionary<string, DateTimeOffset> Later { get; init; } = new Dictionary<string, DateTimeOffset>();
 
+    /// <summary>The most characters in <see cref="UserName"/>.</summary>
+    public const int MostUserNameCharacters = 40;
+
+    /// <summary>The name the threads give to the user; blank takes the one of the session of the system.</summary>
+    public string UserName { get; init; } = string.Empty;
+
     /// <summary>The most subjects the user may make.</summary>
     public const int MostSubjects = 200;
 
@@ -39,9 +45,23 @@ public sealed record ProjectsViewOptions
     /// <summary>The subjects the user made with « + Nouveau sujet » (ADR 0026, section 11, point 2).</summary>
     public IReadOnlyList<UserSubject> Subjects { get; init; } = [];
 
+    /// <summary>How many subjects may carry a mark.</summary>
+    public const int MostMarks = 500;
+
+    /// <summary>What the user changed about subjects: a name, the archives (ADR 0026, section 11).</summary>
+    public IReadOnlyList<SubjectMark> Marks { get; init; } = [];
+
     private static IReadOnlyList<string> Validate(ProjectsViewOptions value)
     {
         var problems = new List<string>();
+        if (value.Marks is null || value.Marks.Count > MostMarks
+            || value.Marks.Any(mark => mark is null || string.IsNullOrWhiteSpace(mark.Project) || string.IsNullOrWhiteSpace(mark.Key)
+                || mark.Name is { } name && (string.IsNullOrWhiteSpace(name) || name.Length > MostNameCharacters))
+            || value.Marks.Select(mark => (mark?.Project, mark?.Key)).Distinct().Count() != value.Marks.Count)
+        {
+            problems.Add($"At most {MostMarks} marked subjects, each with a project, a key of its own and a name of at most {MostNameCharacters} characters.");
+        }
+
         if (value.Subjects is null || value.Subjects.Count > MostSubjects
             || value.Subjects.Any(subject => subject is null || string.IsNullOrWhiteSpace(subject.Project) || string.IsNullOrWhiteSpace(subject.Key)
                 || string.IsNullOrWhiteSpace(subject.Name) || subject.Name.Length > MostNameCharacters)
@@ -58,6 +78,11 @@ public sealed record ProjectsViewOptions
         if (value.OfferDays is < 1 or > 365 || value.LaterDays is < 1 or > 365)
         {
             problems.Add("The days counted and the days an offer is put off go from 1 to 365.");
+        }
+
+        if (value.UserName is null || value.UserName.Length > MostUserNameCharacters)
+        {
+            problems.Add($"The name of the user has at most {MostUserNameCharacters} characters.");
         }
 
         if (value.Refused is null || value.Later is null)
