@@ -35,15 +35,17 @@ else
     </header>
 
     <section class="phone-orb">
-        <button type="button" class="phone-talk" data-phone-talk data-recording="@(recording is not null)" data-listening="@Link.Listening"
-                disabled="@(!CanTap)" aria-label="@(InCall ? T["TalkInCall"] : T["Talk"])" @onclick="TapAsync">
+        @* The orb itself is the talk button (its click is OnActivate); the frame only shows recording and listening. *@
+        <div class="phone-talk" data-phone-talk data-recording="@(recording is not null)" data-listening="@Link.Listening"
+             data-disabled="@(!CanTap)">
             <Orb Look="@Link.Orb.Look"
                  Quality="OrbQuality.Light"
                  DelegatedTasks="@Link.Orb.DelegatedTasks"
                  PendingDecisions="@Link.Orb.PendingDecisions"
                  Fault="@Link.Orb.Fault"
-                 AnimateIdle="false" />
-        </button>
+                 AnimateIdle="false"
+                 OnActivate="TapAsync" />
+        </div>
     </section>
 
     @if (MicrophoneReason is { } reason)
@@ -197,6 +199,11 @@ else
 
     private async Task TapAsync()
     {
+        if (!CanTap)
+        {
+            return;
+        }
+
         if (InCall)
         {
             await Link.ActivateAsync();

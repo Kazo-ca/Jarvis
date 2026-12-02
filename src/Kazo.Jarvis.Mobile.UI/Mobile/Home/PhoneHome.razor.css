@@ -70,16 +70,15 @@
 
 /* The orb is the talk button (ADR 0029, sections 1 and 2): no frame, greyed out when the microphone cannot be used. */
 .phone-talk {
-    padding: 0;
-    border: 0;
+    width: 200px;
+    height: 200px;
     border-radius: 50%;
-    background: transparent;
-    color: inherit;
     touch-action: manipulation;
 }
 
-.phone-talk:disabled {
+.phone-talk[data-disabled="True"] {
     opacity: 0.45;
+    pointer-events: none;
 }
 
 .phone-talk[data-recording="True"],
