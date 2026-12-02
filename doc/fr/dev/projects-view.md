@@ -246,8 +246,10 @@ montré est celui du premier fournisseur de la liste.
 
 ## L'orbe dans la vue
 
-Chantier 37 (ADR 0031, section 3). L'en-tête du panneau central, ou le bandeau de « Tous les projets » et de
-« À traiter », a un emplacement pour l'orbe. Tant que la fenêtre de la vue est ouverte et non réduite, la vue
+Chantier 37 (ADR 0031, section 3). L'en-tête du panneau du projet (en haut à droite), ou le bandeau de
+« Tous les projets » et de « À traiter », a un emplacement pour l'orbe. L'ADR 0031 le plaçait dans l'en-tête du
+panneau central ; le mainteneur l'a déplacé dans le panneau du projet le 1er décembre 2026, sur la capture du
+chantier 37. Tant que la fenêtre de la vue est ouverte et non réduite, la vue
 « retient » l'orbe (`IOrbDock.Hold`, noyau) : l'hôte cache son orbe flottante sans toucher au réglage
 « affichée ou cachée », et la vue dessine le composant que la tranche de l'orbe déclare (`OrbFace`, un
 `Type` ; la vue ne référence pas cette tranche). Réduite ou fermée, la vue rend l'orbe.

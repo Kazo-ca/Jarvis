@@ -143,14 +143,29 @@
     margin: 0;
 }
 
-/* The place of the orb in the view (ADR 0031, section 3): left of the title of the centre panel, or of the band
-   of « Tous les projets » and « À traiter ». */
+/* The place of the orb in the view (ADR 0031, section 3; moved by the maintainer on 2026-12-01): top right of
+   the project panel, or left of the band of « Tous les projets » and « À traiter ». */
 .pv-orb {
     flex: none;
     width: 7rem;
     height: 7rem;
     /* The drawing of the orb keeps room around its sphere for its rings: the header does not grow for it. */
     margin: -0.8rem 0 -0.8rem -0.5rem;
+}
+
+.pv-panel-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.pv-panel-texts {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.pv-panel-head .pv-orb {
+    margin: -1.4rem -1rem -1.6rem 0;
 }
 
 .pv-centre-head {

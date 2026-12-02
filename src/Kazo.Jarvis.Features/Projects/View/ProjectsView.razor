@@ -112,12 +112,15 @@
         var opened = subject?.Steps.FirstOrDefault(step => step.Task.Id == State.Task);
         <aside class="pv-panel" data-project-panel="@project.Id">
             <header class="pv-panel-head">
-                <h2 class="pv-panel-name">@NameOf(project)</h2>
-                <p class="pv-panel-folder" data-project-folder>@(project.Folder ?? T["General_Note"])</p>
-                @if (!project.General)
-                {
-                    <p class="pv-panel-agent">◈ @T["Agent"]</p>
-                }
+                <div class="pv-panel-texts">
+                    <h2 class="pv-panel-name">@NameOf(project)</h2>
+                    <p class="pv-panel-folder" data-project-folder>@(project.Folder ?? T["General_Note"])</p>
+                    @if (!project.General)
+                    {
+                        <p class="pv-panel-agent">◈ @T["Agent"]</p>
+                    }
+                </div>
+                @OrbSlot
             </header>
             <div class="pv-project-thread" data-project-thread>
                 <p class="pv-label">@T["ProjectThread"] <button type="button" class="pv-link" data-project-thread-open aria-current="@(whole ? "true" : null)" @onclick="() => State.Show(project.Id, ProjectsOverview.ThreadKey)">@T["ProjectThread_Open"]</button></p>
@@ -214,14 +217,12 @@
             @if (subject is null)
             {
                 <header class="pv-centre-head">
-                    @OrbSlot
                     <p class="pv-empty" data-projects-nothing>@T["NoSubject"]</p>
                 </header>
             }
             else
             {
                 <header class="pv-centre-head">
-                    @OrbSlot
                     <div class="pv-centre-texts">
                     <p class="pv-crumb"><b>@NameOf(project)</b> › @NameOf(subject)</p>
                     <h2 class="pv-centre-title" data-subject-title>@NameOf(subject)</h2>

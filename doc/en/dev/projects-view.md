@@ -245,8 +245,9 @@ of the first provider of the list.
 
 ## The orb in the view
 
-Work item 37 (ADR 0031, section 3). The header of the centre panel, or the band of "All projects" and "To
-handle", has a place for the orb. While the window of the view is open and not minimized, the view "holds"
+Work item 37 (ADR 0031, section 3). The header of the project panel (top right), or the band of "All projects"
+and "To handle", has a place for the orb. ADR 0031 put it in the header of the centre panel; the maintainer
+moved it to the project panel on 2026-12-01, on the capture of work item 37. While the window of the view is open and not minimized, the view "holds"
 the orb (`IOrbDock.Hold`, kernel): the host hides its floating orb without touching the "shown or hidden"
 setting, and the view draws the component the orb slice declares (`OrbFace`, a `Type`; the view does not
 reference that slice). Minimized or closed, the view gives the orb back.
