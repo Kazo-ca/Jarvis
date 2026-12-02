@@ -114,6 +114,12 @@ public sealed class SimulatedPhoneSpeaker : IPhoneSpeaker
 public sealed class SimulatedPhoneCallAudio : IPhoneCallAudio
 {
     /// <inheritdoc />
+    public event Action? EndedOutside;
+
+    /// <inheritdoc />
+    public event Action? OutputsChanged;
+
+    /// <inheritdoc />
     public PhoneAudioOutput? Current { get; private set; }
 
     /// <inheritdoc />
@@ -150,5 +156,29 @@ public sealed class SimulatedPhoneCallAudio : IPhoneCallAudio
     {
         (Mode, Current) = (null, null);
         return Task.CompletedTask;
+    }
+
+    /// <summary>For the tests: the car hangs up (ADR 0029, section 4), as Android would tell a declared call.</summary>
+    public void HangUpOutside()
+    {
+        if (Mode is null)
+        {
+            return;
+        }
+
+        (Mode, Current) = (null, null);
+        EndedOutside?.Invoke();
+    }
+
+    /// <summary>For the tests: a Bluetooth device takes the call, as the car does when it connects.</summary>
+    public void MoveToBluetooth()
+    {
+        if (Mode is null)
+        {
+            return;
+        }
+
+        Current = PhoneAudioOutput.Bluetooth;
+        OutputsChanged?.Invoke();
     }
 }

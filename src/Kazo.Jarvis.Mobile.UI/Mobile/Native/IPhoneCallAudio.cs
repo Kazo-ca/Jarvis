@@ -25,10 +25,21 @@ public enum PhoneCallAudioMode
 
 /// <summary>
 /// The audio of a call on the phone (ADR 0029, sections 4 and 9): the telecommunication mode and the choice of the
-/// output. Implemented by the Android host (<c>AudioManager</c>); unavailable in a browser, simulated by the Web host.
+/// output. Implemented by the Android host (the call declared to Android through a self-managed
+/// <c>ConnectionService</c>, so the car and Android Auto see it, otherwise <c>AudioManager</c>); unavailable in a
+/// browser, simulated by the Web host.
 /// </summary>
 public interface IPhoneCallAudio
 {
+    /// <summary>
+    /// The call was ended outside the app: the hang-up button of the car, of a headset, or Android itself (another call).
+    /// The screen hangs up with the PC too.
+    /// </summary>
+    event Action? EndedOutside;
+
+    /// <summary>The outputs usable or the current one changed by themselves (a Bluetooth device came or went).</summary>
+    event Action? OutputsChanged;
+
     /// <summary>Whether the output can be chosen here.</summary>
     /// <param name="cancellationToken">Cancels the check.</param>
     /// <returns>The availability.</returns>
