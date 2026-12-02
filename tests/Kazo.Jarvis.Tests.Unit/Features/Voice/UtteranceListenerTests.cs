@@ -308,6 +308,40 @@ public sealed class UtteranceListenerTests
     }
 
     /// <summary>Writes frames of silence, speech (loud), then silence, as the audio slice would.</summary>
+    [Test]
+    public async Task A_recording_from_the_phone_is_transcribed_without_listening_to_the_pc_microphone()
+    {
+        var recording = Enumerable.Range(0, 16_000).Select(i => 0.4f * MathF.Sin(2 * MathF.PI * 220 * i / 16_000)).ToArray();
+
+        await Bus.PublishAsync<AssistantInput>(new RecordingSubmitted(recording, "Pixel"));
+
+        var transcribed = await WaitForAsync<UtteranceTranscribed>();
+        Assert.Multiple(() =>
+        {
+            Assert.That(transcribed.Text, Is.EqualTo("Quelle heure est-il ?"));
+            Assert.That(Published<UtteranceEnded>(), Has.Count.EqualTo(1));
+            Assert.That(State.Current.Phase, Is.EqualTo(AssistantPhase.Thinking));
+            Assert.That(recognition.Created[0].Transcribed.Single().Samples, Is.EqualTo(16_000));
+        });
+    }
+
+    [Test]
+    public async Task A_phone_turn_does_not_hear_the_pc_microphone()
+    {
+        await Settings.WriteAsync(TranscriptionOptions.Section, new TranscriptionOptions { NoSpeechTimeoutSeconds = 2 });
+        await Bus.PublishAsync<AssistantInput>(new ActivationRequested(ActivationSource.Phone) { Device = "Pixel" });
+
+        // The PC microphone hears speech, but the turn listens to the phone, which is not reached here.
+        Speak(silence: 5, speech: 40, silenceAfter: 20);
+
+        await WaitForAsync<NothingHeard>();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Published<UtteranceEnded>(), Is.Empty);
+            Assert.That(Published<UtteranceTranscribed>(), Is.Empty);
+        });
+    }
+
     private void Speak(int silence, int speech, int silenceAfter)
     {
         var quiet = new float[Frame];
