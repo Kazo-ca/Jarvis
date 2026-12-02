@@ -3,6 +3,7 @@ using Kazo.Jarvis.Adapters;
 using Kazo.Jarvis.Adapters.Files;
 using Kazo.Jarvis.Adapters.Logging;
 using Kazo.Jarvis.Features;
+using Kazo.Jarvis.Mobile.Server;
 using Kazo.Jarvis.Windows.Desktop;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -66,6 +67,9 @@ public static class Program
         builder.Services.AddJarvisAdapters(paths);
         builder.Services.AddJarvisWindowsHost();
         builder.Services.AddJarvisFeatures();
+
+        // The server the paired phones reach, closed until the user opens it (ADR 0028, section 3).
+        builder.Services.AddJarvisPhoneServer();
 
         using var host = builder.Build();
         var application = new JarvisApp(host, instance);

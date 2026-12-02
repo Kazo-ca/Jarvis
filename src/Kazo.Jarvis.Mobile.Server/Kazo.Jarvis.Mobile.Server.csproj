@@ -2,15 +2,20 @@
 
   <!--
     The SignalR hub of the phone link (ADR 0028, section 3), mounted by the hosts that open the phone server: the Web
-    test host now, the Windows host with the pairing work item. Only the network part lives here; what the phone shows
-    and sends is the slice Features/Mobile/Link. Kept apart from Features because a library that depends on ASP.NET
-    Core cannot be loaded by the phone, which references Features for its display components.
+    test host, and the Windows host through PhoneServer, its own listener open to the local network. Only the network
+    part lives here; what the phone shows and sends is the slice Features/Mobile/Link. Kept apart from
+    Features because a library that depends on ASP.NET Core cannot be loaded by the phone, which references Features for
+    its display components.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Kazo.Jarvis.Mobile.Server</RootNamespace>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Kazo.Jarvis.Tests.Unit" />
+  </ItemGroup>
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

@@ -1,14 +1,19 @@
 @using Kazo.Jarvis.Features.Assistant.Orb
 @implements IDisposable
 @inject IPcLink Link
+@inject IPairedPcStore PairedPc
 @inject IStringLocalizer<PhoneHome> T
 
 @* The first screen of the phone (ADR 0028, section 7): the orb as the PC shows it, the state of the link (US4.12),
    the conversation and a text field (US4.6). The orb is the display component of Features, fed by the link; it does
-   not listen yet (tap to talk comes with the voice work item). Shown by the MAUI host and by the Web host on /mobile. *@
+   not listen yet (tap to talk comes with the voice work item). Shown by PhoneApp once a PC is paired. *@
 <main class="phone" data-phone-home data-link-status="@Link.Status">
-    <header class="phone-link phone-link-@Link.Status.ToString().ToLowerInvariant()" data-link-banner>
-        @T["Link_" + Link.Status]
+    <header class="phone-top">
+        <span class="phone-link phone-link-@Link.Status.ToString().ToLowerInvariant()" data-link-banner>
+            @T["Link_" + Link.Status]
+        </span>
+        @* To pair again after the PC revoked this phone, or to change of PC (US4.3). *@
+        <button class="phone-forget" type="button" data-phone-forget @onclick="ForgetAsync">@T["Forget"]</button>
     </header>
 
     <section class="phone-orb">
@@ -66,16 +71,9 @@
     protected override void OnInitialized() => Link.Changed += OnChanged;
 
     /// <inheritdoc />
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            await Link.StartAsync();
-        }
-    }
-
-    /// <inheritdoc />
     public void Dispose() => Link.Changed -= OnChanged;
+
+    private async Task ForgetAsync() => await PairedPc.ForgetAsync();
 
     private async Task SendAsync()
     {

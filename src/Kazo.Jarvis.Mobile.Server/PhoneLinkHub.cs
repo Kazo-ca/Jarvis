@@ -13,14 +13,17 @@ public sealed class PhoneLinkHub : Hub
 {
     private readonly PhoneLinkDesk desk;
     private readonly IPairedPhones phones;
+    private readonly PhoneConnections connections;
 
     /// <summary>Creates the hub for one call.</summary>
     /// <param name="desk">The PC side of the link.</param>
     /// <param name="phones">The phones allowed.</param>
-    public PhoneLinkHub(PhoneLinkDesk desk, IPairedPhones phones)
+    /// <param name="connections">The open links, closed when their phone is revoked.</param>
+    public PhoneLinkHub(PhoneLinkDesk desk, IPairedPhones phones, PhoneConnections connections)
     {
         this.desk = desk;
         this.phones = phones;
+        this.connections = connections;
     }
 
     /// <inheritdoc />
@@ -34,7 +37,15 @@ public sealed class PhoneLinkHub : Hub
         }
 
         Context.Items[nameof(IPairedPhones)] = phone;
+        connections.Add(phone.Id, Context);
         await base.OnConnectedAsync().ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public override Task OnDisconnectedAsync(Exception? exception)
+    {
+        connections.Remove(Context.ConnectionId);
+        return base.OnDisconnectedAsync(exception);
     }
 
     /// <summary>The orb now and the recent exchanges.</summary>

@@ -12,4 +12,6 @@
   <data name="Placeholder" xml:space="preserve"><value>Write to Jarvis</value></data>
   <data name="Send" xml:space="preserve"><value>Send</value></data>
   <data name="Refused" xml:space="preserve"><value>The PC did not take the text. It is still in the field.</value></data>
+  <data name="Forget" xml:space="preserve"><value>Change PC</value></data>
+  <data name="Link_NotPaired" xml:space="preserve"><value>Not paired</value></data>
 </root>

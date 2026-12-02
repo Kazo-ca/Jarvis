@@ -1,6 +1,8 @@
 using Kazo.Jarvis.Features.Shared;
 using Kazo.Jarvis.Kernel.Localization;
 using Kazo.Jarvis.Mobile.UI.Mobile.Link;
+using Kazo.Jarvis.Mobile.UI.Mobile.Native;
+using Kazo.Jarvis.Mobile.UI.Mobile.Pairing;
 using Kazo.Jarvis.Mobile.UI.Mobile.Texts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -11,9 +13,9 @@ namespace Kazo.Jarvis.Mobile.UI;
 public static class MobileUiServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds the link to the PC. It is scoped: one link per phone screen, which is one per browser circuit in the Web
-    /// host and the whole app in the MAUI host. The host gives <see cref="PcLinkOptions"/> (scoped or singleton) and
-    /// the texts (<c>IStringLocalizer</c>).
+    /// Adds the link to the PC and the pairing. They are scoped: one link per phone screen, which is one per browser
+    /// circuit in the Web host and the whole app in the MAUI host. The host gives <see cref="IPairedPcStore"/>,
+    /// <see cref="IDeviceName"/> and the texts (<c>IStringLocalizer</c>); a host without camera gets <see cref="NoQrScanner"/>.
     /// </summary>
     /// <param name="services">The host's service collection.</param>
     /// <returns>The same collection, for chaining.</returns>
@@ -23,6 +25,8 @@ public static class MobileUiServiceCollectionExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddScoped<SignalRPcLink>();
         services.TryAddScoped<IPcLink>(provider => provider.GetRequiredService<SignalRPcLink>());
+        services.TryAddScoped<PcPairingClient>();
+        services.TryAddSingleton<IQrScanner, NoQrScanner>();
         return services;
     }
 

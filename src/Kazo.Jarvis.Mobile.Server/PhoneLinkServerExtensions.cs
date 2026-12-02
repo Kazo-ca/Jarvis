@@ -2,6 +2,7 @@ using Kazo.Jarvis.Kernel.PhoneLink;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 namespace Kazo.Jarvis.Mobile.Server;
@@ -15,7 +16,22 @@ public static class PhoneLinkServerExtensions
     public static IServiceCollection AddJarvisPhoneLinkServer(this IServiceCollection services)
     {
         services.AddSignalR();
+        services.AddSingleton<PhoneConnections>();
         services.AddSingleton<IHostedService, PhoneLinkBroadcast>();
+        return services;
+    }
+
+    /// <summary>
+    /// Adds <see cref="PhoneServer"/>, the listener of the Windows host open to the local network (US4.1), as
+    /// <see cref="IPhoneServer"/>. The Web test host does not use it: its own server already serves the phone pages.
+    /// </summary>
+    /// <param name="services">The host's service collection.</param>
+    /// <returns>The same collection, for chaining.</returns>
+    public static IServiceCollection AddJarvisPhoneServer(this IServiceCollection services)
+    {
+        services.TryAddSingleton<PhoneServer>();
+        services.TryAddSingleton<IPhoneServer>(provider => provider.GetRequiredService<PhoneServer>());
+        services.AddHostedService(provider => provider.GetRequiredService<PhoneServer>());
         return services;
     }
 
