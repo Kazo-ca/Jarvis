@@ -168,6 +168,12 @@
     margin: -1.4rem -1rem -1.6rem 0;
 }
 
+/* The rings of the orb run over the card under the header: the card stays above them, so its button is reached. */
+.pv-panel-head + .pv-project-thread {
+    position: relative;
+    z-index: 1;
+}
+
 .pv-centre-head {
     display: flex;
     align-items: center;
