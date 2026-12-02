@@ -17,7 +17,11 @@ public sealed class ProjectsViewTests : PageTest
 
     private ILocator Root => Page.Locator("#jarvis-root");
 
-    private ILocator Orb => Page.Locator(".orb-frame .orb");
+    // The orb that is on the screen: the one of the page, or the one the view shows while it holds the orb
+    // (ADR 0031, section 3). Never both.
+    private ILocator Orb => Page.Locator(".orb-frame:not([hidden]) .orb, [data-dialog-key='Projects.View']:not([hidden]) [data-view-orb] .orb");
+
+    private ILocator PageOrb => Page.Locator(".orb-frame");
 
     private ILocator View => Page.Locator("[data-dialog-key='Projects.View'] [data-projects-view]");
 
@@ -77,6 +81,40 @@ public sealed class ProjectsViewTests : PageTest
         await Settings.Locator(".dialog-close").ClickAsync();
         await bar.Locator("[data-window-close]").ClickAsync();
         await Expect(window).ToHaveCountAsync(0);
+    }
+
+    [Test]
+    public async Task The_orb_has_its_place_in_the_view_and_the_floating_orb_is_hidden_meanwhile()
+    {
+        // ADR 0031, section 3.
+        await Expect(PageOrb).ToBeVisibleAsync();
+        await Orb.DblClickAsync();
+        var window = Page.Locator("[data-dialog-key='Projects.View']");
+        var inView = window.Locator("[data-view-orb] .orb");
+        await Expect(inView).ToBeVisibleAsync();
+        await Expect(PageOrb).ToBeHiddenAsync();
+
+        // It is on every entry of the rail, and it is the same orb: a click listens, a second one cancels.
+        await View.Locator($"[data-rail='{General}']").ClickAsync();
+        await Expect(inView).ToHaveCountAsync(1);
+        await View.Locator("[data-rail='_attention']").ClickAsync();
+        await Expect(inView).ToHaveCountAsync(1);
+        await inView.ClickAsync();
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Listening");
+        await inView.ClickAsync();
+        await Expect(Root).ToHaveAttributeAsync("data-phase", "Idle");
+
+        // Minimized, the view gives the orb back; asked for again, it takes it back.
+        await window.Locator("[data-window-minimize]").ClickAsync();
+        await Expect(PageOrb).ToBeVisibleAsync();
+        await Orb.DblClickAsync();
+        await Expect(inView).ToBeVisibleAsync();
+        await Expect(PageOrb).ToBeHiddenAsync();
+
+        // The gesture that opens the view closes it, and the floating orb comes back.
+        await inView.DblClickAsync();
+        await Expect(window).ToHaveCountAsync(0);
+        await Expect(PageOrb).ToBeVisibleAsync();
     }
 
     [Test]

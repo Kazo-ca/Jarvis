@@ -30,6 +30,7 @@ internal static class WindowsHostServiceCollectionExtensions
     {
         services.TryAddSingleton<OrbWindowService>();
         services.TryAddSingleton<IOrbWindow>(provider => provider.GetRequiredService<OrbWindowService>());
+        services.TryAddSingleton<IOrbDock>(provider => provider.GetRequiredService<OrbWindowService>());
         // The task fan (ADR 0010): its window, and the double-click time that delays a single click on the orb.
         services.TryAddSingleton<FanWindowService>();
         services.TryAddSingleton<ITaskFanSurface>(provider => provider.GetRequiredService<FanWindowService>());

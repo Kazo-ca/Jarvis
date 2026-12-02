@@ -221,7 +221,7 @@ L'allure de la vue suit les maquettes de l'ADR 0026 ([ADR 0031](adr/0031-project
 section 4) : fond bleu nuit avec une trame, panneaux à coins marqués, étiquettes en petites capitales
 espacées, étiquettes de tâche pleines et colorées par état (vert faite, cyan en cours, ambre en attente).
 Tout est dans `ProjectsView.razor.css` ; les coins des panneaux sont des couches de fond, sans élément ajouté.
-Fait au chantier 35 : l'habillage commun. Restent l'orbe dans la vue (37), puis les éléments manquants du
+Fait au chantier 35 : l'habillage commun. Restent les éléments manquants du
 panneau, du centre, de la colonne de droite et de « Tous les projets » (38 à 40).
 
 ## La fenêtre et sa barre d'état
@@ -243,6 +243,22 @@ restaure. Les commandes passent par le contrat du noyau `IWindowFrame` ; la ferm
 Choix provisoires : le mot d'éveil n'est pas dans la barre (son réglage appartient à une autre tranche, il
 faudrait un contrat du noyau) ; les sessions sont recomptées toutes les 30 secondes, avec l'heure ; le modèle
 montré est celui du premier fournisseur de la liste.
+
+## L'orbe dans la vue
+
+Chantier 37 (ADR 0031, section 3). L'en-tête du panneau du projet (en haut à droite), ou le bandeau de
+« Tous les projets » et de « À traiter », a un emplacement pour l'orbe. L'ADR 0031 le plaçait dans l'en-tête du
+panneau central ; le mainteneur l'a déplacé dans le panneau du projet le 1er décembre 2026, sur la capture du
+chantier 37. Tant que la fenêtre de la vue est ouverte et non réduite, la vue
+« retient » l'orbe (`IOrbDock.Hold`, noyau) : l'hôte cache son orbe flottante sans toucher au réglage
+« affichée ou cachée », et la vue dessine le composant que la tranche de l'orbe déclare (`OrbFace`, un
+`Type` ; la vue ne référence pas cette tranche). Réduite ou fermée, la vue rend l'orbe.
+
+Un double-clic sur l'orbe de la vue ferme la vue : `ProjectsViewOpener` ferme la fenêtre quand elle est déjà
+à l'écran et que l'hôte sait retenir l'orbe ; réduite, il la ramène.
+
+Choix provisoires : l'orbe de la vue fait 7 rem (112 px) de côté, plus petite que l'orbe flottante ; si une
+autre application passe devant la vue, l'orbe flottante ne revient pas.
 
 ## Tranche `Projects/View`
 
@@ -378,3 +394,7 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
    (et la restaure si elle était agrandie), un double-clic l'agrandit ou la restaure ; les bords la
    redimensionnent ; Win+flèches l'ancre ; réduire puis double-clic sur l'orbe la ramène agrandie ; même chose
    sur un second écran d'échelle différente.
+5. L'orbe dans la vue (chantier 37) : à l'ouverture de la vue l'orbe flottante disparaît et l'orbe est dans
+   l'en-tête ; elle s'anime comme l'autre (écoute, parole) ; réduire ou fermer la vue ramène l'orbe flottante
+   à sa place ; une orbe cachée par l'icône de la zone de notification reste cachée après la vue ; clic droit
+   sur l'orbe de la vue : l'éventail s'ouvre au bon endroit.

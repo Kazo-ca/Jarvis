@@ -37,7 +37,7 @@
    drives the component directly, is /orb (US1.3). *@
 <main id="jarvis-root" data-host="web" data-phase="@State.Current.Phase" data-interactive="@(RendererInfo.IsInteractive ? "true" : "false")">
     @* The orb sits in a corner of the page, above everything, as on the desktop: the fan opens around it. *@
-    <div class="orb-frame" data-orb-corner="@FanSurface.Corner" hidden="@(!Orb.IsVisible)">
+    <div class="orb-frame" data-orb-corner="@FanSurface.Corner" hidden="@(!Orb.IsVisible || Orb.Held)" data-orb-held="@(Orb.Held ? "true" : "false")">
         <OrbView AnimateIdle="false" />
     </div>
     <nav class="host-controls">

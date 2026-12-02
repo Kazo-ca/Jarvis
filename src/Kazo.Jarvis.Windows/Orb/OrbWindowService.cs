@@ -13,7 +13,7 @@ namespace Kazo.Jarvis.Windows.Orb;
 /// desktop can show it (the session may be locked at start-up); until then <see cref="Show"/> and
 /// <see cref="Hide"/> only record what the user wants.
 /// </summary>
-internal sealed partial class OrbWindowService : IOrbWindow
+internal sealed partial class OrbWindowService : IOrbWindow, IOrbDock
 {
     private const double ScreenMargin = 24;
     private const int MinimumVisible = 40;
@@ -83,7 +83,7 @@ internal sealed partial class OrbWindowService : IOrbWindow
         window.RightClicked += OnRightClicked;
         window.Moved += OnMoved;
         window.ContentRendered += OnContentRendered;
-        if (wanted)
+        if (wanted && holds == 0)
         {
             window.Show();
         }
@@ -109,7 +109,7 @@ internal sealed partial class OrbWindowService : IOrbWindow
     public void BringToTop()
     {
         dispatcher.VerifyAccess();
-        if (wanted)
+        if (wanted && holds == 0)
         {
             window?.BringToTop();
         }
@@ -137,24 +137,70 @@ internal sealed partial class OrbWindowService : IOrbWindow
     {
         var changed = wanted != visible;
         wanted = visible;
-        if (window is not null)
-        {
-            if (visible)
-            {
-                window.Show();
-                window.Topmost = true;
-            }
-            else
-            {
-                window.Hide();
-            }
-        }
+        Apply();
 
         if (changed)
         {
             VisibilityChanged?.Invoke(this, EventArgs.Empty);
         }
     });
+
+    // The floating orb is on the screen when the user wants it and no view holds the orb (ADR 0031, section 3).
+    private void Apply()
+    {
+        if (window is null)
+        {
+            return;
+        }
+
+        if (wanted && holds == 0)
+        {
+            window.Show();
+            window.Topmost = true;
+        }
+        else
+        {
+            window.Hide();
+        }
+    }
+
+    // Only touched on the UI thread.
+    private int holds;
+
+    /// <inheritdoc />
+    public bool Held => dispatcher.Invoke(() => holds > 0);
+
+    /// <inheritdoc />
+    public IDisposable Hold()
+    {
+        dispatcher.Invoke(() =>
+        {
+            holds++;
+            Apply();
+        });
+        return new Release(this);
+    }
+
+    private sealed class Release(OrbWindowService owner) : IDisposable
+    {
+        private int done;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref done, 1) != 0)
+            {
+                return;
+            }
+
+            // BeginInvoke: a view is disposed while its window closes, on the UI thread or on the thread of its
+            // page; neither must wait for the other.
+            owner.dispatcher.BeginInvoke(() =>
+            {
+                owner.holds--;
+                owner.Apply();
+            });
+        }
+    }
 
     private void OnContentRendered(object? sender, EventArgs e)
     {

@@ -36,6 +36,7 @@ public static class SimulatedServiceCollectionExtensions
 
         services.TryAddSingleton<SimulatedOrbWindow>();
         services.TryAddSingleton<IOrbWindow>(provider => provider.GetRequiredService<SimulatedOrbWindow>());
+        services.TryAddSingleton<IOrbDock>(provider => provider.GetRequiredService<SimulatedOrbWindow>());
         services.TryAddSingleton<SimulatedTaskFanSurface>();
         services.TryAddSingleton<ITaskFanSurface>(provider => provider.GetRequiredService<SimulatedTaskFanSurface>());
         services.TryAddSingleton<IPointerTimings>(provider => provider.GetRequiredService<SimulatedTaskFanSurface>());

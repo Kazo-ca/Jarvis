@@ -41,7 +41,10 @@
     @if (State.Rail == ProjectsViewState.Attention)
     {
         <section class="pv-wide" data-projects-attention>
-            <h2 class="pv-heading">@T["Attention"]</h2>
+            <div class="pv-wide-head">
+                @OrbSlot
+                <h2 class="pv-heading">@T["Attention"]</h2>
+            </div>
             @if (overview.Attention.Count == 0)
             {
                 <p class="pv-empty" data-projects-nothing>@T["NothingWaits"]</p>
@@ -63,7 +66,10 @@
     else if (Selected is not { } project)
     {
         <section class="pv-wide" data-projects-all>
-            <h2 class="pv-heading">@T["AllProjects"]</h2>
+            <div class="pv-wide-head">
+                @OrbSlot
+                <h2 class="pv-heading">@T["AllProjects"]</h2>
+            </div>
             <div class="pv-cards">
                 @foreach (var card in overview.Projects)
                 {
@@ -106,12 +112,15 @@
         var opened = subject?.Steps.FirstOrDefault(step => step.Task.Id == State.Task);
         <aside class="pv-panel" data-project-panel="@project.Id">
             <header class="pv-panel-head">
-                <h2 class="pv-panel-name">@NameOf(project)</h2>
-                <p class="pv-panel-folder" data-project-folder>@(project.Folder ?? T["General_Note"])</p>
-                @if (!project.General)
-                {
-                    <p class="pv-panel-agent">◈ @T["Agent"]</p>
-                }
+                <div class="pv-panel-texts">
+                    <h2 class="pv-panel-name">@NameOf(project)</h2>
+                    <p class="pv-panel-folder" data-project-folder>@(project.Folder ?? T["General_Note"])</p>
+                    @if (!project.General)
+                    {
+                        <p class="pv-panel-agent">◈ @T["Agent"]</p>
+                    }
+                </div>
+                @OrbSlot
             </header>
             <div class="pv-project-thread" data-project-thread>
                 <p class="pv-label">@T["ProjectThread"] <button type="button" class="pv-link" data-project-thread-open aria-current="@(whole ? "true" : null)" @onclick="() => State.Show(project.Id, ProjectsOverview.ThreadKey)">@T["ProjectThread_Open"]</button></p>
@@ -207,11 +216,14 @@
         <section class="pv-centre" data-subject-thread="@subject?.Key">
             @if (subject is null)
             {
-                <p class="pv-empty" data-projects-nothing>@T["NoSubject"]</p>
+                <header class="pv-centre-head">
+                    <p class="pv-empty" data-projects-nothing>@T["NoSubject"]</p>
+                </header>
             }
             else
             {
                 <header class="pv-centre-head">
+                    <div class="pv-centre-texts">
                     <p class="pv-crumb"><b>@NameOf(project)</b> › @NameOf(subject)</p>
                     <h2 class="pv-centre-title" data-subject-title>@NameOf(subject)</h2>
                     @if (!whole && settings is not null && subject.Name is not null)
@@ -255,6 +267,7 @@
                             <p class="pv-note pv-problem" role="alert" data-subject-problem>@T["Subject_Failed"]</p>
                         }
                     }
+                    </div>
                 </header>
                 @if (whole)
                 {
@@ -502,10 +515,91 @@
 
     private ProjectBoard? Selected => overview.Find(State.Rail);
 
+    // The orb has its place in the view (ADR 0031, section 3): the floating orb of the host is hidden while the
+    // window is on the screen, and comes back when it is minimized or closed.
+    private Kazo.Jarvis.Kernel.Desktop.OrbFace? orbFace;
+    private Kazo.Jarvis.Kernel.Desktop.IOrbDock? orbDock;
+    private Kazo.Jarvis.Kernel.Desktop.IWindowFrame? frame;
+    private IDisposable? orbHold;
+
+    private RenderFragment OrbSlot => @<text>
+        @if (orbFace is not null && orbHold is not null)
+        {
+            <div class="pv-orb" data-view-orb>
+                <DynamicComponent Type="orbFace.Component" />
+            </div>
+        }
+    </text>;
+
+    private readonly object orbGate = new();
+    private Kazo.Jarvis.Kernel.Desktop.IDialogService? dialogs;
+    private bool disposed;
+    private bool windowGone;
+
+    // The orb is held while the window of the view is on the screen. This follows the events of the window, not
+    // what was drawn: a page that no longer draws (its browser is gone, the test host keeps it a while) would
+    // otherwise keep the orb after the view is closed, and the host would never show its own orb again.
+    private void HoldOrb()
+    {
+        lock (orbGate)
+        {
+            var shown = !disposed && !windowGone && frame?.IsMinimized(ProjectsViewOpener.DialogKey) != true;
+            if (shown && orbHold is null && orbFace is not null)
+            {
+                orbHold = orbDock?.Hold();
+            }
+            else if (!shown && orbHold is not null)
+            {
+                orbHold.Dispose();
+                orbHold = null;
+            }
+        }
+    }
+
+    private void OnFrameChanged(string key)
+    {
+        if (key == ProjectsViewOpener.DialogKey)
+        {
+            windowGone = false;
+            HoldOrb();
+            _ = InvokeAsync(() =>
+            {
+                if (!disposed)
+                {
+                    StateHasChanged();
+                }
+            });
+        }
+    }
+
+    private void OnWindowClosed(string key)
+    {
+        if (key == ProjectsViewOpener.DialogKey)
+        {
+            windowGone = true;
+            HoldOrb();
+        }
+    }
+
     /// <inheritdoc />
     protected override void OnInitialized()
     {
         catalog = Services.GetService<IProjectCatalog>();
+        orbFace = Services.GetService<Kazo.Jarvis.Kernel.Desktop.OrbFace>();
+        orbDock = Services.GetService<Kazo.Jarvis.Kernel.Desktop.IOrbDock>();
+        frame = Services.GetService<Kazo.Jarvis.Kernel.Desktop.IWindowFrame>();
+        if (frame is not null)
+        {
+            frame.Changed += OnFrameChanged;
+        }
+
+        dialogs = Services.GetService<Kazo.Jarvis.Kernel.Desktop.IDialogService>();
+        if (dialogs is not null)
+        {
+            dialogs.Closed += OnWindowClosed;
+        }
+
+        HoldOrb();
         threads = Services.GetService<Kazo.Jarvis.Kernel.Conversation.ISubjectThreads>();
         if (threads is not null)
         {
@@ -545,6 +639,18 @@
     /// <inheritdoc />
     public void Dispose()
     {
+        disposed = true;
+        if (frame is not null)
+        {
+            frame.Changed -= OnFrameChanged;
+        }
+
+        if (dialogs is not null)
+        {
+            dialogs.Closed -= OnWindowClosed;
+        }
+
+        HoldOrb();
         watching?.Dispose();
         Board.Changed -= OnChanged;
         State.Changed -= OnChanged;
