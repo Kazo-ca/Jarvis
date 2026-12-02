@@ -22,6 +22,7 @@ public sealed partial class PhoneLinkHub : Hub
     private readonly PhoneVoiceChannel channel;
     private readonly ILogger logger;
     private readonly PhoneNoticeDesk notices;
+    private readonly IPhoneServer? server;
 
     /// <summary>Creates the hub for one call.</summary>
     /// <param name="desk">The PC side of the link.</param>
@@ -31,8 +32,10 @@ public sealed partial class PhoneLinkHub : Hub
     /// <param name="channel">The voice sent to the phones, told when a sentence was played.</param>
     /// <param name="notices">The notifications of the phones, which take their answers (ADR 0030).</param>
     /// <param name="logger">Logs who connects, what is asked and what the phone itself reports; never a token.</param>
-    public PhoneLinkHub(PhoneLinkDesk desk, IPairedPhones phones, PhoneVoiceDesk voice, PhoneConnections connections, PhoneVoiceChannel channel, PhoneNoticeDesk notices, ILogger<PhoneLinkHub>? logger = null)
+    /// <param name="server">The phone server, whose addresses the phone learns (US4.11); none in a test.</param>
+    public PhoneLinkHub(PhoneLinkDesk desk, IPairedPhones phones, PhoneVoiceDesk voice, PhoneConnections connections, PhoneVoiceChannel channel, PhoneNoticeDesk notices, ILogger<PhoneLinkHub>? logger = null, IPhoneServer? server = null)
     {
+        this.server = server;
         this.notices = notices;
         this.logger = logger ?? NullLogger<PhoneLinkHub>.Instance;
         this.channel = channel;
@@ -80,7 +83,11 @@ public sealed partial class PhoneLinkHub : Hub
     [HubMethodName(PhoneLinkContract.GetSnapshot)]
     public PhoneSnapshot GetSnapshot()
     {
-        return desk.Snapshot(Phone) with { OpenRequest = notices.OpenRequest };
+        return desk.Snapshot(Phone) with
+        {
+            OpenRequest = notices.OpenRequest,
+            Addresses = server?.Status is { Listening: true } status ? status.Addresses : [],
+        };
     }
 
     /// <summary>A text typed on the phone.</summary>

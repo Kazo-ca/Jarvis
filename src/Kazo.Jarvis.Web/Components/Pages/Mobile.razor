@@ -50,12 +50,21 @@
     [SupplyParameterFromQuery(Name = "paired")]
     public bool? Paired { get; set; }
 
+    /// <summary><c>true</c> to start with an address where nothing answers before the right one (US4.11).</summary>
+    [SupplyParameterFromQuery(Name = "away")]
+    public bool? Away { get; set; }
+
     /// <inheritdoc />
     protected override void OnInitialized()
     {
         if (Notifications is SimulatedPhoneNotifications notifications)
         {
             notifications.Changed += OnNotificationsChanged;
+        }
+
+        if (Away == true)
+        {
+            PairedPc.PutUnreachableFirst();
         }
 
         if (Paired == false)
