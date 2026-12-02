@@ -266,3 +266,62 @@
     color: inherit;
     font-size: 0.8rem;
 }
+
+/* The request waiting on the PC (ADR 0030, section 4): the amber of "interaction required", as on the PC. */
+.phone-request-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0 16px;
+    padding: 12px 14px;
+    border: 1px solid #ffb547;
+    border-radius: 12px;
+    background: rgba(255, 181, 71, 0.08);
+}
+
+.phone-request-kind {
+    margin: 0;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #ffb547;
+}
+
+.phone-request-title {
+    margin: 0;
+    font-weight: 600;
+}
+
+.phone-request-text {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.phone-request-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+}
+
+.phone-request-actions button {
+    min-height: 44px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 22px;
+    font: inherit;
+}
+
+.phone-request-refuse {
+    background: #2a3140;
+    color: inherit;
+}
+
+.phone-request-approve {
+    background: #ffb547;
+    color: #05070d;
+    font-weight: 600;
+}
+
+.phone-request-actions button:disabled {
+    opacity: 0.5;
+}

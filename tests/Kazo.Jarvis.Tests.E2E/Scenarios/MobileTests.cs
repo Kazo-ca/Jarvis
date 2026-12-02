@@ -172,6 +172,88 @@ public sealed class MobileTests : PageTest
         await Expect(settings.Locator("[data-phone-call-output='Speaker']")).ToBeCheckedAsync();
     }
 
+    [Test]
+    public async Task A_request_waits_while_the_PC_is_used_then_is_approved_from_the_notification()
+    {
+        var pc = await OpenPcAsync();
+        var away = pc.Locator("#simulate-pc-away");
+        try
+        {
+            var note = "pain " + Guid.NewGuid().ToString("N")[..6];
+            await AskOnThePhoneAsync("Écris une note " + note);
+
+            // The PC is in use (ADR 0030, section 3): the open app shows the request, no notification comes.
+            var card = Phone.Locator("[data-phone-open-request]");
+            await Expect(card).ToBeVisibleAsync(new() { Timeout = 10_000 });
+            await Expect(card).ToHaveAttributeAsync("data-critical", "false");
+            await Expect(card.Locator("[data-phone-request-text]")).ToContainTextAsync(note);
+            var notifications = Page.Locator("#simulated-notifications");
+            await Expect(notifications).ToHaveAttributeAsync("data-count", "0");
+
+            // The user leaves the PC: the request goes to the phone, approved from the notification.
+            await away.ClickAsync();
+            var notification = notifications.Locator("[data-kind='Interaction']");
+            await Expect(notification).ToHaveCountAsync(1, new() { Timeout = 10_000 });
+            await notification.Locator("[data-notification-approve]").ClickAsync();
+
+            await Expect(pc.Locator("#notes")).ToContainTextAsync(note, new() { Timeout = 10_000 });
+            await Expect(card).ToHaveCountAsync(0, new() { Timeout = 10_000 });
+            await Expect(notifications).ToHaveAttributeAsync("data-count", "0");
+        }
+        finally
+        {
+            if (await away.GetAttributeAsync("data-away") == "true")
+            {
+                await away.ClickAsync();
+            }
+
+            await pc.CloseAsync();
+        }
+    }
+
+    [Test]
+    public async Task A_critical_request_is_approved_in_the_open_app_and_not_from_the_notification()
+    {
+        var pc = await OpenPcAsync();
+        var away = pc.Locator("#simulate-pc-away");
+        try
+        {
+            await away.ClickAsync();
+            await Expect(away).ToHaveAttributeAsync("data-away", "true");
+            var erasedBefore = await pc.Locator("#notes").GetAttributeAsync("data-erased") ?? "0";
+            await AskOnThePhoneAsync("Efface les notes");
+
+            // Security home automation and the like (ADR 0030, section 4): refusing only, from the notification.
+            var notification = Page.Locator("#simulated-notifications [data-kind='Interaction']");
+            await Expect(notification).ToHaveAttributeAsync("data-critical", "true", new() { Timeout = 10_000 });
+            await Expect(notification.Locator("[data-notification-approve]")).ToHaveCountAsync(0);
+            await Expect(notification.Locator("[data-notification-refuse]")).ToHaveCountAsync(1);
+
+            var card = Phone.Locator("[data-phone-open-request]");
+            await Expect(card).ToHaveAttributeAsync("data-critical", "true");
+            await card.Locator("[data-phone-request-approve]").ClickAsync();
+
+            await Expect(pc.Locator("#notes")).Not.ToHaveAttributeAsync("data-erased", erasedBefore, new() { Timeout = 10_000 });
+            await Expect(card).ToHaveCountAsync(0, new() { Timeout = 10_000 });
+            await Expect(Page.Locator("#simulated-notifications")).ToHaveAttributeAsync("data-count", "0");
+        }
+        finally
+        {
+            if (await away.GetAttributeAsync("data-away") == "true")
+            {
+                await away.ClickAsync();
+            }
+
+            await pc.CloseAsync();
+        }
+    }
+
+    private async Task AskOnThePhoneAsync(string text)
+    {
+        await Phone.Locator("[data-phone-text]").FillAsync(text);
+        await Phone.Locator("[data-phone-send]").ClickAsync();
+    }
+
     private async Task<IPage> OpenPcAsync()
     {
         var pc = await Context.NewPageAsync();

@@ -77,6 +77,25 @@ else
         </section>
     }
 
+    @if (Link.OpenRequest is { } request)
+    {
+        @* The request waiting on the PC (ADR 0030, section 4): approving here, in the open app, is a strong channel, so
+           security home automation is approved here and never from the notification. *@
+        <section class="phone-request-card" role="alertdialog" aria-labelledby="phone-request-title" data-phone-open-request="@request.Id"
+                 data-critical="@(request.Critical ? "true" : "false")">
+            <p class="phone-request-kind">@T["RequestKind"]</p>
+            <p class="phone-request-title" id="phone-request-title" data-phone-request-title>@request.Title</p>
+            <p class="phone-request-text" data-phone-request-text>@request.Text</p>
+            <div class="phone-request-actions">
+                <button type="button" class="phone-request-refuse" data-phone-request-refuse disabled="@answering" @onclick="() => AnswerAsync(request.Id, false)">@T["RequestRefuse"]</button>
+                <button type="button" class="phone-request-approve" data-phone-request-approve disabled="@answering" @onclick="() => AnswerAsync(request.Id, true)">@T["RequestApprove"]</button>
+            </div>
+            @if (answerRefused)
+            {
+                <p class="phone-refused" role="status" data-phone-request-not-taken>@T["RequestNotTaken"]</p>
+            }
+        </section>
+    }
     <section class="phone-call" data-phone-call>
         @if (InCall)
         {
@@ -155,6 +174,8 @@ else
     private bool audioInCall;
     private IReadOnlyList<PhoneAudioOutput> outputs = [];
     private bool outputsUnavailable;
+    private bool answering;
+    private bool answerRefused;
 
     private bool CanSend => Link.Status == PcLinkStatus.Connected && !string.IsNullOrWhiteSpace(draft) && sent is null;
 
@@ -303,6 +324,13 @@ else
         {
             await CallAudio.LeaveCallAsync();
         }
+    }
+
+    private async Task AnswerAsync(Guid id, bool approved)
+    {
+        answering = true;
+        answerRefused = !await Link.AnswerConfirmationAsync(id, approved, inApp: true);
+        answering = false;
     }
 
     private async Task ForgetAsync() => await PairedPc.ForgetAsync();

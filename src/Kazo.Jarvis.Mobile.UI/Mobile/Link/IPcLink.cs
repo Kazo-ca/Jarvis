@@ -5,7 +5,7 @@ namespace Kazo.Jarvis.Mobile.UI.Mobile.Link;
 
 /// <summary>
 /// The only way from the phone to the PC (ADR 0028, section 2). The phone slices read and send through it, whatever
-/// carries it. It grows with the work items: the voice, the pending requests and the notifications come next.
+/// carries it. It carries the text, the voice (ADR 0029) and the notifications (ADR 0030).
 /// </summary>
 public interface IPcLink
 {
@@ -35,6 +35,9 @@ public interface IPcLink
 
     /// <summary>Why the microphone could not open for the last turn of the call, or <see langword="null"/>.</summary>
     NativeAvailability? MicrophoneProblem { get; }
+
+    /// <summary>The approval request waiting on the PC (ADR 0030, section 5), or <see langword="null"/>.</summary>
+    PhoneNotice? OpenRequest { get; }
 
     /// <summary>
     /// Starts reaching the paired PC, and keeps trying until it is reached. Calling it again does nothing. A PC paired
@@ -75,6 +78,14 @@ public interface IPcLink
     /// <param name="cancellationToken">Cancels the sending.</param>
     /// <returns>Whether the PC got it.</returns>
     Task<bool> ActivateAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>"Approve" or "Refuse" for the open request (ADR 0030, section 4).</summary>
+    /// <param name="id">The request shown.</param>
+    /// <param name="approved">Approve or refuse.</param>
+    /// <param name="inApp">Whether it comes from the open app (a strong channel) rather than from a notification.</param>
+    /// <param name="cancellationToken">Cancels the sending.</param>
+    /// <returns>Whether the PC took it; <see langword="false"/> when the request is closed or the PC not reached.</returns>
+    Task<bool> AnswerConfirmationAsync(Guid id, bool approved, bool inApp, CancellationToken cancellationToken = default);
 }
 
 /// <summary>The state of the link to the PC.</summary>

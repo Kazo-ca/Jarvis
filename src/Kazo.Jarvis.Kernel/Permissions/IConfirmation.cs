@@ -103,8 +103,14 @@ public static class ConfirmationChannels
     /// <summary>A click in the confirmation window.</summary>
     public const string Click = "click";
 
-    /// <summary>A paired phone, from its notification or its open app (ADR 0030, section 4).</summary>
+    /// <summary>A paired phone, from its notification (ADR 0030, section 4): like the voice, enough for "Sensitive" only.</summary>
     public const string Phone = "phone";
+
+    /// <summary>
+    /// A paired phone, from its open app (ADR 0030, section 4): a strong channel like the click on the PC, so it also
+    /// approves "Critical".
+    /// </summary>
+    public const string PhoneApp = "phone-app";
 }
 
 /// <summary>The turn an action was asked in: it decides what Jarvis says aloud (ADR 0023, section 2).</summary>

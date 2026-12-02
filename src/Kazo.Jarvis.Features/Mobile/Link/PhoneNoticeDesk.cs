@@ -78,16 +78,8 @@ public sealed partial class PhoneNoticeDesk : IEventHandler<TurnStarted>, IEvent
     public event Func<Guid, Task>? Withdrawn;
 
     /// <summary>The request waiting for the user, for the app's screen (ADR 0030, section 5), whatever the activity at the PC.</summary>
-    public PhoneNotice? OpenRequest
-    {
-        get
-        {
-            lock (gate)
-            {
-                return request?.Notice;
-            }
-        }
-    }
+    /// <remarks>Read from the confirmations themselves, which set it before the orb shows the request.</remarks>
+    public PhoneNotice? OpenRequest => confirmations?.Current is { } open ? NoticeOf(open) : null;
 
     /// <summary>The time the PC has been without activity: keyboard, mouse, or a Jarvis turn started at the PC.</summary>
     /// <returns>The time.</returns>

@@ -2,6 +2,8 @@ using Kazo.Jarvis.Mobile.UI;
 using Kazo.Jarvis.Mobile.Native;
 using Kazo.Jarvis.Mobile.Voice;
 using Kazo.Jarvis.Mobile.UI.Mobile.Native;
+using Kazo.Jarvis.Mobile.UI.Mobile.Link;
+using Kazo.Jarvis.Mobile.Notifications;
 using Microsoft.Extensions.Logging;
 
 namespace Kazo.Jarvis.Mobile;
@@ -23,7 +25,7 @@ public static class MauiProgram
 #endif
 
         // The native functions first (ADR 0028, section 5), then the phone slices and their texts in the language of
-        // the device. The link is scoped: one BlazorWebView, so one link for the whole app.
+        // the device.
         builder.Services.AddSingleton<IPairedPcStore, SecurePairedPcStore>();
         builder.Services.AddSingleton<IDeviceName, MauiDeviceName>();
         builder.Services.AddSingleton<IQrScanner, GoogleQrScanner>();
@@ -35,6 +37,12 @@ public static class MauiProgram
         builder.Services.AddSingleton<IPhoneMicrophone, AndroidMicrophone>();
         builder.Services.AddSingleton<IPhoneSpeaker, AndroidSpeaker>();
         builder.Services.AddSingleton<IPhoneSettings, AndroidPhoneSettings>();
+
+        // ADR 0030: the notifications, and the link as a singleton that belongs to the kept service, not to the screen:
+        // the screen attaches to it and leaves it open.
+        builder.Services.AddSingleton<IPhoneNotifications, AndroidPhoneNotifications>();
+        builder.Services.AddSingleton<SignalRPcLink>();
+        builder.Services.AddSingleton<IPcLink>(provider => provider.GetRequiredService<SignalRPcLink>());
         builder.Services.AddJarvisMobileUi();
 
         return builder.Build();

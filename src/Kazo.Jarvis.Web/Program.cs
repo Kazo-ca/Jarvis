@@ -35,6 +35,8 @@ builder.Services.AddScoped<IPhoneSpeaker>(provider => UsesBrowser(provider)
     ? new BrowserSpeaker(provider.GetRequiredService<BrowserAudio>())
     : new SimulatedPhoneSpeaker());
 builder.Services.AddScoped<IPhoneCallAudio>(provider => UsesBrowser(provider) ? new BrowserCallAudio() : new SimulatedPhoneCallAudio());
+// The phone's notifications (ADR 0030, section 6): simulated, shown as test hooks by /mobile.
+builder.Services.AddScoped<IPhoneNotifications>(provider => UsesBrowser(provider) ? new BrowserNotifications() : new SimulatedPhoneNotifications());
 builder.Services.AddJarvisMobileUi();
 builder.Services.AddScoped<SimulatedPairedPcStore>();
 builder.Services.AddScoped<IPairedPcStore>(provider => provider.GetRequiredService<SimulatedPairedPcStore>());

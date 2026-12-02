@@ -161,7 +161,7 @@ public sealed partial class ConfirmationDesk : IConfirmation, IOpenConfirmations
         }
 
         LogPhoneAnswer(id, phone, approved, inApp);
-        return pending.Answer.TrySetResult(new ConfirmationOutcome(approved ? ConfirmationAnswer.Approved : ConfirmationAnswer.Refused, ConfirmationChannels.Phone));
+        return pending.Answer.TrySetResult(new ConfirmationOutcome(approved ? ConfirmationAnswer.Approved : ConfirmationAnswer.Refused, inApp ? ConfirmationChannels.PhoneApp : ConfirmationChannels.Phone));
     }
 
     /// <inheritdoc />

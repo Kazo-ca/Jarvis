@@ -322,7 +322,7 @@ public sealed class ConfirmationDeskTests
         Assert.That(asking.IsCompleted, Is.False);
 
         Assert.That(desk.AnswerFromPhone(open.Id, true, "Pixel", inApp: true), Is.True);
-        Assert.That(await asking, Is.EqualTo(new ConfirmationOutcome(ConfirmationAnswer.Approved, ConfirmationChannels.Phone)));
+        Assert.That(await asking, Is.EqualTo(new ConfirmationOutcome(ConfirmationAnswer.Approved, ConfirmationChannels.PhoneApp)));
     }
 
     [Test]
