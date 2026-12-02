@@ -16,6 +16,7 @@ public sealed class PhoneLinkHub : Hub
     private readonly PhoneVoiceDesk voice;
     private readonly PhoneConnections connections;
     private readonly PhoneVoiceChannel channel;
+    private readonly PhoneNoticeDesk notices;
 
     /// <summary>Creates the hub for one call.</summary>
     /// <param name="desk">The PC side of the link.</param>
@@ -23,8 +24,10 @@ public sealed class PhoneLinkHub : Hub
     /// <param name="voice">The PC side of the phone voice (ADR 0029).</param>
     /// <param name="connections">The open links of each phone, closed when their phone is revoked.</param>
     /// <param name="channel">The voice sent to the phones, told when a sentence was played.</param>
-    public PhoneLinkHub(PhoneLinkDesk desk, IPairedPhones phones, PhoneVoiceDesk voice, PhoneConnections connections, PhoneVoiceChannel channel)
+    /// <param name="notices">The notifications of the phones, which take their answers (ADR 0030).</param>
+    public PhoneLinkHub(PhoneLinkDesk desk, IPairedPhones phones, PhoneVoiceDesk voice, PhoneConnections connections, PhoneVoiceChannel channel, PhoneNoticeDesk notices)
     {
+        this.notices = notices;
         this.channel = channel;
         this.desk = desk;
         this.phones = phones;
@@ -65,7 +68,7 @@ public sealed class PhoneLinkHub : Hub
     [HubMethodName(PhoneLinkContract.GetSnapshot)]
     public PhoneSnapshot GetSnapshot()
     {
-        return desk.Snapshot(Phone);
+        return desk.Snapshot(Phone) with { OpenRequest = notices.OpenRequest };
     }
 
     /// <summary>A text typed on the phone.</summary>
@@ -75,6 +78,13 @@ public sealed class PhoneLinkHub : Hub
     public async Task<bool> SubmitText(string text)
     {
         EnsurePaired();
+
+        // A turn typed on the phone is not activity at the PC (ADR 0030, section 3).
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            notices.TypedOnPhone(text);
+        }
+
         return await desk.SubmitTextAsync(text, Context.ConnectionAborted).ConfigureAwait(false);
     }
 
@@ -130,6 +140,19 @@ public sealed class PhoneLinkHub : Hub
     /// <param name="played">Whether it was played to the end.</param>
     [HubMethodName(PhoneLinkContract.VoicePlayed)]
     public void VoicePlayed(Guid clip, bool played) => channel.Played(Phone, clip, played);
+
+    /// <summary>"Approve" or "Refuse" for the open request (ADR 0030, section 4).</summary>
+    /// <param name="id">The request shown on the phone.</param>
+    /// <param name="approved">Approve or refuse.</param>
+    /// <param name="inApp">Whether it comes from the open app rather than from the notification.</param>
+    /// <returns>Whether the PC took it; <see langword="false"/> when the request is no longer open.</returns>
+    [HubMethodName(PhoneLinkContract.AnswerConfirmation)]
+    public bool AnswerConfirmation(Guid id, bool approved, bool inApp)
+    {
+        EnsurePaired();
+        var phone = (PhoneIdentity)Context.Items[nameof(IPairedPhones)]!;
+        return notices.Answer(id, approved, phone.Name, inApp);
+    }
 
     /// <summary>The identity of this paired phone (<see cref="PhoneIdentity.Id"/>); throws for an unknown one.</summary>
     private string Phone

@@ -139,6 +139,32 @@ public sealed partial class ConfirmationDesk : IConfirmation, IOpenConfirmations
         new ConfirmationOutcome(approved ? ConfirmationAnswer.Approved : ConfirmationAnswer.Refused, ConfirmationChannels.Click));
 
     /// <inheritdoc />
+    public bool AnswerFromPhone(Guid id, bool approved, string phone, bool inApp)
+    {
+        Pending? pending;
+        lock (gate)
+        {
+            pending = current;
+        }
+
+        if (pending is null || pending.View.Id != id)
+        {
+            LogPhoneTooLate(id, phone);
+            return false;
+        }
+
+        // ADR 0030, section 4: security home automation is approved only in the open app, never from a notification.
+        if (approved && !inApp && pending.View.Request.Class == ActionClass.Critical)
+        {
+            LogPhoneChannelRejected(id, phone);
+            return false;
+        }
+
+        LogPhoneAnswer(id, phone, approved, inApp);
+        return pending.Answer.TrySetResult(new ConfirmationOutcome(approved ? ConfirmationAnswer.Approved : ConfirmationAnswer.Refused, ConfirmationChannels.Phone));
+    }
+
+    /// <inheritdoc />
     public ValueTask HandleAsync(ConfirmationAnswerHeard message, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -234,6 +260,15 @@ public sealed partial class ConfirmationDesk : IConfirmation, IOpenConfirmations
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Confirmation {Id} closed: {Answer} (channel {Channel}).")]
     private partial void LogClosed(Guid id, ConfirmationAnswer answer, string? channel);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Confirmation {Id}: the phone {Phone} answered after the request closed; ignored.")]
+    private partial void LogPhoneTooLate(Guid id, string phone);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Confirmation {Id}: the phone {Phone} approved a critical request from a notification; rejected, it is approved in the open app only.")]
+    private partial void LogPhoneChannelRejected(Guid id, string phone);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Confirmation {Id}: the phone {Phone} answered approved={Approved} (in the open app: {InApp}).")]
+    private partial void LogPhoneAnswer(Guid id, string phone, bool approved, bool inApp);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Confirmation {Id}: a spoken answer was rejected, the class {Class} or the turn does not accept the voice.")]
     private partial void LogChannelRejected(Guid id, ActionClass @class);

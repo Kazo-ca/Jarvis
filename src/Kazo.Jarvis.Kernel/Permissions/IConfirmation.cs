@@ -55,6 +55,18 @@ public interface IOpenConfirmations
     /// <param name="id">The request that was shown.</param>
     /// <param name="approved">Approve or refuse.</param>
     void Click(Guid id, bool approved);
+
+    /// <summary>
+    /// An answer from a paired phone (ADR 0030, section 4), from its notification or from the open app. The class
+    /// "Critical" is approved only in the open app; a refusal is accepted from both. Ignored when
+    /// <paramref name="id"/> is no longer the open request.
+    /// </summary>
+    /// <param name="id">The request that was shown.</param>
+    /// <param name="approved">Approve or refuse.</param>
+    /// <param name="phone">The paired phone, for the log.</param>
+    /// <param name="inApp">Whether the answer comes from the open app rather than from the notification.</param>
+    /// <returns>Whether the answer was taken.</returns>
+    bool AnswerFromPhone(Guid id, bool approved, string phone, bool inApp);
 }
 
 /// <summary>The open request, as the confirmation window and the fan show it.</summary>
@@ -90,6 +102,9 @@ public static class ConfirmationChannels
 
     /// <summary>A click in the confirmation window.</summary>
     public const string Click = "click";
+
+    /// <summary>A paired phone, from its notification or its open app (ADR 0030, section 4).</summary>
+    public const string Phone = "phone";
 }
 
 /// <summary>The turn an action was asked in: it decides what Jarvis says aloud (ADR 0023, section 2).</summary>

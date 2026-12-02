@@ -40,6 +40,15 @@
         }
     </SettingsField>
 
+    <SettingsField Label="@T["NoticeLabel"]" Hint="@T["NoticeHint"]">
+        <input type="number" class="phones-number" data-phones-notice-delay aria-label="@T["NoticeLabel"]" min="0" max="@PhoneNoticeOptions.MaxInactivityMinutes" step="1"
+               value="@notices.InactivityMinutes.ToString(CultureInfo.InvariantCulture)" @onchange="ChangeNoticeDelayAsync" />
+        @if (noticeProblem is not null)
+        {
+            <p class="phones-problem" role="alert" data-phones-notice-problem>@noticeProblem</p>
+        }
+    </SettingsField>
+
     <SettingsField Label="@T["PairLabel"]" Hint="@T["PairHint"]">
         <div class="phones-block" data-phones-pairing>
             @if (Pairing.Current is { } invitation && server.Listening)
@@ -85,6 +94,8 @@
 
 @code {
     private PhoneServerOptions options = new();
+    private PhoneNoticeOptions notices = new();
+    private string? noticeProblem;
     private IPhoneServer? phoneServer;
     private PhoneServerStatus server = PhoneServerStatus.Closed(PhoneServerOptions.DefaultPort);
     private string? problem;
@@ -98,6 +109,7 @@
     protected override void OnInitialized()
     {
         options = Settings.Read(PhoneServerOptions.Section);
+        notices = Settings.Read(PhoneNoticeOptions.Section);
 
         // A host without a phone server still shows the page: it says so.
         phoneServer = Services.GetService(typeof(IPhoneServer)) as IPhoneServer;
@@ -160,6 +172,25 @@
             _ => string.Join(" ", written.Problems),
         };
         options = Settings.Read(PhoneServerOptions.Section);
+    }
+
+    // The delay without activity at the PC before the phones are notified (ADR 0030, section 3).
+    private async Task ChangeNoticeDelayAsync(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var minutes))
+        {
+            noticeProblem = T["NoticeNotANumber"];
+            return;
+        }
+
+        var written = await Settings.WriteAsync(PhoneNoticeOptions.Section, notices with { InactivityMinutes = minutes });
+        noticeProblem = written.Outcome switch
+        {
+            SettingsWriteOutcome.Saved => null,
+            SettingsWriteOutcome.ReadOnly => T["SaveFailed"],
+            _ => string.Join(" ", written.Problems),
+        };
+        notices = Settings.Read(PhoneNoticeOptions.Section);
     }
 
     private void StartPairing() => Pairing.Start();
