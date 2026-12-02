@@ -69,6 +69,57 @@ Work item `stage2/26-subject-thread-writing` (ADR 0026, section 4).
   announcement that takes the rest before it does not lose it. At most 20 messages wait. The list lives in
   memory: a message that still waits when Jarvis closes is lost.
 
+## Speaking in a thread and choosing the agent
+
+Work item `stage2/32-speak-in-thread` (ADR 0026, sections 4 and 7; Benoit's request of 30 November 2026).
+
+- **"Speak".** Next to "Send", a button starts listening for this thread: `ActivationRequested` carries the
+  address of the thread (`Thread`), the state machine puts it on `TurnStarted`, and the conversation files the
+  spoken turn in this thread, with its answer. Saying "Hey Jarvis" or clicking the orb stays a turn with no
+  thread.
+- **"Pour la tâche 3, …"** said in a thread is worth `T3>` written (`SpokenTask.Parse`, slice
+  `Conversation/Dialogue`): "pour la tâche 3", "à la tâche trois", "for task 3", "to task three"; the number
+  in digits or in words from one to ten. The prefix is removed, the message carries the tag `T3`. The
+  conversation asks `ISubjectTasks` (kernel) for the task, held by the view (`SubjectTasks`): the same numbers
+  as the band. A task the subject does not have: the whole sentence goes to the subject.
+- **Choosing the agent.** A list before the input: "Agent of the thread" (default) or an agent of the
+  catalog. The identifier goes in the address (`ThreadAddress.Agent`); the agent chosen answers in place of
+  the agent of the project or of Jarvis, for what is written as for what is said. An agent that no longer
+  exists changes nothing. The name of the agent that answered is shown before the answer.
+
+## The thread of the project
+
+Work item `stage2/33-project-thread-and-archives` (ADR 0026, section 2; Benoit's request of 30 November 2026).
+
+![The thread of a project](../../../design/screenshots/projects-thread.png)
+
+- "Open", in the "Thread of the project" block of the panel, puts the thread of the project in the centre, in
+  place of the thread of a subject. It has no band of tasks.
+- **What it shows.** The start, the wait and the end of each task of **all** the subjects of the project, each
+  line preceded by the name of its subject: a click on that name opens the subject, a click on `T3` opens the
+  task in its subject. And what was written or said to the project, with the answers.
+- **A conversation of its own.** The input, "Speak" and the choice of the agent are the same as in a subject.
+  The address is `ThreadAddress(Project, "_project")` (`ThreadAddress.ProjectThread`, kernel). The "Projet"
+  agent answers (Jarvis in General), with the folder and the memory of the project and one line that says this
+  is the thread of the project. A message written there does not show in the thread of a subject.
+- A work handed to Claude Code from this thread belongs to no subject made by hand: it takes the subject of
+  its branch, like a session started elsewhere.
+- `T3>` and "pour la tâche 3" are worth nothing here: the thread of the project has no tasks of its own.
+
+## Renaming, archiving, removing a subject
+
+Same work item (ADR 0026, section 11). Under the title of a subject:
+
+- **Rename.** Any subject that has a name (not "No subject"). The name given is kept in the settings
+  (`ProjectsViewOptions.Marks`, one `SubjectMark` per subject changed); the key of the subject, its branch and
+  its tasks do not change. An empty name gives it back its own name.
+- **Archive.** A subject with no task in progress. It leaves the active and ended subjects and is found under
+  "Archives · N", folded at the bottom of the panel; "Restore" takes it out. An archived subject whose task
+  starts again comes back by itself among the active subjects.
+- **The archives also show** the subjects that ended more than 7 days ago, which were shown nowhere any more.
+- **Remove.** Only a subject made by hand that has no task, after a second click. What was written in its
+  thread stays in the conversation, but is no longer shown in the view.
+
 ## Answering the session of a task (`T3>`)
 
 Work item `stage2/27-answer-task-session` (ADR 0026, section 4; Benoit's answers of 23 November 2026). When
@@ -163,6 +214,106 @@ ADR 0026, section 5. The thread of a task shows **the files it wrote** and, on r
 
 The folder of the slice is named `Journal` and not `Log`: `.gitignore` leaves out every `log/` folder.
 
+## Look
+
+The look of the view follows the mockups of ADR 0026 ([ADR 0031](adr/0031-projects-window-and-orb-slot.md),
+section 4): night-blue background with a grid, panels with marked corners, labels in small spaced capitals,
+task labels filled and coloured by state (green done, cyan in progress, amber waiting). Everything is in
+`ProjectsView.razor.css`; the corners of the panels are background layers, with no added element. Done in
+work item 35: the common look. Left: the missing elements of the panel, the
+centre, the right column and "All projects" (38 to 40).
+
+## The window and its status bar
+
+Work item 36 (ADR 0031, sections 1 and 2). The view asks for a window "with no system frame"
+(`DialogRequest.OwnFrame`) and draws its bar, `ProjectsStatusBar`: "J.A.R.V.I.S", the state of the assistant
+in the colour of the orb, the model of the first provider, the number of projects, the number of Claude Code
+sessions, the cloud spend over its cap (amber at 80 %), the date and the time, the settings, then minimize,
+maximize / restore and close. Pressing the bar moves the window, a double click maximizes or restores it.
+The commands go through the kernel contract `IWindowFrame`; closing through `IDialogService`.
+
+- **Windows:** `DialogWindow` keeps the system frame (the window maximizes on the work area, so the taskbar
+  stays visible, and it snaps) and `WindowChrome` removes what the system draws of it. A margin of 4 pixels
+  around the page is used to resize; maximized, the margin goes away. Moving hands the press to the system
+  (`WM_NCLBUTTONDOWN` on the title bar).
+- **Test Web:** `OverlayDialogService` plays the frame: a minimized view is hidden and comes back when it is
+  asked for again, a restored view is smaller, nothing moves.
+
+Provisional choices: the wake word is not in the bar (its setting belongs to another slice, a kernel contract
+would be needed); the sessions are counted again every 30 seconds, with the time; the model shown is the one
+of the first provider of the list.
+
+## The orb in the view
+
+Work item 37 (ADR 0031, section 3). The header of the project panel (top right), or the band of "All projects"
+and "To handle", has a place for the orb. ADR 0031 put it in the header of the centre panel; the maintainer
+moved it to the project panel on 2026-12-01, on the capture of work item 37. While the window of the view is open and not minimized, the view "holds"
+the orb (`IOrbDock.Hold`, kernel): the host hides its floating orb without touching the "shown or hidden"
+setting, and the view draws the component the orb slice declares (`OrbFace`, a `Type`; the view does not
+reference that slice). Minimized or closed, the view gives the orb back.
+
+A double click on the orb of the view closes the view: `ProjectsViewOpener` closes the window when it is
+already on the screen and the host can hold the orb; minimized, it brings it back.
+
+Provisional choices: the orb of the view is 7 rem (112 px) wide, smaller than the floating orb; if another
+application comes in front of the view, the floating orb does not come back.
+
+## The project panel and the centre
+
+Work item 38, after mock-up 3.
+
+- **Project panel.** The pill says "Agent:" and the name of the project. The card of the project thread has a
+  "Project" chip, the time of the last move and its sentence in quotes, with who said it. Each subject has a
+  coloured dot (amber when it waits, cyan when it works, green when it ended). "+ New subject" and "Archives"
+  are at the foot of the panel, which stays at the bottom.
+- **Centre.** Under the title, a line says "Subject · Thread of the subject · Started" and the time (the day
+  too when it is not today). "Show all" is on the right of the title of the tasks. In the thread, a centred
+  line says the day when it changes, and the time after more than an hour of silence. The messages of the user
+  carry their name: the one of the "Projects view" page (`ProjectsViewOptions.UserName`), else the one of the
+  Windows session. The input is one field: the microphone ("Speak") on the left, the agent that answers and
+  "Send" on the right.
+
+Not done, for lack of data: the repository next to the folder, the branch and the PR of a subject. Jarvis does
+not read Git yet; a kernel contract would be needed for that.
+
+Provisional choices: a blank name takes the one of the Windows session; an hour of silence makes a time line;
+the pill of the agent carries the name of the project, because a single "Project" agent serves every project
+(ADR 0025).
+
+## The right column
+
+Work item 39, after mock-up 3.
+
+- **Thread of a task.** A header ("Thread of the task", "× Close", the title, the coloured state), then one
+  card per part: summary, sub-tasks, files (with their count), messages of the task, log, folder. The foot
+  stays at the bottom of the column: "Full log" and "↩ Back to the subject".
+- **Find.** When no task is open: the field, four filters (All, In progress, Waiting, Done), then the results
+  day by day, each with its coloured dot and its time. Ctrl+K leads there from the whole view, and closes the
+  thread of a task first.
+
+Provisional choices: mock-up 4 shows no right column when no task is open; "Find" stays there, because the
+search has no other place. Ctrl+K is heard by the view itself, not by Windows: the view must have the focus.
+
+## All projects and To handle
+
+Work item 40, after mock-up 2.
+
+- **All projects.** Each card carries the sign of the project (its two letters), its name, its folder, pills
+  (what waits in amber, what is in progress, what is done), the tasks in progress with one square per
+  sub-task, then "Thread" with the time and the last sentence. A sort by activity or by name; "General" stays
+  last. The card of a folder with no project has the buttons "Assign to a project" and "Make a project"; a
+  dashed card makes a "New project". The three lead to the "Projects" page.
+- **To handle.** The right column of "All projects", and the page of the rail: one card per task that waits,
+  with its state, since when, its project and its subject, and "See" which opens its thread.
+- **Offer of General.** The card of the panel carries the header "Jarvis suggests".
+- **Days.** The days (status bar, thread, Find) are written in the language of the assistant.
+- **Captures.** `design/screenshots/capture.cjs` switches to French, gives the user a name and adds two
+  projects before taking the pictures.
+
+Not done: "Allow" and "Refuse" right on a card of "To handle" (they are on the panel of the fan and in the
+confirmation window); the large card of the offer in the thread of the subject (mock-up 4), the offer stays
+in the panel; the errors in "To handle", the view only knows what waits.
+
 ## Slice `Projects/View`
 
 | File | Role |
@@ -186,8 +337,8 @@ goes through `IProjectCatalog`, `ITaskBoard` and `SettingsWindowRequested`.
 
 To be confirmed by Benoit:
 
-1. The view is an ordinary window opened maximized, with its title bar; not the status bar of the mock-up
-   (model, sessions, spend, time).
+1. (Replaced by ADR 0031, built in work item 36.) The view was an ordinary window opened maximized, with its
+   title bar; not the status bar of the mock-up (model, sessions, spend, time).
 2. It opens again on the last entry of the rail, forgotten when Jarvis stops; the first time on "All
    projects".
 3. The name of a subject is the name of its branch; a task on the main branch goes to "No subject". No tag
@@ -197,13 +348,14 @@ To be confirmed by Benoit:
    two numbers may differ.
 6. "+" and the card of a folder with no project open the "Projects" page of the settings.
 7. "Find" searches the tasks of the open project only; no Ctrl+K.
-8. The agent shown is always "Project" (ADR 0025: one project agent).
+8. (Replaced in work item 32: the agent is chosen in the thread.) The agent shown was always "Project"
+   (ADR 0025: one project agent).
 9. A message written in a thread is an ordinary turn of the conversation, tagged: there is no separate
    conversation per subject, and the conversation memory sees it like the others.
 10. (Decided on 30 November 2026: the answer is kept and handed over at the end.) The end of the session is
     announced, then the session resumes with the answer: two end announcements for the same task. A resume
     that fails is told only in the log of the task.
-11. No choice of the agent in the thread, and nothing by voice ("pour la tâche 3").
+11. (Built in work item 32.) No choice of the agent in the thread, and nothing by voice ("pour la tâche 3").
 12. (Decided on 30 November 2026: a settings page.) The thresholds have their own "Projects view" page and
     not a block in the "Projects" page: that page belongs to another slice (`Projects/Catalog`).
 13. "Later" means 7 days. "Change the folder" leads to the "Projects" page instead of a field in the card.
@@ -211,7 +363,8 @@ To be confirmed by Benoit:
     task that was the newest when it was written.
 15. The offer is shown only in the panel of "General"; Jarvis does not say it aloud and the orb does not
     signal it.
-16. A subject made by hand cannot be renamed or removed yet (the archives are not built); a subject of a
+16. (Built in work item 33.) A subject made by hand cannot be renamed or removed yet (the archives are not
+    built); a subject of a
     project that was removed is no longer shown but stays in the settings.
 17. A Claude Code session started **by hand** keeps the subject of its branch: only the works Jarvis starts
     from a thread take the subject of that thread.
@@ -221,19 +374,35 @@ To be confirmed by Benoit:
 20. The files of a task are a list of paths: no link to open them, no preview.
 21. As long as the board keeps no task, the logs left are not erased (an empty board may be a board not read
     yet).
+22. The agent chosen holds for every thread as long as Jarvis runs; it is forgotten when Jarvis stops.
+23. The "Speak" button while Jarvis listens, thinks or speaks does what a click on the orb does (it cancels
+    the listening or cuts the answer): what is said is not kept like a written message.
+24. "Pour la tâche 3" is understood only at the start of the sentence, and only for a turn started by the
+    "Speak" button of a thread: said after "Hey Jarvis", it is an ordinary sentence.
+25. A number heard wrong (a task the subject does not have) is not refused aloud: the whole sentence goes to
+    the subject.
+26. In the thread of the project, "a word of the agent when a subject moves" is the line of the task board
+    (start, wait, end), not a sentence written by a model.
+27. The agent of the project does not receive the progress of the subjects in its request: it has its tools
+    (Claude Code sessions, files) and the memory of the project.
+28. The conversations of the subjects are not copied in the thread of the project: it shows what moves, and a
+    click leads to the subject.
+29. "Archives" gathers what the user archived and the subjects that ended more than 7 days ago; only the
+    former have "Restore".
+30. A subject that has tasks cannot be removed (its tasks are those of the board): it is archived.
+31. Removing a subject does not remove what was written in its thread.
 
 ## Not built yet
 
-- Speaking in the thread of a subject, "pour la tâche 3" (section 4); the choice of the agent.
 - The log of a session started by hand, and the files created by a command (section 5).
-- The thread of the project as a conversation with the agent of the project (section 2).
-- The archives; renaming or removing a subject (section 11).
 
 ## Not verified
 
 - Nothing ran on Windows: the maximized window, the real double click and its delay.
 - No real Claude Code session: the tasks come from the simulated sessions of the Web host. In particular,
   `claude --resume` with a message was never run for real from Jarvis.
+- "Pour la tâche 3" was never said in a real microphone: what Whisper writes for this sentence (accents,
+  punctuation, number in words) is known only from the tests on text.
 
 ## Tests
 
@@ -256,6 +425,14 @@ To be confirmed by Benoit:
   and the Playwright scenario of the message written while Jarvis listens; `ProjectsViewOptionsTests` and the
   scenario of the thresholds page; `ClaudeTaskRunnerTests` (answer kept then handed over, session stopped,
   limit of 10) and the Playwright scenario of an answer kept for a session that is stopped.
+- Speaking and choosing the agent: `SpokenTaskTests` (the sentences understood or not), `SubjectTasksTests`
+  (the number of the band), `AssistantStateMachineTests` (the activation carries the thread),
+  `ConversationEngineAgentsTests` (spoken turn filed in the thread, task named, agent chosen) and the
+  Playwright scenario "what is said from a thread".
+- Thread of the project and archives: `SubjectMarksTests` (rename, archive, remove, order in the view,
+  settings refused), `ConversationEngineAgentsTests` (request written in the thread of the project, work with
+  no subject) and two Playwright scenarios (the thread of the project; a subject renamed, archived, restored,
+  removed).
 - Log: `TaskLogTests` (order, restart, cut, mask, limit, erased with the task), `ToolNoteTests` (what is kept
   of each tool), `ClaudeTaskRunnerTests` (the lines a session writes); the Playwright scenario of the new
   subject opens the thread of the task (file `NOTES.md`, log unfolded then folded, content never shown) and the
@@ -267,3 +444,12 @@ To be confirmed by Benoit:
 2. Start Claude Code in a folder of a project: the task appears in the project, under the subject of its
    branch.
 3. A permission is asked: the rail and "To handle" count it, a click opens the thread of the task.
+4. The window with no frame (work item 36): it opens maximized and the Windows taskbar stays visible;
+   nothing goes past the screen and no light edge shows; dragging the bar moves the window (and restores it
+   if it was maximized), a double click maximizes or restores it; the edges resize it; Win+arrows snap it;
+   minimize then double click on the orb brings it back maximized; the same on a second screen with a
+   different scale.
+5. The orb in the view (work item 37): when the view opens the floating orb goes away and the orb is in the
+   header; it moves as the other one does (listening, speaking); minimizing or closing the view brings the
+   floating orb back at its place; an orb hidden from the tray icon stays hidden after the view; right click
+   on the orb of the view: the fan opens at the right place.

@@ -595,4 +595,98 @@ public sealed partial class ConversationEngineTests
             Assert.That(claudeTasks.Started[1].Request.Topic, Is.Null, "Outside a project the folder of the work is its subject.");
         });
     }
+
+    // ----- The thread of the project itself (ADR 0026, section 2) -----
+
+    [Test]
+    [Property(WithAgents, "yes")]
+    [Property(WithClaudeTasks, "yes")]
+    public async Task A_request_written_in_the_thread_of_the_project_goes_to_its_agent_and_a_work_asked_there_has_no_subject()
+    {
+        RegisterClockAndSearch();
+        await CreateKazoOsAsync();
+        var thread = new Kazo.Jarvis.Kernel.Conversation.ThreadAddress("kazo-os", Kazo.Jarvis.Kernel.Conversation.ThreadAddress.ProjectThread);
+
+        await Bus.PublishAsync<AssistantInput>(new TextSubmitted("Il nous reste quoi à faire ?") { Thread = thread });
+        await TurnStoredAsync();
+        var instructions = client.Calls.Single().Options?.Instructions;
+        var stored = journal.Turns.Single();
+        await Bus.PublishAsync<AssistantInput>(new TextSubmitted("Demande à Claude Code de corriger le pilote.") { Thread = thread });
+        await Eventually(() => claudeTasks!.Started.Count == 1);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(instructions, Does.Contain("Tu reçois le projet demandé").And.Contain("Nom : Kazo OS"));
+            Assert.That(instructions, Does.Contain("dans le fil du projet lui-même").And.Not.Contain("fil du sujet"));
+            Assert.That((stored.Agent, stored.Project, stored.Thread), Is.EqualTo(("Projet", "Kazo OS", thread)));
+            Assert.That((claudeTasks!.Started[0].Request.Topic, claudeTasks.Started[0].Request.Folder), Is.EqualTo(((string?)null, "/projets/kazo-os")));
+        });
+    }
+
+    // ----- Spoken in the thread of a subject, and the agent chosen there (ADR 0026, sections 4 and 7) -----
+
+    [Test]
+    [Property(WithAgents, "yes")]
+    public async Task Pour_la_tache_trois_said_in_the_thread_of_a_subject_answers_that_task_without_the_prefix()
+    {
+        RegisterClockAndSearch();
+        await CreateKazoOsAsync();
+        var thread = new Kazo.Jarvis.Kernel.Conversation.ThreadAddress("kazo-os", "branch:pilote-reseau");
+
+        await Bus.PublishAsync<AssistantInput>(new ActivationRequested(ActivationSource.Click) { Thread = thread });
+        var turn = Published<TurnStarted>().Last().Turn;
+        await SpeakAnswerAsync(turn, "Pour la tâche trois, oui, on fait comme ça.");
+
+        var stored = journal.Turns.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(stored.Request, Is.EqualTo("oui, on fait comme ça."));
+            Assert.That(stored.Thread, Is.EqualTo(thread with { Task = "task-7", TaskLabel = "T3", TaskTitle = "Écrire le pilote" }));
+            Assert.That((stored.Agent, stored.Input), Is.EqualTo(("Projet", TurnInput.Voice)), "In a project the agent of the project answers, by voice too.");
+            Assert.That(client.Calls.Single().Options?.Instructions, Does.Contain("en réponse à sa tâche T3, dont le titre est : « Écrire le pilote »."));
+        });
+    }
+
+    [Test]
+    [Property(WithAgents, "yes")]
+    public async Task A_task_the_subject_does_not_have_leaves_the_whole_sentence_to_the_subject_and_a_turn_spoken_elsewhere_has_no_thread()
+    {
+        RegisterClockAndSearch();
+        await CreateKazoOsAsync();
+        var thread = new Kazo.Jarvis.Kernel.Conversation.ThreadAddress("kazo-os", "branch:pilote-reseau");
+
+        await Bus.PublishAsync<AssistantInput>(new ActivationRequested(ActivationSource.Click) { Thread = thread });
+        var first = Published<TurnStarted>().Last().Turn;
+        await Bus.PublishAsync<AssistantInput>(new UtteranceEnded(first));
+        await SpeakAnswerAsync(first, "Pour la tâche 9, on arrête.");
+        var turn = await StartSpokenTurnAsync();
+        await SpeakAnswerAsync(turn, "Pour la tâche trois, on arrête.");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((journal.Turns[0].Request, journal.Turns[0].Thread), Is.EqualTo(("Pour la tâche 9, on arrête.", thread)));
+            Assert.That((journal.Turns[1].Request, journal.Turns[1].Thread), Is.EqualTo(("Pour la tâche trois, on arrête.", (Kazo.Jarvis.Kernel.Conversation.ThreadAddress?)null)));
+        });
+    }
+
+    [Test]
+    [Property(WithAgents, "yes")]
+    public async Task The_agent_chosen_in_the_thread_answers_in_place_of_the_agent_of_the_project_and_an_unknown_one_changes_nothing()
+    {
+        RegisterClockAndSearch();
+        await CreateKazoOsAsync();
+        var thread = new Kazo.Jarvis.Kernel.Conversation.ThreadAddress("kazo-os", "branch:pilote-reseau");
+
+        await Bus.PublishAsync<AssistantInput>(new TextSubmitted("Cherche la documentation du pilote.") { Thread = thread with { Agent = "web" } });
+        await TurnStoredAsync();
+        await Bus.PublishAsync<AssistantInput>(new TextSubmitted("Et maintenant ?") { Thread = thread with { Agent = "parti" } });
+        await TurnStoredAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(journal.Turns[0].Agent, Is.EqualTo("Web"));
+            Assert.That(journal.Turns[0].Thread, Is.EqualTo(thread with { Agent = "web" }));
+            Assert.That(journal.Turns[1].Agent, Is.EqualTo("Projet"));
+        });
+    }
 }

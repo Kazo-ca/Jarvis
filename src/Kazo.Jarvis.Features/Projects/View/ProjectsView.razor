@@ -11,6 +11,8 @@
    band of its tasks, and on the right the thread of the open task or a search. Everything is read from the task
    board and the catalog of projects. A message written in the thread of a subject is a typed request that
    carries the address of the thread (section 4): the conversation answers it and keeps it. *@
+<div class="pv-shell" tabindex="-1" @onkeydown="OnKeyAsync">
+<ProjectsStatusBar WindowKey="@ProjectsViewOpener.DialogKey" Projects="@overview.Projects.Count(project => !project.General)" />
 <div class="pv" data-projects-view data-projects-rail="@State.Rail">
     <nav class="pv-rail" aria-label="@T["RailLabel"]">
         <button type="button" class="pv-rail-item" data-rail="@ProjectsViewState.Attention" aria-current="@Current(ProjectsViewState.Attention)"
@@ -39,46 +41,70 @@
     @if (State.Rail == ProjectsViewState.Attention)
     {
         <section class="pv-wide" data-projects-attention>
-            <h2 class="pv-heading">@T["Attention"]</h2>
-            @if (overview.Attention.Count == 0)
-            {
-                <p class="pv-empty" data-projects-nothing>@T["NothingWaits"]</p>
-            }
-            <ul class="pv-list">
-                @foreach (var item in overview.Attention)
+            <div class="pv-wide-head">
+                @OrbSlot
+                <h2 class="pv-heading">◆ @T["Attention"]</h2>
+                @if (overview.Attention.Count > 0)
                 {
-                    <li @key="item.Step.Task.Id">
-                        <button type="button" class="pv-row pv-amber" data-attention="@item.Step.Task.Id"
-                                @onclick="() => State.Show(item.Project.Id, item.Subject.Key, item.Step.Task.Id)">
-                            <span class="pv-row-title">@item.Step.Task.Title</span>
-                            <span class="pv-row-note">@NameOf(item.Project) › @NameOf(item.Subject) · @T["Status_" + item.Step.Task.Status] · @Clock(item.Step.Task.UpdatedAt)</span>
-                        </button>
-                    </li>
+                    <span class="pv-badge pv-badge-inline">@overview.Attention.Count</span>
                 }
-            </ul>
+            </div>
+            @AttentionList
         </section>
     }
     else if (Selected is not { } project)
     {
         <section class="pv-wide" data-projects-all>
-            <h2 class="pv-heading">@T["AllProjects"]</h2>
+            <div class="pv-wide-head">
+                @OrbSlot
+                <h2 class="pv-heading">▦ @T["AllProjects"]</h2>
+                <label class="pv-sort">
+                    <span>@T["Sort"]</span>
+                    <select class="pv-sort-choice" data-projects-sort aria-label="@T["Sort"]" value="@sort" @onchange="e => sort = e.Value?.ToString() ?? SortActivity">
+                        <option value="@SortActivity">@T["Sort_Activity"]</option>
+                        <option value="@SortName">@T["Sort_Name"]</option>
+                    </select>
+                </label>
+            </div>
             <div class="pv-cards">
-                @foreach (var card in overview.Projects)
+                @foreach (var card in Sorted())
                 {
+                    var active = card.Subjects.Sum(item => item.Active);
+                    var done = card.Subjects.Sum(item => item.Done);
                     <button type="button" class="pv-card @(card.Waiting > 0 ? "pv-amber" : null)" @key="card.Id" data-project-card="@card.Id" @onclick="() => State.Show(card.Id)">
-                        <span class="pv-card-name">@NameOf(card)</span>
-                        @if (card.Folder is { } folder)
-                        {
-                            <span class="pv-card-folder">@folder</span>
-                        }
-                        <span class="pv-card-line" data-card-waiting>@T[card.Waiting == 1 ? "OneWaiting" : "Waiting", card.Waiting]</span>
+                        <span class="pv-card-top">
+                            <span class="pv-card-sign" aria-hidden="true">@(card.General ? "💬" : Initials(card.Name))</span>
+                            <span class="pv-card-names">
+                                <span class="pv-card-name">@NameOf(card)</span>
+                                <span class="pv-card-folder">@(card.Folder ?? T["General_Note"])</span>
+                            </span>
+                        </span>
+                        <span class="pv-pills">
+                            <span class="pv-pill" data-card-waiting data-pill="@(card.Waiting > 0 ? "amber" : "none")" hidden="@(card.Waiting == 0)">@T[card.Waiting == 1 ? "OneWaiting" : "Waiting", card.Waiting]</span>
+                            <span class="pv-pill" data-pill="@(active > 0 ? "active" : "none")">@(active == 0 ? T["Pill_Idle"] : T["Pill_Active", active])</span>
+                            @if (done > 0)
+                            {
+                                <span class="pv-pill" data-pill="none">@T["Pill_Done", done]</span>
+                            }
+                        </span>
                         @foreach (var running in Running(card))
                         {
-                            <span class="pv-card-line" data-card-running="@running.Task.Id">● @running.Task.Title@(running.SubTasks.Count > 0 ? $" · {running.SubTasksEnded}/{running.SubTasks.Count}" : null)</span>
+                            <span class="pv-card-line pv-card-run" data-card-running="@running.Task.Id">
+                                <i class="pv-dot" data-dot="@Dot(running.Task)"></i>
+                                <span class="pv-card-run-title">@running.Task.Title</span>
+                                @* One square per sub-task, lit when it ended. *@
+                                <span class="pv-squares" aria-label="@($"{running.SubTasksEnded}/{running.SubTasks.Count}")">
+                                    @foreach (var child in running.SubTasks)
+                                    {
+                                        <i @key="child.Id" data-dot="@Dot(child)"></i>
+                                    }
+                                </span>
+                            </span>
                         }
                         @if (card.Last is { } last)
                         {
-                            <span class="pv-card-last" data-card-last>@Clock(last.Line.At) · @Sentence(last.Line)</span>
+                            <span class="pv-card-thread">@T["Card_Thread", Moment(last.Line.At)]</span>
+                            <span class="pv-card-last" data-card-last>« @Sentence(last.Line) »</span>
                         }
                         else
                         {
@@ -88,33 +114,60 @@
                 }
                 @foreach (var folder in overview.FoldersWithoutProject)
                 {
-                    <button type="button" class="pv-card pv-amber" @key="@("folder:" + folder)" data-folder-card="@folder" @onclick="NewProjectAsync">
-                        <span class="pv-card-name">@T["FolderWithoutProject"]</span>
-                        <span class="pv-card-folder">@folder</span>
-                        <span class="pv-card-line">@T["FolderWithoutProject_Choose"]</span>
-                    </button>
+                    @* A folder a session works in and that has no project: the page of the projects assigns it or makes its project. *@
+                    <div class="pv-card pv-amber pv-card-folderless" @key="@("folder:" + folder)" data-folder-card="@folder" @onclick="NewProjectAsync">
+                        <span class="pv-card-thread pv-card-warn">● @T["FolderWithoutProject"]</span>
+                        <span class="pv-card-name">@T["FolderWithoutProject_Works", folder]</span>
+                        <span class="pv-offer-actions">
+                            <button type="button" class="pv-offer-button" data-folder-assign @onclick="NewProjectAsync" @onclick:stopPropagation="true">@T["FolderWithoutProject_Assign"]</button>
+                            <button type="button" class="pv-offer-button" data-folder-create @onclick="NewProjectAsync" @onclick:stopPropagation="true">@T["FolderWithoutProject_Create"]</button>
+                        </span>
+                    </div>
                 }
+                <button type="button" class="pv-card pv-card-new" data-project-new @onclick="NewProjectAsync">+ @T["NewProject"]</button>
             </div>
         </section>
+        <aside class="pv-side" data-projects-all-attention>
+            <p class="pv-label pv-card-head">
+                <span>◆ @T["Attention"]</span>
+                @if (overview.Attention.Count > 0)
+                {
+                    <span class="pv-badge pv-badge-inline pv-task-x">@overview.Attention.Count</span>
+                }
+            </p>
+            @AttentionList
+        </aside>
     }
     else
     {
-        var subject = SubjectOf(project);
+        var whole = State.Subject == ProjectsOverview.ThreadKey;
+        var subject = whole ? new SubjectBoard(ProjectsOverview.ThreadKey, T["ProjectThread_Name"], []) : SubjectOf(project);
         var opened = subject?.Steps.FirstOrDefault(step => step.Task.Id == State.Task);
         <aside class="pv-panel" data-project-panel="@project.Id">
             <header class="pv-panel-head">
-                <h2 class="pv-panel-name">@NameOf(project)</h2>
-                <p class="pv-panel-folder" data-project-folder>@(project.Folder ?? T["General_Note"])</p>
-                @if (!project.General)
-                {
-                    <p class="pv-panel-agent">◈ @T["Agent"]</p>
-                }
+                <div class="pv-panel-texts">
+                    <h2 class="pv-panel-name">@NameOf(project)</h2>
+                    <p class="pv-panel-folder" data-project-folder>@(project.Folder ?? T["General_Note"])</p>
+                    @if (!project.General)
+                    {
+                        <p class="pv-panel-agent" data-project-agent>◈ @T["Agent_Named", NameOf(project)]</p>
+                    }
+                </div>
+                @OrbSlot
             </header>
             <div class="pv-project-thread" data-project-thread>
-                <p class="pv-label">@T["ProjectThread"]</p>
+                <p class="pv-label pv-card-head">
+                    <span class="pv-chip">@T["Chip_Project"]</span>
+                    <span>@T["ProjectThread"]</span>
+                    @if (project.Last is { } moved)
+                    {
+                        <span class="pv-card-time">@Clock(moved.Line.At)</span>
+                    }
+                    <button type="button" class="pv-link" data-project-thread-open aria-current="@(whole ? "true" : null)" @onclick="() => State.Show(project.Id, ProjectsOverview.ThreadKey)">@T["ProjectThread_Open"]</button>
+                </p>
                 @if (project.Last is { } last)
                 {
-                    <p class="pv-project-last">@Clock(last.Line.At) · @NameOf(last.Subject) : @Sentence(last.Line)</p>
+                    <p class="pv-project-last">@Worker(last.Line.Step.Task) : « @NameOf(last.Subject) : @Sentence(last.Line) »</p>
                 }
                 else
                 {
@@ -128,6 +181,7 @@
                 @foreach (var offer in Offers())
                 {
                     <div class="pv-offer" data-offer="@offer.Subject" @key="@("offer:" + offer.Subject)">
+                        <p class="pv-label pv-offer-head">◇ @T["Offer_Head"]</p>
                         <p class="pv-offer-title">@T["Offer_Title", offer.Name]</p>
                         <p class="pv-offer-why">@T["Offer_Why", offer.Tasks, offer.Messages, options.OfferDays]</p>
                         <label class="pv-offer-field">
@@ -150,15 +204,35 @@
                     </div>
                 }
             }
-            <p class="pv-label">@T["ActiveSubjects", project.Subjects.Count(item => !item.Ended)]</p>
-            @foreach (var item in project.Subjects.Where(item => !item.Ended))
+            <p class="pv-label">@T["ActiveSubjects", project.Subjects.Count(item => !item.Ended && !item.Archived)]</p>
+            @foreach (var item in project.Subjects.Where(item => !item.Ended && !item.Archived))
             {
                 @SubjectRow(project, item, subject)
             }
-            @if (settings is not null)
+            @if (Finished(project) is { Count: > 0 } finished)
             {
-                @* « + Nouveau sujet » (ADR 0026, section 11, point 2): a name is enough, the thread exists at once. *@
-                @if (newSubjectIn == project.Id)
+                <p class="pv-label">@T["EndedSubjects"]</p>
+                @foreach (var item in finished)
+                {
+                    @SubjectRow(project, item, subject)
+                }
+            }
+            @* The archives (ADR 0026, section 11): what the user put there, and what ended more than a week ago. *@
+            @{ var archives = Archives(project); }
+            @if (archives.Count > 0 && (archivesOpen || archives.Any(item => ReferenceEquals(item, subject))))
+            {
+                <p class="pv-label">@T["Archives", archives.Count]</p>
+                <div data-archives>
+                    @foreach (var item in archives)
+                    {
+                        @SubjectRow(project, item, subject)
+                    }
+                </div>
+            }
+            @* The foot of the panel stays at its bottom: « + Nouveau sujet » (ADR 0026, section 11, point 2: a name
+               is enough, the thread exists at once) and the archives. *@
+            <footer class="pv-panel-foot">
+                @if (settings is not null && newSubjectIn == project.Id)
                 {
                     <form class="pv-input pv-subject-new" @onsubmit="() => MakeSubjectAsync(project)">
                         <input type="text" class="pv-input-text" data-subject-new-name maxlength="@ProjectsViewOptions.MostNameCharacters" autocomplete="off"
@@ -170,34 +244,89 @@
                         <p class="pv-note pv-problem" role="alert" data-subject-new-problem>@T["NewSubject_Failed"]</p>
                     }
                 }
-                else
-                {
-                    <button type="button" class="pv-offer-button pv-subject-add" data-subject-new @onclick="() => OpenNewSubject(project)">@T["NewSubject"]</button>
-                }
-            }
-            @if (Finished(project) is { Count: > 0 } finished)
-            {
-                <p class="pv-label">@T["EndedSubjects"]</p>
-                @foreach (var item in finished)
-                {
-                    @SubjectRow(project, item, subject)
-                }
-            }
+                <p class="pv-foot-links">
+                    @if (settings is not null && newSubjectIn != project.Id)
+                    {
+                        <button type="button" class="pv-link" data-subject-new @onclick="() => OpenNewSubject(project)">@T["NewSubject"]</button>
+                    }
+                    @if (archives.Count > 0)
+                    {
+                        <button type="button" class="pv-link pv-archives-toggle" data-archives-toggle aria-expanded="@Flag(archivesOpen)" @onclick="() => archivesOpen = !archivesOpen">@T["Archives", archives.Count] ▸</button>
+                    }
+                </p>
+            </footer>
         </aside>
 
         <section class="pv-centre" data-subject-thread="@subject?.Key">
             @if (subject is null)
             {
-                <p class="pv-empty" data-projects-nothing>@T["NoSubject"]</p>
+                <header class="pv-centre-head">
+                    <p class="pv-empty" data-projects-nothing>@T["NoSubject"]</p>
+                </header>
             }
             else
             {
                 <header class="pv-centre-head">
+                    <div class="pv-centre-texts">
                     <p class="pv-crumb"><b>@NameOf(project)</b> › @NameOf(subject)</p>
                     <h2 class="pv-centre-title" data-subject-title>@NameOf(subject)</h2>
+                    <p class="pv-label pv-subject-meta" data-subject-meta>
+                        <span class="pv-chip">@T[whole ? "Chip_Project" : "Chip_Subject"]</span>
+                        <span>@T[whole ? "ProjectThread" : "SubjectThread"]</span>
+                        @if (!whole && Started(subject) is { } started)
+                        {
+                            <span>· @T["Started", Moment(started)]</span>
+                        }
+                    </p>
+                    @if (!whole && settings is not null && subject.Name is not null)
+                    {
+                        @* Rename, archive, remove (ADR 0026, section 11). Only a subject the user made that has no task can be removed. *@
+                        <p class="pv-subject-actions" data-subject-actions>
+                            @if (subject.Archived)
+                            {
+                                <span class="pv-note" data-subject-archived>@T["Subject_Archived"]</span>
+                                <button type="button" class="pv-link" data-subject-restore @onclick="() => ArchiveAsync(project, subject, false)">@T["Subject_Restore"]</button>
+                            }
+                            else if (subject.Active == 0)
+                            {
+                                <button type="button" class="pv-link" data-subject-archive @onclick="() => ArchiveAsync(project, subject, true)">@T["Subject_Archive"]</button>
+                            }
+                            <button type="button" class="pv-link" data-subject-rename @onclick="() => OpenRename(project, subject)">@T["Subject_Rename"]</button>
+                            @if (subject.MadeAt is not null && subject.Steps.Count == 0)
+                            {
+                                @if (removing == (project.Id, subject.Key))
+                                {
+                                    <button type="button" class="pv-link pv-danger" data-subject-remove-confirm @onclick="() => RemoveAsync(project, subject)">@T["Subject_Remove_Confirm"]</button>
+                                    <button type="button" class="pv-link" data-subject-remove-cancel @onclick="() => removing = null">@T["Subject_Cancel"]</button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="pv-link" data-subject-remove @onclick="() => removing = (project.Id, subject.Key)">@T["Subject_Remove"]</button>
+                                }
+                            }
+                        </p>
+                        @if (renaming == (project.Id, subject.Key))
+                        {
+                            <form class="pv-input pv-subject-new" @onsubmit="() => RenameAsync(project, subject)">
+                                <input type="text" class="pv-input-text" data-subject-rename-name maxlength="@ProjectsViewOptions.MostNameCharacters" autocomplete="off"
+                                       placeholder="@T["Subject_Rename_Name"]" aria-label="@T["Subject_Rename_Name"]" @bind="renameName" @bind:event="oninput" />
+                                <button type="submit" class="pv-input-send" data-subject-rename-save>@T["Subject_Rename_Save"]</button>
+                                <button type="button" class="pv-offer-button" data-subject-rename-cancel @onclick="() => renaming = null">@T["Subject_Cancel"]</button>
+                            </form>
+                        }
+                        @if (subjectProblem)
+                        {
+                            <p class="pv-note pv-problem" role="alert" data-subject-problem>@T["Subject_Failed"]</p>
+                        }
+                    }
+                    </div>
                 </header>
-                <div class="pv-steps" data-steps>
-                    <p class="pv-label">@T["SubjectTasks"]
+                @if (whole)
+                {
+                    <p class="pv-note" data-project-thread-note>@T["ProjectThread_Note"]</p>
+                }
+                <div class="pv-steps" data-steps hidden="@whole">
+                    <p class="pv-label pv-steps-head"><span>@T["SubjectTasks"]</span>
                         @if (subject.Steps.Count > MostSteps)
                         {
                             <button type="button" class="pv-link" data-steps-all aria-expanded="@Flag(allSteps)" @onclick="() => allSteps = !allSteps">@T[allSteps ? "ShowLess" : "ShowAll", subject.Steps.Count]</button>
@@ -228,15 +357,29 @@
                     }
                 </div>
                 <ol class="pv-thread" data-thread>
+                    @{ DateTimeOffset? before = null; }
                     @foreach (var entry in Entries(project, subject))
                     {
+                        @* A new day, or more than an hour of silence, is said between two lines. *@
+                        var gap = Gap(before, entry.At);
+                        before = entry.At;
+                        @if (gap is not null)
+                        {
+                            <li class="pv-gap" data-thread-gap aria-hidden="true">— @gap —</li>
+                        }
                         @if (entry.Line is { } line)
                         {
+                            var of = entry.Of ?? subject;
                             <li class="pv-line" data-thread-line="@line.Kind" data-thread-step="@line.Step.Label">
                                 <span class="pv-time">@Clock(line.At)</span>
                                 <span class="pv-who">@(line.Kind == ThreadLineKind.Opened ? "*" : Worker(line.Step.Task))</span>
                                 <span class="pv-text">
-                                    <button type="button" class="pv-tag" data-thread-tag data-step-kind="@line.Step.Kind" @onclick="() => State.Open(line.Step.Task.Id)">@line.Step.Label</button>
+                                    @if (whole)
+                                    {
+                                        @* A word when a subject moves, with a link to the subject (ADR 0026, section 2). *@
+                                        <button type="button" class="pv-link pv-line-subject" data-thread-subject="@of.Key" @onclick="() => State.Show(project.Id, of.Key)">@NameOf(of)</button>
+                                    }
+                                    <button type="button" class="pv-tag" data-thread-tag data-step-kind="@line.Step.Kind" data-step-amber="@Flag(line.Step.Waits)" @onclick="() => State.Show(project.Id, of.Key, line.Step.Task.Id)">@line.Step.Label</button>
                                     @Sentence(line)
                                 </span>
                             </li>
@@ -245,7 +388,7 @@
                         {
                             <li class="pv-line pv-line-user" @key="@("ask:" + message.Key)" data-thread-message="request">
                                 <span class="pv-time">@Clock(message.At)</span>
-                                <span class="pv-who pv-who-user">@T["You"]</span>
+                                <span class="pv-who pv-who-user">@UserName()</span>
                                 <span class="pv-text">@Tag(message)@message.Request</span>
                             </li>
                             <li class="pv-line" @key="@("answer:" + message.Key)" data-thread-message="answer" data-thread-pending="@Flag(message.Pending)">
@@ -259,7 +402,7 @@
                     {
                         <li class="pv-line pv-line-user pv-line-kept" @key="@("kept:" + kept.Id)" data-thread-kept="@kept.Id">
                             <span class="pv-time">@Clock(kept.At)</span>
-                            <span class="pv-who pv-who-user">@T["You"]</span>
+                            <span class="pv-who pv-who-user">@UserName()</span>
                             <span class="pv-text">
                                 @if (kept.Address.TaskLabel is { } label)
                                 {
@@ -278,9 +421,22 @@
                 }
                 else
                 {
-                    <form class="pv-input" @onsubmit="() => SendAsync(project, subject)">
+                    <form class="pv-input pv-write" @onsubmit="() => SendAsync(project, subject)">
+                        <button type="button" class="pv-mic" data-thread-speak title="@T["Speak_Hint"]" aria-label="@T["Speak"]" @onclick="() => SpeakAsync(project, subject)">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zm-6 9a6 6 0 0 0 12 0M12 18v3" /></svg>
+                        </button>
                         <input type="text" class="pv-input-text" data-thread-text maxlength="4000" autocomplete="off"
-                               placeholder="@T["Write_Hint"]" aria-label="@T["Write_Label"]" @bind="draft" @bind:event="oninput" />
+                               placeholder="@T[whole ? "ProjectThread_Hint" : "Write_Hint"]" aria-label="@T["Write_Label"]" @bind="draft" @bind:event="oninput" />
+                        @if (Agents() is { Count: > 0 } agents)
+                        {
+                            <select class="pv-input-agent" data-thread-agent aria-label="@T["Agent_Label"]" value="@(State.Agent ?? string.Empty)" @onchange="e => State.Choose(e.Value?.ToString())">
+                                <option value="">◈ @T["Agent_OfThread"]</option>
+                                @foreach (var agent in agents)
+                                {
+                                    <option value="@agent.Id" @key="agent.Id">◈ @agent.Name</option>
+                                }
+                            </select>
+                        }
                         <button type="submit" class="pv-input-send" data-thread-send disabled="@string.IsNullOrWhiteSpace(draft)">@T["Send"]</button>
                     </form>
                     @if (problem is not null)
@@ -294,97 +450,136 @@
         <aside class="pv-side">
             @if (opened is not null)
             {
-                <div data-task-thread="@opened.Task.Id">
-                    <p class="pv-label">@T["TaskThread"] <button type="button" class="pv-link" data-task-close @onclick="() => State.Open(null)">@T["BackToSubject"]</button></p>
-                    <h3 class="pv-side-title">@opened.Label · @opened.Task.Title</h3>
-                    <p class="pv-side-status" data-task-status>@T["Status_" + opened.Task.Status] · @Worker(opened.Task) · @Duration(opened.Task)</p>
+                var lines = LogOf(opened.Task);
+                <div class="pv-task" data-task-thread="@opened.Task.Id">
+                    <header class="pv-task-head">
+                        <p class="pv-label pv-card-head">
+                            <span>@T["TaskThread"]</span>
+                            <button type="button" class="pv-link pv-task-x" data-task-close @onclick="() => State.Open(null)">× @T["Close"]</button>
+                        </p>
+                        <h3 class="pv-side-title">@opened.Label · @opened.Task.Title</h3>
+                        <p class="pv-side-status" data-task-status data-step-kind="@opened.Kind" data-step-amber="@Flag(opened.Waits)">@Mark(opened.Kind) @T["Status_" + opened.Task.Status] · @Worker(opened.Task) · @Duration(opened.Task)</p>
+                    </header>
                     @if (!string.IsNullOrWhiteSpace(opened.Task.Summary))
                     {
-                        <p class="pv-label">@T["Summary"]</p>
-                        <p class="pv-side-text" data-task-summary>@opened.Task.Summary</p>
+                        <section class="pv-side-card">
+                            <p class="pv-label">@T["Summary"]</p>
+                            <p class="pv-side-text" data-task-summary>@opened.Task.Summary</p>
+                        </section>
                     }
                     @if (opened.SubTasks.Count > 0)
                     {
-                        <p class="pv-label">@T["SubTasks"]</p>
-                        <ul class="pv-side-list" data-task-subtasks>
-                            @foreach (var child in opened.SubTasks)
-                            {
-                                <li @key="child.Id"><i class="pv-dot" data-dot="@Dot(child)"></i>@child.Title · @T["Status_" + child.Status]</li>
-                            }
-                        </ul>
-                    }
-                    @if (Messages(project, subject).Where(message => message.Address.Task == opened.Task.Id).ToList() is { Count: > 0 } said)
-                    {
-                        <p class="pv-label">@T["TaskMessages"]</p>
-                        <ul class="pv-side-list" data-task-messages>
-                            @foreach (var message in said)
-                            {
-                                <li @key="message.Key">@Clock(message.At) · @T["You"] : @message.Request</li>
-                                @if (message.Answer.Length > 0)
+                        <section class="pv-side-card">
+                            <p class="pv-label">@T["SubTasks"]</p>
+                            <ul class="pv-side-list" data-task-subtasks>
+                                @foreach (var child in opened.SubTasks)
                                 {
-                                    <li @key="@("answer:" + message.Key)">@(message.Agent ?? "Jarvis") : @message.Answer</li>
+                                    <li @key="child.Id"><i class="pv-dot" data-dot="@Dot(child)"></i>@child.Title · @T["Status_" + child.Status]</li>
                                 }
-                            }
-                        </ul>
+                            </ul>
+                        </section>
                     }
-                    @if (LogOf(opened.Task) is { Count: > 0 } lines)
+                    @if (Files(lines, opened.Task) is { Count: > 0 } files)
                     {
-                        @if (Files(lines, opened.Task) is { Count: > 0 } files)
-                        {
-                            <p class="pv-label">@T["Files"]</p>
+                        <section class="pv-side-card">
+                            <p class="pv-label">@T["Files_Count", files.Count]</p>
                             <ul class="pv-side-list" data-task-files>
                                 @foreach (var file in files)
                                 {
                                     <li @key="file" class="pv-file">@file</li>
                                 }
                             </ul>
-                        }
-                        <p class="pv-label">
-                            @T["Log"]
-                            <button type="button" class="pv-link" data-task-log-toggle aria-expanded="@Flag(fullLog)" @onclick="() => fullLog = !fullLog">@T[fullLog ? "Log_Hide" : "Log_Show", lines.Count]</button>
-                        </p>
-                        @if (fullLog)
-                        {
+                        </section>
+                    }
+                    @if (Messages(project, subject!).Where(message => message.Address.Task == opened.Task.Id).ToList() is { Count: > 0 } said)
+                    {
+                        <section class="pv-side-card">
+                            <p class="pv-label">@T["TaskMessages"]</p>
+                            <ul class="pv-side-list pv-said" data-task-messages>
+                                @foreach (var message in said)
+                                {
+                                    <li @key="message.Key"><span class="pv-time">@Clock(message.At)</span><span class="pv-who pv-who-user">@UserName()</span><span>@message.Request</span></li>
+                                    @if (message.Answer.Length > 0)
+                                    {
+                                        <li @key="@("answer:" + message.Key)"><span class="pv-time"></span><span class="pv-who">@(message.Agent ?? "Jarvis")</span><span>@message.Answer</span></li>
+                                    }
+                                }
+                            </ul>
+                        </section>
+                    }
+                    @if (lines.Count > 0 && fullLog)
+                    {
+                        <section class="pv-side-card">
+                            <p class="pv-label">@T["Log"]</p>
                             <ol class="pv-side-list pv-log" data-task-log>
                                 @foreach (var (line, index) in lines.Select((line, index) => (line, index)))
                                 {
                                     <li @key="index" data-log-kind="@line.Kind">@Clock(line.At) · @Sentence(line)</li>
                                 }
                             </ol>
-                        }
+                        </section>
                     }
-                    else if (opened.Task.Operator.Account == TaskOperator.ClaudeCode)
+                    else if (lines.Count == 0 && opened.Task.Operator.Account == TaskOperator.ClaudeCode)
                     {
-                        <p class="pv-label">@T["Log"]</p>
-                        <p class="pv-side-text" data-task-log-none>@T["Log_None"]</p>
+                        <section class="pv-side-card">
+                            <p class="pv-label">@T["Log"]</p>
+                            <p class="pv-side-text" data-task-log-none>@T["Log_None"]</p>
+                        </section>
                     }
                     @if (opened.Task.Folder is { } folder)
                     {
-                        <p class="pv-label">@T["Folder"]</p>
-                        <p class="pv-side-text">@folder</p>
+                        <section class="pv-side-card">
+                            <p class="pv-label">@T["Folder"]</p>
+                            <p class="pv-side-text pv-file">@folder</p>
+                        </section>
                     }
+                    @* The foot of the thread stays at the bottom of the column, like the one of the panel. *@
+                    <footer class="pv-panel-foot">
+                        <p class="pv-foot-links">
+                            @if (lines.Count > 0)
+                            {
+                                <button type="button" class="pv-link" data-task-log-toggle aria-expanded="@Flag(fullLog)" @onclick="() => fullLog = !fullLog">@T[fullLog ? "Log_Hide" : "Log_Show", lines.Count] ▸</button>
+                            }
+                            <button type="button" class="pv-link" data-task-back @onclick="() => State.Open(null)">↩ @T["BackToSubject"]</button>
+                        </p>
+                    </footer>
                 </div>
             }
             else
             {
-                <div data-projects-find>
-                    <label class="pv-label" for="pv-find">@T["Find"]</label>
-                    <input id="pv-find" class="pv-find" type="search" placeholder="@T["Find_Hint", NameOf(project)]" @bind="find" @bind:event="oninput" />
-                    <ul class="pv-list">
-                        @foreach (var hit in Found(project))
+                <div class="pv-finder" data-projects-find>
+                    <label class="pv-label pv-card-head" for="pv-find"><span>@T["Find"]</span><kbd class="pv-kbd">Ctrl K</kbd></label>
+                    <input id="pv-find" class="pv-find" type="search" placeholder="@T["Find_Hint", NameOf(project)]" @ref="findBox" @bind="find" @bind:event="oninput" />
+                    <p class="pv-filters" data-find-filters>
+                        @foreach (var filter in FindFilters)
                         {
-                            <li @key="hit.Step.Task.Id">
-                                <button type="button" class="pv-row" data-find-hit="@hit.Step.Task.Id" @onclick="() => State.Show(project.Id, hit.Subject.Key, hit.Step.Task.Id)">
-                                    <span class="pv-row-title">@hit.Step.Label · @hit.Step.Task.Title</span>
-                                    <span class="pv-row-note">@NameOf(hit.Subject) · @T["Status_" + hit.Step.Task.Status]</span>
-                                </button>
-                            </li>
+                            <button type="button" class="pv-filter" @key="filter" data-find-filter="@filter" aria-pressed="@Flag(findFilter == filter)" @onclick="() => findFilter = filter">@T["Find_" + filter]</button>
                         }
-                    </ul>
+                    </p>
+                    @foreach (var day in Found(project).GroupBy(hit => Day(hit.Step.Task.UpdatedAt)))
+                    {
+                        <p class="pv-gap" @key="@("day:" + day.Key)" data-find-day>— @day.Key —</p>
+                        <ul class="pv-list" @key="@("hits:" + day.Key)">
+                            @foreach (var hit in day)
+                            {
+                                <li @key="hit.Step.Task.Id">
+                                    <button type="button" class="pv-row @(hit.Step.Waits ? "pv-amber" : null)" data-find-hit="@hit.Step.Task.Id" @onclick="() => State.Show(project.Id, hit.Subject.Key, hit.Step.Task.Id)">
+                                        <span class="pv-row-title"><i class="pv-dot" data-dot="@Dot(hit.Step.Task)"></i>@hit.Step.Label · @hit.Step.Task.Title</span>
+                                        <span class="pv-row-note">@Clock(hit.Step.Task.UpdatedAt) · @NameOf(hit.Subject) · @T["Status_" + hit.Step.Task.Status]</span>
+                                    </button>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    @if (!Found(project).Any())
+                    {
+                        <p class="pv-note" data-find-none>@T["Find_None"]</p>
+                    }
                 </div>
             }
         </aside>
     }
+</div>
 </div>
 
 @code {
@@ -407,6 +602,11 @@
     private string? problem;
     private ProjectsOverview overview = new([new ProjectBoard(ProjectsOverview.GeneralId, string.Empty, null, [])], []);
     private bool allSteps;
+    private bool archivesOpen;
+    private (string Project, string Subject)? renaming;
+    private string renameName = string.Empty;
+    private (string Project, string Subject)? removing;
+    private bool subjectProblem;
     private ITaskLog? taskLog;
     private string? logTask;
     private IReadOnlyList<TaskLogEntry> log = [];
@@ -415,10 +615,127 @@
 
     private ProjectBoard? Selected => overview.Find(State.Rail);
 
+    // The orb has its place in the view (ADR 0031, section 3): the floating orb of the host is hidden while the
+    // window is on the screen, and comes back when it is minimized or closed.
+    private Kazo.Jarvis.Kernel.Desktop.OrbFace? orbFace;
+    private Kazo.Jarvis.Kernel.Desktop.IOrbDock? orbDock;
+    private Kazo.Jarvis.Kernel.Desktop.IWindowFrame? frame;
+    private IDisposable? orbHold;
+
+    // The days are written in the language of the assistant, like the texts of the view.
+    private System.Globalization.CultureInfo Spoken =>
+        Services.GetService<Kazo.Jarvis.Kernel.Localization.IAssistantLanguageReader>()?.Current.Culture ?? System.Globalization.CultureInfo.CurrentUICulture;
+
+    private const string SortActivity = "activity";
+    private const string SortName = "name";
+    private string sort = SortActivity;
+
+    // « Général » stays last whatever the order: it is not a project the user made.
+    private IEnumerable<ProjectBoard> Sorted() => overview.Projects
+        .OrderBy(card => card.General)
+        .ThenByDescending(card => sort == SortActivity ? card.Subjects.Select(item => item.UpdatedAt).DefaultIfEmpty().Max() : default)
+        .ThenBy(card => card.Name, StringComparer.CurrentCultureIgnoreCase);
+
+    // What waits for the user: a card per task, the longest wait first, one click opens its thread.
+    private RenderFragment AttentionList => @<text>
+        @if (overview.Attention.Count == 0)
+        {
+            <p class="pv-empty" data-projects-nothing>@T["NothingWaits"]</p>
+        }
+        <ul class="pv-list pv-waits">
+            @foreach (var item in overview.Attention)
+            {
+                <li @key="item.Step.Task.Id">
+                    <button type="button" class="pv-row pv-amber pv-wait" data-attention="@item.Step.Task.Id"
+                            @onclick="() => State.Show(item.Project.Id, item.Subject.Key, item.Step.Task.Id)">
+                        <span class="pv-card-thread pv-card-warn pv-card-head"><span>● @T["Status_" + item.Step.Task.Status]</span><span class="pv-card-time">@Moment(item.Step.Task.UpdatedAt)</span></span>
+                        <span class="pv-row-title">@item.Step.Task.Title</span>
+                        <span class="pv-row-note">@NameOf(item.Project) › @NameOf(item.Subject) · @Worker(item.Step.Task)</span>
+                        <span class="pv-offer-actions"><span class="pv-offer-button pv-wait-open">@T["Attention_Open"]</span></span>
+                    </button>
+                </li>
+            }
+        </ul>
+    </text>;
+
+    private RenderFragment OrbSlot => @<text>
+        @if (orbFace is not null && orbHold is not null)
+        {
+            <div class="pv-orb" data-view-orb>
+                <DynamicComponent Type="orbFace.Component" />
+            </div>
+        }
+    </text>;
+
+    private readonly object orbGate = new();
+    private Kazo.Jarvis.Kernel.Desktop.IDialogService? dialogs;
+    private bool disposed;
+    private bool windowGone;
+
+    // The orb is held while the window of the view is on the screen. This follows the events of the window, not
+    // what was drawn: a page that no longer draws (its browser is gone, the test host keeps it a while) would
+    // otherwise keep the orb after the view is closed, and the host would never show its own orb again.
+    private void HoldOrb()
+    {
+        lock (orbGate)
+        {
+            var shown = !disposed && !windowGone && frame?.IsMinimized(ProjectsViewOpener.DialogKey) != true;
+            if (shown && orbHold is null && orbFace is not null)
+            {
+                orbHold = orbDock?.Hold();
+            }
+            else if (!shown && orbHold is not null)
+            {
+                orbHold.Dispose();
+                orbHold = null;
+            }
+        }
+    }
+
+    private void OnFrameChanged(string key)
+    {
+        if (key == ProjectsViewOpener.DialogKey)
+        {
+            windowGone = false;
+            HoldOrb();
+            _ = InvokeAsync(() =>
+            {
+                if (!disposed)
+                {
+                    StateHasChanged();
+                }
+            });
+        }
+    }
+
+    private void OnWindowClosed(string key)
+    {
+        if (key == ProjectsViewOpener.DialogKey)
+        {
+            windowGone = true;
+            HoldOrb();
+        }
+    }
+
     /// <inheritdoc />
     protected override void OnInitialized()
     {
         catalog = Services.GetService<IProjectCatalog>();
+        orbFace = Services.GetService<Kazo.Jarvis.Kernel.Desktop.OrbFace>();
+        orbDock = Services.GetService<Kazo.Jarvis.Kernel.Desktop.IOrbDock>();
+        frame = Services.GetService<Kazo.Jarvis.Kernel.Desktop.IWindowFrame>();
+        if (frame is not null)
+        {
+            frame.Changed += OnFrameChanged;
+        }
+
+        dialogs = Services.GetService<Kazo.Jarvis.Kernel.Desktop.IDialogService>();
+        if (dialogs is not null)
+        {
+            dialogs.Closed += OnWindowClosed;
+        }
+
+        HoldOrb();
         threads = Services.GetService<Kazo.Jarvis.Kernel.Conversation.ISubjectThreads>();
         if (threads is not null)
         {
@@ -458,6 +775,18 @@
     /// <inheritdoc />
     public void Dispose()
     {
+        disposed = true;
+        if (frame is not null)
+        {
+            frame.Changed -= OnFrameChanged;
+        }
+
+        if (dialogs is not null)
+        {
+            dialogs.Closed -= OnWindowClosed;
+        }
+
+        HoldOrb();
         watching?.Dispose();
         Board.Changed -= OnChanged;
         State.Changed -= OnChanged;
@@ -547,7 +876,7 @@
         _ => line.Text,
     };
 
-    private void Read() => overview = ProjectsOverview.From(Board.Tasks, catalog, options.Subjects);
+    private void Read() => overview = ProjectsOverview.From(Board.Tasks, catalog, options.Subjects, options.Marks);
 
     private async Task LoadThreadsAsync(Kazo.Jarvis.Kernel.Conversation.ISubjectThreads source)
     {
@@ -620,10 +949,56 @@
     }
 
     // The thread of a subject: what the board knows and what was written, oldest first.
-    private IEnumerable<(DateTimeOffset At, ThreadLine? Line, Kazo.Jarvis.Kernel.Conversation.ThreadMessage? Message)> Entries(ProjectBoard project, SubjectBoard subject) =>
-        subject.Lines.Select(line => (line.At, (ThreadLine?)line, (Kazo.Jarvis.Kernel.Conversation.ThreadMessage?)null))
-            .Concat(Messages(project, subject).Select(message => (message.At, (ThreadLine?)null, (Kazo.Jarvis.Kernel.Conversation.ThreadMessage?)message)))
+    // The thread of the project (section 2) shows what moves in every subject, and what was written to the project.
+    private IEnumerable<(DateTimeOffset At, ThreadLine? Line, Kazo.Jarvis.Kernel.Conversation.ThreadMessage? Message, SubjectBoard? Of)> Entries(ProjectBoard project, SubjectBoard subject) =>
+        (subject.Key == ProjectsOverview.ThreadKey ? project.Subjects : [subject])
+            .SelectMany(of => of.Lines.Select(line => (line.At, (ThreadLine?)line, (Kazo.Jarvis.Kernel.Conversation.ThreadMessage?)null, (SubjectBoard?)of)))
+            .Concat(Messages(project, subject).Select(message => (message.At, (ThreadLine?)null, (Kazo.Jarvis.Kernel.Conversation.ThreadMessage?)message, (SubjectBoard?)null)))
             .OrderBy(entry => entry.Item1);
+
+    private void OpenRename(ProjectBoard project, SubjectBoard subject) =>
+        (renaming, renameName, subjectProblem) = ((project.Id, subject.Key), subject.Name ?? string.Empty, false);
+
+    private async Task RenameAsync(ProjectBoard project, SubjectBoard subject)
+    {
+        if (await MarkAsync(SubjectMarks.Rename(options, project.Id, subject.Key, renameName)))
+        {
+            renaming = null;
+        }
+    }
+
+    private Task ArchiveAsync(ProjectBoard project, SubjectBoard subject, bool archived) =>
+        MarkAsync(SubjectMarks.Archive(options, project.Id, subject.Key, archived));
+
+    // Only the subject goes: what was written in its thread stays in the conversation.
+    private async Task RemoveAsync(ProjectBoard project, SubjectBoard subject)
+    {
+        if (await MarkAsync(SubjectMarks.Remove(options, project.Id, subject.Key)))
+        {
+            removing = null;
+            State.Show(project.Id);
+        }
+    }
+
+    private async Task<bool> MarkAsync(ProjectsViewOptions? changed)
+    {
+        var result = changed is null ? null : await settings!.WriteAsync(ProjectsViewOptions.Section, changed);
+        subjectProblem = result?.Outcome != Kazo.Jarvis.Kernel.Settings.SettingsWriteOutcome.Saved;
+        if (subjectProblem)
+        {
+            return false;
+        }
+
+        options = settings!.Read(ProjectsViewOptions.Section);
+        Read();
+        return true;
+    }
+
+    private List<SubjectBoard> Archives(ProjectBoard project)
+    {
+        var since = Time.GetUtcNow() - Recent;
+        return [.. project.Subjects.Where(subject => subject.Archived || (subject.Ended && subject.UpdatedAt < since))];
+    }
 
     private RenderFragment? Tag(Kazo.Jarvis.Kernel.Conversation.ThreadMessage message) => message.Address.Task is not { } task
         ? null
@@ -653,7 +1028,7 @@
         }
 
         // The state machine takes a text only at rest: while Jarvis is busy the message waits and is sent after.
-        var address = new Kazo.Jarvis.Kernel.Conversation.ThreadAddress(project.Id, subject.Key, step?.Task.Id, step?.Label, step?.Task.Title);
+        var address = new Kazo.Jarvis.Kernel.Conversation.ThreadAddress(project.Id, subject.Key, step?.Task.Id, step?.Label, step?.Task.Title) { Agent = State.Agent };
         if (await Kept.SendAsync(address, text) == KeptOutcome.Full)
         {
             problem = T["Write_Full", KeptMessages.Most];
@@ -664,6 +1039,21 @@
         draft = string.Empty;
     }
 
+    // Speaking in the thread (ADR 0026, sections 4 and 7): the same activation as a click on the orb, with the
+    // thread. It starts listening, cancels it, or interrupts Jarvis, as the orb does; « pour la tâche 3, … » then
+    // answers a task.
+    private async Task SpeakAsync(ProjectBoard project, SubjectBoard subject)
+    {
+        problem = null;
+        var address = new Kazo.Jarvis.Kernel.Conversation.ThreadAddress(project.Id, subject.Key) { Agent = State.Agent };
+        await Bus.PublishAsync<Kazo.Jarvis.Kernel.Messages.Assistant.AssistantInput>(
+            new Kazo.Jarvis.Kernel.Messages.Assistant.ActivationRequested(Kazo.Jarvis.Kernel.Messages.Assistant.ActivationSource.Click) { Thread = address });
+    }
+
+    // Who may answer in a thread: the agents of the catalog, when the host has them.
+    private IReadOnlyList<Kazo.Jarvis.Kernel.Agents.AgentDefinition> Agents() =>
+        Services.GetService<Kazo.Jarvis.Kernel.Agents.IAgentCatalog>()?.Agents ?? [];
+
     // A new project is made on the page of the projects (ADR 0025): the view only leads there.
     private async Task NewProjectAsync() => await Bus.PublishAsync(new SettingsWindowRequested(IProjectCatalog.SettingsPageKey));
 
@@ -673,7 +1063,7 @@
     private List<SubjectBoard> Finished(ProjectBoard project)
     {
         var since = Time.GetUtcNow() - Recent;
-        return [.. project.Subjects.Where(subject => subject.Ended && subject.UpdatedAt >= since)];
+        return [.. project.Subjects.Where(subject => subject.Ended && !subject.Archived && subject.UpdatedAt >= since)];
     }
 
     private IEnumerable<TaskStep> Shown(SubjectBoard subject)
@@ -691,11 +1081,51 @@
     private static IEnumerable<TaskStep> Running(ProjectBoard project) =>
         project.Subjects.SelectMany(subject => subject.Steps).Where(step => step.Kind == StepKind.Active).Take(3);
 
+    private static readonly string[] FindFilters = ["All", "Active", "Waiting", "Done"];
+    private string findFilter = "All";
+    private ElementReference findBox;
+    private bool focusFind;
+
+    // Ctrl+K leads to « Retrouver » from anywhere in the view; a task thread that covers it is closed first.
+    private Task OnKeyAsync(KeyboardEventArgs key)
+    {
+        if (key.CtrlKey && string.Equals(key.Key, "k", StringComparison.OrdinalIgnoreCase) && Selected is not null)
+        {
+            focusFind = true;
+            State.Open(null);
+            StateHasChanged();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusFind && findBox.Context is not null)
+        {
+            focusFind = false;
+            await findBox.FocusAsync();
+        }
+    }
+
+    private string Day(DateTimeOffset moment) =>
+        TimeZoneInfo.ConvertTime(moment, Time.LocalTimeZone).ToString("ddd d MMM", Spoken);
+
+    private bool Filtered(TaskStep step) => findFilter switch
+    {
+        "Active" => step.Kind == StepKind.Active && !step.Waits,
+        "Waiting" => step.Waits,
+        "Done" => step.Kind == StepKind.Done,
+        _ => true,
+    };
+
     private IEnumerable<(SubjectBoard Subject, TaskStep Step)> Found(ProjectBoard project)
     {
         var words = find.Trim();
         return project.Subjects
             .SelectMany(subject => subject.Steps.Select(step => (subject, step)))
+            .Where(item => Filtered(item.step))
             .Where(item => words.Length == 0
                 || item.step.Task.Title.Contains(words, StringComparison.CurrentCultureIgnoreCase)
                 || item.step.Task.Summary?.Contains(words, StringComparison.CurrentCultureIgnoreCase) == true)
@@ -706,7 +1136,7 @@
     private RenderFragment SubjectRow(ProjectBoard project, SubjectBoard item, SubjectBoard? shown) =>
         @<button type="button" class="pv-subject @(item.Waiting > 0 ? "pv-amber" : null)" @key="item.Key" data-subject="@item.Key" data-subject-ended="@Flag(item.Ended)"
                  aria-current="@(ReferenceEquals(item, shown) ? "true" : null)" @onclick="() => State.Show(project.Id, item.Key)">
-            <span class="pv-subject-name">@NameOf(item)</span>
+            <span class="pv-subject-name"><i class="pv-dot" data-dot="@Dot(item)"></i>@NameOf(item)</span>
             <span class="pv-bar" aria-hidden="true">
                 @foreach (var step in item.Steps)
                 {
@@ -737,6 +1167,40 @@
             ? T["Minutes", Math.Max(1, (int)Math.Ceiling(span.TotalMinutes))]
             : T["Hours", (int)span.TotalHours, span.Minutes];
     }
+
+    // The name the thread gives to the user: the one of the settings, else the one of the session of the system.
+    private string UserName()
+    {
+        var name = string.IsNullOrWhiteSpace(options.UserName) ? Environment.UserName : options.UserName.Trim();
+        return string.IsNullOrWhiteSpace(name) ? T["You"] : name;
+    }
+
+    private static DateTimeOffset? Started(SubjectBoard subject) =>
+        subject.MadeAt ?? (subject.Steps.Count == 0 ? null : subject.Steps.Min(step => step.Task.CreatedAt));
+
+    // The time alone for today, the day with it otherwise.
+    private string Moment(DateTimeOffset moment)
+    {
+        var local = TimeZoneInfo.ConvertTime(moment, Time.LocalTimeZone);
+        var today = TimeZoneInfo.ConvertTime(Time.GetUtcNow(), Time.LocalTimeZone).Date;
+        return local.Date == today ? Clock(moment) : local.ToString("m", Spoken) + " " + Clock(moment);
+    }
+
+    private static readonly TimeSpan Silence = TimeSpan.FromHours(1);
+
+    private string? Gap(DateTimeOffset? before, DateTimeOffset at)
+    {
+        var local = TimeZoneInfo.ConvertTime(at, Time.LocalTimeZone);
+        if (before is not { } last || TimeZoneInfo.ConvertTime(last, Time.LocalTimeZone).Date != local.Date)
+        {
+            return local.ToString("ddd d MMM", Spoken);
+        }
+
+        return at - last >= Silence ? Clock(at) : null;
+    }
+
+    private static string Dot(SubjectBoard subject) =>
+        subject.Waiting > 0 ? "amber" : subject.Active > 0 ? "active" : subject.Ended ? "done" : "planned";
 
     private string Clock(DateTimeOffset moment) =>
         TimeZoneInfo.ConvertTime(moment, Time.LocalTimeZone).ToString("t", System.Globalization.CultureInfo.CurrentCulture);

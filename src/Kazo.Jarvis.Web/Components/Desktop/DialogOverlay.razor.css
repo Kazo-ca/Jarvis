@@ -16,6 +16,16 @@
     inset: 260px 2% 2% 2%;
 }
 
+/* A window that draws its own bar (ADR 0031): no padding, the component fills the layer. */
+.dialog-layer-bare {
+    padding: 0;
+    overflow: hidden;
+}
+
+.dialog-layer-bare[hidden] {
+    display: none;
+}
+
 header {
     display: flex;
     align-items: center;
