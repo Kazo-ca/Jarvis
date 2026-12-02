@@ -1,0 +1,344 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Net.Sockets;
+using Kazo.Jarvis.Adapters.Settings;
+using Kazo.Jarvis.Features.Mobile.Link;
+using Kazo.Jarvis.Features.Mobile.Pairing;
+using Kazo.Jarvis.Kernel.Assistant;
+using Kazo.Jarvis.Kernel.Messaging;
+using Kazo.Jarvis.Kernel.PhoneLink;
+using Kazo.Jarvis.Kernel.Settings;
+using Kazo.Jarvis.Mobile.Server;
+using Kazo.Jarvis.Mobile.UI.Mobile.Link;
+using Kazo.Jarvis.Mobile.UI.Mobile.Native;
+using Kazo.Jarvis.Mobile.UI.Mobile.Pairing;
+using Kazo.Jarvis.Tests.Unit.Adapters;
+using Kazo.Jarvis.Tests.Unit.Adapters.Secrets;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Kazo.Jarvis.Tests.Unit.Mobile;
+
+/// <summary>
+/// The phone server of the Windows host and the phone side of the pairing, end to end on this machine (work item
+/// stage4/2-pairing; ADR 0028, section 3): closed by default, HTTPS with a certificate kept in the vault, a pairing
+/// that gives a token, and a link that trusts the pinned certificate and no other.
+/// </summary>
+[TestFixture]
+[NonParallelizable]
+public sealed class PhoneServerTests
+{
+    private TemporaryFolder folder = null!;
+    private ISettingsStore settings = null!;
+    private FakeVault vault = null!;
+    private ServiceProvider services = null!;
+    private PhoneServer server = null!;
+    private int port;
+
+    [SetUp]
+    public void SetUp()
+    {
+        folder = new TemporaryFolder();
+        settings = new JsonFileSettingsStore(folder.Paths, [], TimeProvider.System);
+        vault = new FakeVault();
+        services = new ServiceCollection()
+            .AddSingleton(settings)
+            .AddSingleton<Kazo.Jarvis.Kernel.Secrets.ISecretVault>(vault)
+            .AddSingleton(TimeProvider.System)
+            .AddSingleton<IMessageBus, SilentBus>()
+            .AddSingleton<IAssistantStateReader, IdleState>()
+            .AddSingleton<PhoneLinkDesk>()
+            .AddSingleton<PhoneVoiceDesk>()
+            .AddSingleton<PhoneRegistry>()
+            .AddSingleton<IPairedPhones>(provider => provider.GetRequiredService<PhoneRegistry>())
+            .AddSingleton<PhonePairing>()
+            .BuildServiceProvider();
+        port = FreePort();
+        server = new PhoneServer(services, settings, vault, NullLogger<PhoneServer>.Instance, port);
+    }
+
+    [TearDown]
+    public async Task TearDown()
+    {
+        await server.DisposeAsync();
+        await services.DisposeAsync();
+        folder.Dispose();
+    }
+
+    [Test]
+    public async Task The_server_stays_closed_until_the_user_opens_it()
+    {
+        await server.StartAsync(CancellationToken.None);
+
+        Assert.That(server.Status.Listening, Is.False);
+        Assert.That(vault.Secrets, Is.Empty, "No certificate is made while the server is closed.");
+        Assert.That(() => new TcpClient().Connect(IPAddress.Loopback, port), Throws.InstanceOf<SocketException>());
+    }
+
+    [Test]
+    public async Task Opened_it_listens_in_HTTPS_with_a_certificate_kept_in_the_vault()
+    {
+        await OpenAsync();
+
+        Assert.That(server.Status.Listening, Is.True);
+        Assert.That(server.Status.Port, Is.EqualTo(port));
+        Assert.That(server.Status.Fingerprint, Has.Length.EqualTo(64));
+        Assert.That(vault.Secrets.Keys, Does.Contain(PhoneServerCertificate.Secret.Value));
+
+        // The same certificate after a restart: the phones keep trusting the PC.
+        var fingerprint = server.Status.Fingerprint;
+        await server.StopAsync(CancellationToken.None);
+        await using var again = new PhoneServer(services, settings, vault, NullLogger<PhoneServer>.Instance, port);
+        await again.StartAsync(CancellationToken.None);
+        Assert.That(again.Status.Fingerprint, Is.EqualTo(fingerprint));
+    }
+
+    [Test]
+    public async Task Closing_it_in_the_settings_stops_it_at_once()
+    {
+        await OpenAsync();
+
+        await settings.WriteAsync(PhoneServerOptions.Section, new PhoneServerOptions { Open = false });
+
+        await WaitUntilAsync(() => !server.Status.Listening);
+        Assert.That(server.Status.Addresses, Is.Empty);
+    }
+
+    [Test]
+    public async Task A_phone_pairs_with_the_code_and_the_pinned_certificate_then_reaches_the_hub()
+    {
+        await OpenAsync();
+        var code = services.GetRequiredService<PhonePairing>().Start();
+        var store = new MemoryStore();
+        var client = new PcPairingClient(store, new Named("Pixel"), NullLogger<PcPairingClient>.Instance);
+
+        var outcome = await client.PairAsync(new PairingInvitation([Local], code.Digits, server.Status.Fingerprint));
+
+        Assert.That(outcome, Is.EqualTo(PcPairingOutcome.Paired));
+        Assert.That(store.Pc!.Fingerprint, Is.EqualTo(server.Status.Fingerprint));
+        Assert.That(services.GetRequiredService<PhoneRegistry>().Phones.Single().Name, Is.EqualTo("Pixel"));
+
+        // The link over HTTPS and WebSocket, with the token and the certificate of the pairing.
+        await using var link = new SignalRPcLink(store, TimeProvider.System, NullLogger<SignalRPcLink>.Instance, new NoMicrophone(), new NoSpeaker());
+        await link.StartAsync();
+        await WaitUntilAsync(() => link.Status == PcLinkStatus.Connected);
+    }
+
+    [Test]
+    public async Task Revoking_a_phone_closes_its_link_at_once()
+    {
+        await OpenAsync();
+        var registry = services.GetRequiredService<PhoneRegistry>();
+        var token = await registry.AddAsync("Pixel");
+        var store = new MemoryStore { Pc = new PairedPc(Local, token, server.Status.Fingerprint, "PC") };
+        await using var link = new SignalRPcLink(store, TimeProvider.System, NullLogger<SignalRPcLink>.Instance, new NoMicrophone(), new NoSpeaker());
+        await link.StartAsync();
+        await WaitUntilAsync(() => link.Status == PcLinkStatus.Connected);
+
+        await registry.RevokeAsync(registry.Phones.Single().Id);
+
+        await WaitUntilAsync(() => link.Status != PcLinkStatus.Connected);
+        Assert.That(await link.SubmitTextAsync("Encore là ?"), Is.False);
+    }
+
+    [Test]
+    public async Task A_wrong_code_pairs_nothing()
+    {
+        await OpenAsync();
+        var code = services.GetRequiredService<PhonePairing>().Start();
+        var store = new MemoryStore();
+        var client = new PcPairingClient(store, new Named("Pixel"), NullLogger<PcPairingClient>.Instance);
+
+        var outcome = await client.PairAsync(new PairingInvitation([Local], code.Digits == "000000" ? "111111" : "000000", server.Status.Fingerprint));
+
+        Assert.That(outcome, Is.EqualTo(PcPairingOutcome.WrongCode));
+        Assert.That(store.Pc, Is.Null);
+    }
+
+    [Test]
+    public async Task A_server_with_another_certificate_is_refused_before_the_code_is_sent()
+    {
+        await OpenAsync();
+        var pairing = services.GetRequiredService<PhonePairing>();
+        var code = pairing.Start();
+        var store = new MemoryStore();
+        var client = new PcPairingClient(store, new Named("Pixel"), NullLogger<PcPairingClient>.Instance);
+
+        var outcome = await client.PairAsync(new PairingInvitation([Local], code.Digits, new string('A', 64)));
+
+        Assert.That(outcome, Is.EqualTo(PcPairingOutcome.WrongCertificate));
+        Assert.That(store.Pc, Is.Null);
+        Assert.That(pairing.Current, Is.Not.Null, "The code never reached the server.");
+    }
+
+    [Test]
+    public async Task A_link_with_another_pinned_certificate_never_connects()
+    {
+        await OpenAsync();
+        var token = await services.GetRequiredService<PhoneRegistry>().AddAsync("Pixel");
+        var store = new MemoryStore { Pc = new PairedPc(Local, token, new string('A', 64), "PC") };
+
+        await using var link = new SignalRPcLink(store, TimeProvider.System, NullLogger<SignalRPcLink>.Instance, new NoMicrophone(), new NoSpeaker());
+        await link.StartAsync();
+
+        await WaitUntilAsync(() => link.Status == PcLinkStatus.Unreachable);
+    }
+
+    [Test]
+    public async Task A_link_without_a_paired_PC_waits_on_the_pairing_screen_then_follows_the_pairing()
+    {
+        await OpenAsync();
+        var token = await services.GetRequiredService<PhoneRegistry>().AddAsync("Pixel");
+        var store = new MemoryStore();
+        await using var link = new SignalRPcLink(store, TimeProvider.System, NullLogger<SignalRPcLink>.Instance, new NoMicrophone(), new NoSpeaker());
+
+        await link.StartAsync();
+        Assert.That(link.Status, Is.EqualTo(PcLinkStatus.NotPaired));
+
+        await store.SaveAsync(new PairedPc(Local, token, server.Status.Fingerprint, "PC"));
+        await WaitUntilAsync(() => link.Status == PcLinkStatus.Connected);
+
+        await store.ForgetAsync();
+        await WaitUntilAsync(() => link.Status == PcLinkStatus.NotPaired);
+    }
+
+    [Test]
+    public async Task A_port_already_taken_is_told_and_does_not_throw()
+    {
+        using var taken = new TcpListener(IPAddress.Any, port);
+        taken.Start();
+
+        await OpenAsync(expectListening: false);
+
+        Assert.That(server.Status.Listening, Is.False);
+        Assert.That(server.Status.Problem, Is.Not.Null);
+    }
+
+    [TestCase("127.0.0.1", true)]
+    [TestCase("::1", true)]
+    [TestCase("10.0.0.5", true)]
+    [TestCase("172.16.4.2", true)]
+    [TestCase("172.32.0.1", false)]
+    [TestCase("192.168.1.20", true)]
+    [TestCase("100.101.102.103", true)]
+    [TestCase("100.128.0.1", false)]
+    [TestCase("fd7a:115c:a1e0::1", true)]
+    [TestCase("fe80::1", true)]
+    [TestCase("8.8.8.8", false)]
+    [TestCase("2001:4860:4860::8888", false)]
+    [TestCase("::ffff:192.168.1.20", true)]
+    [TestCase("::ffff:8.8.8.8", false)]
+    public void Only_the_local_network_the_VPN_and_this_PC_may_call(string address, bool allowed)
+    {
+        Assert.That(PhoneNetwork.IsAllowed(IPAddress.Parse(address)), Is.EqualTo(allowed));
+    }
+
+    [Test]
+    public void Nobody_without_an_address_may_call()
+    {
+        Assert.That(PhoneNetwork.IsAllowed(null), Is.False);
+    }
+
+    private Uri Local => new($"https://127.0.0.1:{port}");
+
+    private static int FreePort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var until = DateTime.UtcNow.AddSeconds(15);
+        while (!condition())
+        {
+            if (DateTime.UtcNow > until)
+            {
+                Assert.Fail("The condition was not met in time.");
+            }
+
+            await Task.Delay(50);
+        }
+    }
+
+    private async Task OpenAsync(bool expectListening = true)
+    {
+        await server.StartAsync(CancellationToken.None);
+        var changed = new TaskCompletionSource();
+        server.Changed += () => changed.TrySetResult();
+        await settings.WriteAsync(PhoneServerOptions.Section, new PhoneServerOptions { Open = true });
+        await changed.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        if (expectListening)
+        {
+            Assert.That(server.Status.Listening, Is.True, server.Status.Problem);
+        }
+    }
+
+    // The link carries the voice too (ADR 0029); these tests only reach the PC.
+    private sealed class NoMicrophone : IPhoneMicrophone
+    {
+        public Task<NativeAvailability> CheckAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(NativeAvailability.Unavailable(NativeReasons.NoDevice));
+
+        public Task<IPhoneCapture> StartAsync(CancellationToken cancellationToken = default) =>
+            throw new NativeUnavailableException(NativeAvailability.Unavailable(NativeReasons.NoDevice));
+    }
+
+    private sealed class NoSpeaker : IPhoneSpeaker
+    {
+        public Task<NativeAvailability> CheckAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(NativeAvailability.Unavailable(NativeReasons.NoDevice));
+
+        public Task<bool> PlayAsync(PhoneVoiceClip clip, CancellationToken cancellationToken = default) => Task.FromResult(false);
+
+        public void Stop()
+        {
+        }
+    }
+
+    private sealed class MemoryStore : IPairedPcStore
+    {
+        public event Action? Changed;
+
+        public PairedPc? Pc { get; set; }
+
+        public ValueTask<PairedPc?> ReadAsync(CancellationToken cancellationToken = default) => ValueTask.FromResult(Pc);
+
+        public ValueTask SaveAsync(PairedPc pc, CancellationToken cancellationToken = default)
+        {
+            Pc = pc;
+            Changed?.Invoke();
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask ForgetAsync(CancellationToken cancellationToken = default)
+        {
+            Pc = null;
+            Changed?.Invoke();
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class Named(string name) : IDeviceName
+    {
+        public string Name => name;
+    }
+
+    private sealed class IdleState : IAssistantStateReader
+    {
+        public AssistantState Current => AssistantState.Initial;
+    }
+
+    private sealed class SilentBus : IMessageBus
+    {
+        public ValueTask PublishAsync<TEvent>(TEvent message, CancellationToken cancellationToken = default)
+            where TEvent : IEvent => ValueTask.CompletedTask;
+
+        public ValueTask<TResult> SendAsync<TResult>(IRequest<TResult> request, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public IDisposable Subscribe<TEvent>(Func<TEvent, CancellationToken, ValueTask> handler)
+            where TEvent : IEvent => throw new NotSupportedException();
+    }
+}

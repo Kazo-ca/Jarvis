@@ -33,4 +33,6 @@
   <data name="Mic_InsecurePage" xml:space="preserve"><value>Microphone: the browser gives it only to a page in HTTPS.</value></data>
   <data name="Mic_NoDevice" xml:space="preserve"><value>Microphone: none can be opened.</value></data>
   <data name="Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="Forget" xml:space="preserve"><value>Change PC</value></data>
+  <data name="Link_NotPaired" xml:space="preserve"><value>Not paired</value></data>
 </root>

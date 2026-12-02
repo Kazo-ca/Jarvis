@@ -21,7 +21,7 @@ public sealed class PhoneLinkHub : Hub
     /// <param name="desk">The PC side of the link.</param>
     /// <param name="phones">The phones allowed.</param>
     /// <param name="voice">The PC side of the phone voice (ADR 0029).</param>
-    /// <param name="connections">The connections of each phone.</param>
+    /// <param name="connections">The open links of each phone, closed when their phone is revoked.</param>
     /// <param name="channel">The voice sent to the phones, told when a sentence was played.</param>
     public PhoneLinkHub(PhoneLinkDesk desk, IPairedPhones phones, PhoneVoiceDesk voice, PhoneConnections connections, PhoneVoiceChannel channel)
     {
@@ -43,8 +43,8 @@ public sealed class PhoneLinkHub : Hub
         }
 
         Context.Items[nameof(IPairedPhones)] = phone;
-        connections.Add(Context.ConnectionId, phone);
-        voice.Connected(phone);
+        connections.Add(phone.Id, Context);
+        voice.Connected(phone.Id);
         await base.OnConnectedAsync().ConfigureAwait(false);
     }
 
@@ -131,13 +131,13 @@ public sealed class PhoneLinkHub : Hub
     [HubMethodName(PhoneLinkContract.VoicePlayed)]
     public void VoicePlayed(Guid clip, bool played) => channel.Played(Phone, clip, played);
 
-    /// <summary>The name of this paired phone; throws for an unknown one.</summary>
+    /// <summary>The identity of this paired phone (<see cref="PhoneIdentity.Id"/>); throws for an unknown one.</summary>
     private string Phone
     {
         get
         {
             EnsurePaired();
-            return (string)Context.Items[nameof(IPairedPhones)]!;
+            return ((PhoneIdentity)Context.Items[nameof(IPairedPhones)]!).Id;
         }
     }
 

@@ -36,7 +36,10 @@ public interface IPcLink
     /// <summary>Why the microphone could not open for the last turn of the call, or <see langword="null"/>.</summary>
     NativeAvailability? MicrophoneProblem { get; }
 
-    /// <summary>Starts reaching the PC, and keeps trying until it is reached. Calling it again does nothing.</summary>
+    /// <summary>
+    /// Starts reaching the paired PC, and keeps trying until it is reached. Calling it again does nothing. A PC paired
+    /// or forgotten later is followed without a new call.
+    /// </summary>
     /// <param name="cancellationToken">Cancels the first attempt only.</param>
     /// <returns>When the first attempt is done, reached or not.</returns>
     Task StartAsync(CancellationToken cancellationToken = default);
@@ -80,6 +83,9 @@ public enum PcLinkStatus
     /// <summary>Not started.</summary>
     Stopped,
 
+    /// <summary>The phone is paired with no PC: the pairing screen shows (US4.2).</summary>
+    NotPaired,
+
     /// <summary>First attempt in progress.</summary>
     Connecting,
 
@@ -92,8 +98,3 @@ public enum PcLinkStatus
     /// <summary>The PC does not answer, or refused the phone; a new attempt comes later (US4.12).</summary>
     Unreachable,
 }
-
-/// <summary>Where the PC is and how the phone proves who it is.</summary>
-/// <param name="Address">The address of the PC server, without the path of the hub.</param>
-/// <param name="Token">The token of this phone (US4.2).</param>
-public sealed record PcLinkOptions(Uri Address, string Token);

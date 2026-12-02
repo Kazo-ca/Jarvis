@@ -1,45 +1,71 @@
 using System.Collections.Concurrent;
+using Kazo.Jarvis.Kernel.PhoneLink;
+using Microsoft.AspNetCore.SignalR;
 
 namespace Kazo.Jarvis.Mobile.Server;
 
 /// <summary>
-/// The SignalR connections of each paired phone (ADR 0029, section 8): what the PC sends to one phone (its turn, its
-/// voice, how it sees the call) goes to its connections only.
+/// The open links of the paired phones. Revoking a phone (US4.3) closes its links at once instead of waiting for its
+/// next call; what the PC sends to one phone (its turn, its voice, how it sees the call, ADR 0029, section 8) goes to
+/// its links only.
 /// </summary>
-public sealed class PhoneConnections
+public sealed class PhoneConnections : IDisposable
 {
-    private readonly ConcurrentDictionary<string, string> phoneOf = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, long> openedAt = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (string Phone, HubCallerContext Context, long Order)> open = new(StringComparer.Ordinal);
+    private readonly IPairedPhones phones;
     private long order;
 
-    /// <summary>A paired phone connected.</summary>
-    /// <param name="connection">The SignalR connection.</param>
-    /// <param name="phone">The name of the phone.</param>
-    public void Add(string connection, string phone)
+    /// <summary>Creates the list and listens to the revocations.</summary>
+    /// <param name="phones">The paired phones.</param>
+    public PhoneConnections(IPairedPhones phones)
     {
-        phoneOf[connection] = phone;
-        openedAt[connection] = Interlocked.Increment(ref order);
+        this.phones = phones;
+        phones.Revoked += Close;
     }
 
-    /// <summary>A connection is gone.</summary>
-    /// <param name="connection">The SignalR connection.</param>
-    /// <returns>The name of its phone, or <see langword="null"/> when it was not a paired one.</returns>
-    public string? Remove(string connection)
+    /// <summary>The number of open links.</summary>
+    public int Count => open.Count;
+
+    /// <summary>Notes a link that just opened.</summary>
+    /// <param name="phone">The identity of the phone (<see cref="PhoneIdentity.Id"/>).</param>
+    /// <param name="context">The link.</param>
+    public void Add(string phone, HubCallerContext context)
     {
-        openedAt.TryRemove(connection, out _);
-        return phoneOf.TryRemove(connection, out var phone) ? phone : null;
+        ArgumentNullException.ThrowIfNull(context);
+        open[context.ConnectionId] = (phone, context, Interlocked.Increment(ref order));
     }
 
-    /// <summary>The latest connection of <paramref name="phone"/>, the one that plays its voice.</summary>
-    /// <param name="phone">The name of the phone.</param>
-    /// <returns>The connection, or <see langword="null"/> when the phone is not reached.</returns>
+    /// <summary>Forgets a link that closed.</summary>
+    /// <param name="connectionId">The link.</param>
+    /// <returns>The identity of its phone, or <see langword="null"/> when it was not known.</returns>
+    public string? Remove(string connectionId) => open.TryRemove(connectionId, out var link) ? link.Phone : null;
+
+    /// <summary>The latest link of <paramref name="phone"/>, the one that plays its voice.</summary>
+    /// <param name="phone">The identity of the phone.</param>
+    /// <returns>The connection id, or <see langword="null"/> when the phone is not reached.</returns>
     public string? LatestOf(string phone) =>
-        phoneOf.Where(entry => string.Equals(entry.Value, phone, StringComparison.Ordinal))
-            .OrderByDescending(entry => openedAt.TryGetValue(entry.Key, out var at) ? at : 0)
+        open.Where(entry => string.Equals(entry.Value.Phone, phone, StringComparison.Ordinal))
+            .OrderByDescending(entry => entry.Value.Order)
             .Select(entry => entry.Key)
             .FirstOrDefault();
 
-    /// <summary>Every connection and its phone.</summary>
+    /// <summary>Every open link and its phone.</summary>
     /// <returns>A copy.</returns>
-    public IReadOnlyList<(string Connection, string Phone)> All() => [.. phoneOf.Select(entry => (entry.Key, entry.Value))];
+    public IReadOnlyList<(string Connection, string Phone)> All() => [.. open.Select(entry => (entry.Key, entry.Value.Phone))];
+
+    /// <inheritdoc />
+    public void Dispose() => phones.Revoked -= Close;
+
+    // The link is forgotten by the hub's OnDisconnectedAsync, which the abort raises, so the voice of the phone is
+    // told it is gone too.
+    private void Close(string phone)
+    {
+        foreach (var (_, link) in open)
+        {
+            if (link.Phone == phone)
+            {
+                link.Context.Abort();
+            }
+        }
+    }
 }

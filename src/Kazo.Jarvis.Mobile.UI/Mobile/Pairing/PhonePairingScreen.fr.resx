@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Title" xml:space="preserve"><value>Jumeler avec votre PC</value></data>
+  <data name="Intro" xml:space="preserve"><value>Sur le PC, ouvrez Réglages, Téléphones, puis Jumeler un téléphone. Scannez le code affiché, ou tapez l'adresse et le code.</value></data>
+  <data name="Scan" xml:space="preserve"><value>Scanner le code QR</value></data>
+  <data name="ScanUnavailable" xml:space="preserve"><value>Non disponible dans la version web : tapez l'adresse et le code.</value></data>
+  <data name="Address" xml:space="preserve"><value>Adresse du PC</value></data>
+  <data name="Code" xml:space="preserve"><value>Code (6 chiffres)</value></data>
+  <data name="Pair" xml:space="preserve"><value>Jumeler</value></data>
+  <data name="Busy" xml:space="preserve"><value>Jumelage…</value></data>
+  <data name="Problem_Incomplete" xml:space="preserve"><value>Ce n'est pas une adresse ou un code de Jarvis.</value></data>
+  <data name="Problem_WrongCode" xml:space="preserve"><value>Le PC a refusé le code. Il a peut-être expiré : demandez-en un nouveau sur le PC.</value></data>
+  <data name="Problem_Unreachable" xml:space="preserve"><value>Le PC ne répond pas. Vérifiez que le téléphone est sur le même réseau ou sur le VPN, et que le serveur est ouvert sur le PC.</value></data>
+  <data name="Problem_WrongCertificate" xml:space="preserve"><value>L'ordinateur qui a répondu n'est pas celui du code QR. Rien ne lui a été envoyé.</value></data>
+</root>

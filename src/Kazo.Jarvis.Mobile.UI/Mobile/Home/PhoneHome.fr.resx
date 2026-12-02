@@ -33,4 +33,6 @@
   <data name="Mic_InsecurePage" xml:space="preserve"><value>Micro : le navigateur ne le donne qu'à une page en HTTPS.</value></data>
   <data name="Mic_NoDevice" xml:space="preserve"><value>Micro : aucun ne peut être ouvert.</value></data>
   <data name="Settings" xml:space="preserve"><value>Paramètres</value></data>
+  <data name="Forget" xml:space="preserve"><value>Changer de PC</value></data>
+  <data name="Link_NotPaired" xml:space="preserve"><value>Non jumelé</value></data>
 </root>

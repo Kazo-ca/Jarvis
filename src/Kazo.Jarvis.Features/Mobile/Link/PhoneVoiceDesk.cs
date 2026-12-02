@@ -23,7 +23,7 @@ public sealed partial class PhoneVoiceDesk : IDeviceAudio, IEventHandler<TurnSta
 
     private readonly IMessageBus bus;
     private readonly IAssistantStateReader state;
-    private readonly IPhoneVoiceChannel? channel;
+    private volatile IPhoneVoiceChannel? channel;
     private readonly ILogger logger;
     private readonly ConcurrentDictionary<string, MicrophoneFeed> feeds = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, int> connected = new(StringComparer.Ordinal);
@@ -42,6 +42,14 @@ public sealed partial class PhoneVoiceDesk : IDeviceAudio, IEventHandler<TurnSta
         this.channel = channel;
         this.logger = logger ?? NullLogger<PhoneVoiceDesk>.Instance;
     }
+
+    /// <summary>
+    /// Gives the way to the phones once the phone server runs, or takes it back when it stops (<see langword="null"/>).
+    /// The Windows host opens that server on its own services after start-up (ADR 0028, section 3), so the channel
+    /// cannot come through the constructor there.
+    /// </summary>
+    /// <param name="to">The way to the phones, or <see langword="null"/>.</param>
+    public void Attach(IPhoneVoiceChannel? to) => channel = to;
 
     /// <summary>A paired phone is reached; it may have more than one connection.</summary>
     /// <param name="phone">The name of the phone.</param>

@@ -8,13 +8,14 @@
 @inject IPhoneMicrophone Microphone
 @inject IPhoneCallAudio CallAudio
 @inject IPhoneSettings Settings
+@inject IPairedPcStore PairedPc
 @inject IStringLocalizer<PhoneHome> T
 
 @* The first screen of the phone (ADR 0028, section 7; ADR 0029): the orb as the PC shows it, the state of the link
    (US4.12), the conversation and a text field (US4.6). Tapping the orb records a message, sent with "Send" or thrown
    away with "Cancel" (ADR 0029, section 1). The "Phone" icon starts the call mode: the microphone follows the
    conversation, the output is chosen as in Android's Phone app, and tapping the orb cuts Jarvis off (sections 2 and 4).
-   Shown by the MAUI host and by the Web host on /mobile. *@
+   Shown by PhoneApp once a PC is paired. *@
 @if (showSettings)
 {
     <main class="phone" data-phone-home data-link-status="@Link.Status">
@@ -25,9 +26,11 @@ else
 {
 <main class="phone" data-phone-home data-link-status="@Link.Status" data-call="@CallState" data-phone-voice-count="@Link.SentencesPlayed">
     <header class="phone-top">
-        <p class="phone-link phone-link-@Link.Status.ToString().ToLowerInvariant()" data-link-banner>
+        <span class="phone-link phone-link-@Link.Status.ToString().ToLowerInvariant()" data-link-banner>
             @T["Link_" + Link.Status]
-        </p>
+        </span>
+        @* To pair again after the PC revoked this phone, or to change of PC (US4.3). *@
+        <button class="phone-forget" type="button" data-phone-forget @onclick="ForgetAsync">@T["Forget"]</button>
         <button type="button" class="phone-settings-open" data-phone-settings-open aria-label="@T["Settings"]" title="@T["Settings"]"
                 @onclick="() => showSettings = true">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.4 4.6-.1-2.2 2-1.6-2-3.5-2.4.9a8 8 0 0 0-1.9-1.1L15.6 3h-4l-.4 2.6a8 8 0 0 0-1.9 1.1l-2.4-.9-2 3.5 2 1.6a8 8 0 0 0 0 2.2l-2 1.6 2 3.5 2.4-.9a8 8 0 0 0 1.9 1.1l.4 2.6h4l.4-2.6a8 8 0 0 0 1.9-1.1l2.4.9 2-3.5-2-1.6Z" /></svg>
@@ -177,7 +180,6 @@ else
         {
             microphone = await Microphone.CheckAsync();
             StateHasChanged();
-            await Link.StartAsync();
         }
     }
 
@@ -295,6 +297,8 @@ else
             await CallAudio.LeaveCallAsync();
         }
     }
+
+    private async Task ForgetAsync() => await PairedPc.ForgetAsync();
 
     private async Task SendAsync()
     {
