@@ -179,6 +179,24 @@ public sealed class ProjectsViewTests : PageTest
         await Expect(View.Locator("[data-find-hit]").First).ToContainTextAsync(HandTitle);
         await View.Locator("#pv-find").FillAsync("zzz");
         await Expect(View.Locator("[data-find-hit]")).ToHaveCountAsync(0);
+        await Expect(View.Locator("[data-find-none]")).ToHaveCountAsync(1);
+
+        // Work item 39: the results are said day by day, a filter keeps a kind of task, and Ctrl+K leads back
+        // to the search from the thread of a task.
+        await View.Locator("#pv-find").FillAsync(string.Empty);
+        await Expect(View.Locator("[data-find-day]")).Not.ToHaveCountAsync(0);
+        await View.Locator("[data-find-filter='Done']").ClickAsync();
+        await Expect(View.Locator("[data-find-filter='Done']")).ToHaveAttributeAsync("aria-pressed", "true");
+        await Expect(View.Locator("[data-find-hit]").Filter(new() { HasTextString = HandTitle })).ToHaveCountAsync(0);
+        await View.Locator("[data-find-filter='Active']").ClickAsync();
+        await Expect(View.Locator("[data-find-hit]").First).ToContainTextAsync(HandTitle);
+        await View.Locator("[data-find-filter='All']").ClickAsync();
+        await HandStep.ClickAsync();
+        await Expect(thread.Locator("[data-task-back]")).ToHaveCountAsync(1);
+        await thread.Locator("[data-task-status]").ClickAsync();
+        await Page.Keyboard.PressAsync("Control+k");
+        await Expect(thread).ToHaveCountAsync(0);
+        await Expect(View.Locator("#pv-find")).ToBeFocusedAsync();
     }
 
     [Test]

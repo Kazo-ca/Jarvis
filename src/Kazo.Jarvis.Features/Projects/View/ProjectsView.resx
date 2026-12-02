@@ -333,4 +333,25 @@
   <data name="Started" xml:space="preserve">
     <value>Started {0}</value>
   </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Files_Count" xml:space="preserve">
+    <value>Files ({0})</value>
+  </data>
+  <data name="Find_All" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="Find_Active" xml:space="preserve">
+    <value>In progress</value>
+  </data>
+  <data name="Find_Waiting" xml:space="preserve">
+    <value>Waiting</value>
+  </data>
+  <data name="Find_Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Find_None" xml:space="preserve">
+    <value>Nothing found.</value>
+  </data>
 </root>

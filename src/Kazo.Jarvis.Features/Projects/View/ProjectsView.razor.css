@@ -922,3 +922,141 @@
     text-overflow: ellipsis;
     letter-spacing: 0.1em;
 }
+
+/* Work item 39: the right column. The thread of a task is a pile of cards with a foot kept at the bottom. */
+.pv-task,
+.pv-finder {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0.6rem;
+    min-height: 0;
+}
+
+.pv-task-head {
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--jarvis-line);
+}
+
+.pv-task-head .pv-label {
+    margin-top: 0;
+}
+
+.pv-task-x {
+    margin-left: auto;
+}
+
+.pv-side-status[data-step-kind="Done"] {
+    color: var(--jarvis-green);
+}
+
+.pv-side-status[data-step-kind="Active"] {
+    color: var(--jarvis-cyan);
+}
+
+.pv-side-status[data-step-amber="true"] {
+    color: var(--jarvis-amber);
+}
+
+.pv-side-card {
+    padding: 0.6rem 0.7rem;
+    border: 1px solid rgba(95, 230, 255, 0.2);
+    border-radius: 4px;
+    background: rgba(10, 35, 51, 0.45);
+}
+
+.pv-side-card > .pv-label {
+    margin-top: 0;
+    color: var(--jarvis-cyan);
+}
+
+.pv-side-card .pv-side-list li {
+    margin-top: 0.3rem;
+}
+
+.pv-said li {
+    display: grid;
+    grid-template-columns: 2.8rem 4.5rem minmax(0, 1fr);
+    gap: 0.4rem;
+    align-items: baseline;
+    font-size: 0.85rem;
+}
+
+/* « Retrouver »: the shortcut beside its title, the filters under the field, the results day by day. */
+.pv-finder > .pv-label {
+    margin-top: 0;
+}
+
+.pv-kbd {
+    margin-left: auto;
+    padding: 0 0.35rem;
+    border: 1px solid var(--jarvis-line-strong);
+    border-radius: 3px;
+    font: inherit;
+    letter-spacing: 0.08em;
+}
+
+.pv-find {
+    margin-bottom: 0;
+}
+
+.pv-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin: 0;
+}
+
+.pv-filter {
+    padding: 0.1rem 0.55rem;
+    border: 1px solid var(--jarvis-line-strong);
+    border-radius: 0.7rem;
+    background: none;
+    color: var(--jarvis-text-muted);
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.pv-filter[aria-pressed="true"] {
+    border-color: var(--jarvis-cyan);
+    background: rgba(95, 230, 255, 0.12);
+    color: var(--jarvis-cyan);
+}
+
+.pv-finder .pv-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.pv-finder .pv-gap {
+    margin: 0.3rem 0 0;
+    text-align: left;
+}
+
+.pv-row-title > .pv-dot {
+    margin-right: 0.45rem;
+}
+
+/* The view takes the focus of a click on its background, so that Ctrl+K is heard; it shows no ring for it. */
+.pv-shell:focus {
+    outline: none;
+}
+
+/* The last move of the project is a quote of three lines at most: the subjects stay in sight under it. */
+.pv-project-last {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+}
+
+/* The thread scrolls by itself: the header, the tasks and the input field stay in place around it. */
+.pv-thread {
+    min-height: 6rem;
+    overflow-y: auto;
+}
