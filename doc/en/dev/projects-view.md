@@ -220,7 +220,7 @@ The look of the view follows the mockups of ADR 0026 ([ADR 0031](adr/0031-projec
 section 4): night-blue background with a grid, panels with marked corners, labels in small spaced capitals,
 task labels filled and coloured by state (green done, cyan in progress, amber waiting). Everything is in
 `ProjectsView.razor.css`; the corners of the panels are background layers, with no added element. Done in
-work item 35: the common look. Left: the orb in the view (37), then the missing elements of the panel, the
+work item 35: the common look. Left: the missing elements of the panel, the
 centre, the right column and "All projects" (38 to 40).
 
 ## The window and its status bar
@@ -242,6 +242,20 @@ The commands go through the kernel contract `IWindowFrame`; closing through `IDi
 Provisional choices: the wake word is not in the bar (its setting belongs to another slice, a kernel contract
 would be needed); the sessions are counted again every 30 seconds, with the time; the model shown is the one
 of the first provider of the list.
+
+## The orb in the view
+
+Work item 37 (ADR 0031, section 3). The header of the centre panel, or the band of "All projects" and "To
+handle", has a place for the orb. While the window of the view is open and not minimized, the view "holds"
+the orb (`IOrbDock.Hold`, kernel): the host hides its floating orb without touching the "shown or hidden"
+setting, and the view draws the component the orb slice declares (`OrbFace`, a `Type`; the view does not
+reference that slice). Minimized or closed, the view gives the orb back.
+
+A double click on the orb of the view closes the view: `ProjectsViewOpener` closes the window when it is
+already on the screen and the host can hold the orb; minimized, it brings it back.
+
+Provisional choices: the orb of the view is 7 rem (112 px) wide, smaller than the floating orb; if another
+application comes in front of the view, the floating orb does not come back.
 
 ## Slice `Projects/View`
 
@@ -378,3 +392,7 @@ To be confirmed by Benoit:
    if it was maximized), a double click maximizes or restores it; the edges resize it; Win+arrows snap it;
    minimize then double click on the orb brings it back maximized; the same on a second screen with a
    different scale.
+5. The orb in the view (work item 37): when the view opens the floating orb goes away and the orb is in the
+   header; it moves as the other one does (listening, speaking); minimizing or closing the view brings the
+   floating orb back at its place; an orb hidden from the tray icon stays hidden after the view; right click
+   on the orb of the view: the fan opens at the right place.
