@@ -27,6 +27,11 @@
                value="@Number(options.LaterDays)" @onchange="e => ChangeAsync(e, (saved, value) => saved with { LaterDays = value })" />
     </SettingsField>
 
+    <SettingsField Label="@T["UserNameLabel"]" Hint="@T["UserNameHint"]">
+        <input type="text" class="pvp-text" data-view-user-name aria-label="@T["UserNameLabel"]" maxlength="@ProjectsViewOptions.MostUserNameCharacters" autocomplete="off"
+               value="@options.UserName" @onchange="e => SaveAsync(Settings.Read(ProjectsViewOptions.Section) with { UserName = e.Value?.ToString()?.Trim() ?? string.Empty })" />
+    </SettingsField>
+
     <SettingsField Label="@T["RefusedLabel"]" Hint="@T["RefusedHint"]">
         @if (options.Refused.Count == 0)
         {

@@ -258,4 +258,136 @@
   <data name="Log_NotHandedOver" xml:space="preserve">
     <value>Answer not handed over: {0}</value>
   </data>
+  <data name="Agent_Label" xml:space="preserve">
+    <value>Who answers</value>
+  </data>
+  <data name="Agent_OfThread" xml:space="preserve">
+    <value>Agent of the thread</value>
+  </data>
+  <data name="Speak" xml:space="preserve">
+    <value>Speak</value>
+  </data>
+  <data name="Speak_Hint" xml:space="preserve">
+    <value>Speak in this thread. "For task 3, …" answers the task T3.</value>
+  </data>
+  <data name="ProjectThread_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="ProjectThread_Name" xml:space="preserve">
+    <value>Thread of the project</value>
+  </data>
+  <data name="ProjectThread_Hint" xml:space="preserve">
+    <value>Write to the agent of the project…</value>
+  </data>
+  <data name="ProjectThread_Note" xml:space="preserve">
+    <value>What moves in the subjects shows here; a click on a subject opens it.</value>
+  </data>
+  <data name="ProjectThread_Empty" xml:space="preserve">
+    <value>Nothing happened in this project yet.</value>
+  </data>
+  <data name="Subject_Rename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="Subject_Rename_Name" xml:space="preserve">
+    <value>Name of the subject (empty: its own name)</value>
+  </data>
+  <data name="Subject_Rename_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Subject_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Subject_Archive" xml:space="preserve">
+    <value>Archive</value>
+  </data>
+  <data name="Subject_Restore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="Subject_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Subject_Remove_Confirm" xml:space="preserve">
+    <value>Remove this subject for good</value>
+  </data>
+  <data name="Subject_Archived" xml:space="preserve">
+    <value>In the archives</value>
+  </data>
+  <data name="Subject_Failed" xml:space="preserve">
+    <value>The change could not be saved.</value>
+  </data>
+  <data name="Archives" xml:space="preserve">
+    <value>Archives · {0}</value>
+  </data>
+  <data name="Agent_Named" xml:space="preserve">
+    <value>Agent: {0}</value>
+  </data>
+  <data name="Chip_Project" xml:space="preserve">
+    <value>Project</value>
+  </data>
+  <data name="Chip_Subject" xml:space="preserve">
+    <value>Subject</value>
+  </data>
+  <data name="SubjectThread" xml:space="preserve">
+    <value>Thread of the subject</value>
+  </data>
+  <data name="Started" xml:space="preserve">
+    <value>Started {0}</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Files_Count" xml:space="preserve">
+    <value>Files ({0})</value>
+  </data>
+  <data name="Find_All" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="Find_Active" xml:space="preserve">
+    <value>In progress</value>
+  </data>
+  <data name="Find_Waiting" xml:space="preserve">
+    <value>Waiting</value>
+  </data>
+  <data name="Find_Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Find_None" xml:space="preserve">
+    <value>Nothing found.</value>
+  </data>
+  <data name="Sort" xml:space="preserve">
+    <value>Sort</value>
+  </data>
+  <data name="Sort_Activity" xml:space="preserve">
+    <value>Activity</value>
+  </data>
+  <data name="Sort_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Pill_Active" xml:space="preserve">
+    <value>{0} in progress</value>
+  </data>
+  <data name="Pill_Done" xml:space="preserve">
+    <value>{0} done</value>
+  </data>
+  <data name="Card_Thread" xml:space="preserve">
+    <value>Thread · {0}</value>
+  </data>
+  <data name="FolderWithoutProject_Works" xml:space="preserve">
+    <value>Claude works in {0}</value>
+  </data>
+  <data name="FolderWithoutProject_Assign" xml:space="preserve">
+    <value>Assign to a project</value>
+  </data>
+  <data name="FolderWithoutProject_Create" xml:space="preserve">
+    <value>Make a project</value>
+  </data>
+  <data name="Attention_Open" xml:space="preserve">
+    <value>See</value>
+  </data>
+  <data name="Offer_Head" xml:space="preserve">
+    <value>Jarvis suggests</value>
+  </data>
+  <data name="Pill_Idle" xml:space="preserve">
+    <value>nothing in progress</value>
+  </data>
 </root>

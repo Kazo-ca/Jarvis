@@ -144,4 +144,7 @@
   <data name="Thread_Task" xml:space="preserve">
     <value>The user wrote this in the thread of the subject "{0}" of the project, as an answer to its task {1}, whose title is: "{2}".</value>
   </data>
+  <data name="Thread_Project" xml:space="preserve">
+    <value>The user wrote this in the thread of the project itself, which follows all its subjects.</value>
+  </data>
 </root>

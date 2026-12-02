@@ -9,6 +9,8 @@ internal static class NativeMethods
     public const int WsExToolWindow = 0x00000080;
     public const int WsExNoActivate = 0x08000000;
     public const int WmHotkey = 0x0312;
+    private const int WmNcLButtonDown = 0x00A1;
+    private const int HtCaption = 2;
     public const uint ModAlt = 0x0001;
     public const uint ModControl = 0x0002;
     public const uint ModShift = 0x0004;
@@ -26,6 +28,17 @@ internal static class NativeMethods
     private static readonly IntPtr HwndTopmost = new(-1);
     private const uint SwpNoZOrder = 0x0004;
     private const uint SwpNoActivate = 0x0010;
+
+    /// <summary>
+    /// Starts the system's own move of a window, as if the user had pressed its title bar: used by a window
+    /// that draws its bar in its page (ADR 0031, section 1). The page gets the press, not the window, so the
+    /// mouse capture is released first and the press is handed to the window as a press on its caption.
+    /// </summary>
+    public static void BeginCaptionMove(IntPtr window)
+    {
+        ReleaseCapture();
+        SendMessage(window, WmNcLButtonDown, new IntPtr(HtCaption), IntPtr.Zero);
+    }
 
     /// <summary>Adds extended styles to a window (no activation, no Alt+Tab entry for the orb).</summary>
     public static void AddExtendedStyle(IntPtr window, int style)
@@ -90,6 +103,12 @@ internal static class NativeMethods
     /// <summary>The double-click time of the system, in milliseconds (500 by default).</summary>
     [DllImport("user32.dll")]
     public static extern uint GetDoubleClickTime();
+
+    [DllImport("user32.dll")]
+    private static extern bool ReleaseCapture();
+
+    [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+    private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
 
     /// <summary>Moves a window to physical screen pixels, without resizing, reordering or activating it.</summary>
     public static void MoveWindow(IntPtr window, int x, int y) =>

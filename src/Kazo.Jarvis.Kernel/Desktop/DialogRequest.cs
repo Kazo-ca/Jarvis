@@ -16,4 +16,11 @@ public sealed record DialogRequest(
     /// with no window of its own may ignore it.
     /// </summary>
     public bool Maximized { get; init; }
+
+    /// <summary>
+    /// Whether the component draws the bar of its window: the host then opens a window with no system frame
+    /// and no title bar, still resizable, and the component uses <see cref="IWindowFrame"/> (the projects view,
+    /// ADR 0031, section 1). A host with no window of its own shows the component with nothing around it.
+    /// </summary>
+    public bool OwnFrame { get; init; }
 }

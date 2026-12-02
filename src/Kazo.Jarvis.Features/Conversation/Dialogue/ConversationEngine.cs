@@ -77,6 +77,8 @@ public sealed partial class ConversationEngine :
     private readonly IClaudeTasks? claudeTasks;
     private readonly IAgentCatalog? agents;
     private readonly AgentChoice? choice;
+    private readonly Kazo.Jarvis.Kernel.Conversation.ISubjectTasks? subjectTasks;
+    private (TurnId Turn, Kazo.Jarvis.Kernel.Conversation.ThreadAddress Thread)? spokenIn;
     private readonly CallMode? callMode;
     private readonly IProjectCatalog? projects;
     private readonly Lock gate = new();
@@ -101,6 +103,8 @@ public sealed partial class ConversationEngine :
     /// <param name="agents">The agents, when that slice is there: who answers a turn, and with which tools (ADR 0025).</param>
     /// <param name="choice">The agent the user chose in the conversation window, if any.</param>
     /// <param name="projects">The projects, when that slice is there: what a turn about one is told (ADR 0025, section 10).</param>
+    /// <param name="call">The call under way, when that slice is there.</param>
+    /// <param name="subjectTasks">The numbered tasks of a subject, when a slice shows them: « pour la tâche 3 » (ADR 0026, section 4).</param>
     public ConversationEngine(
         IAssistantModel model,
         SystemPrompt prompt,
@@ -117,9 +121,11 @@ public sealed partial class ConversationEngine :
         IAgentCatalog? agents = null,
         AgentChoice? choice = null,
         IProjectCatalog? projects = null,
-        CallMode? call = null)
+        CallMode? call = null,
+        Kazo.Jarvis.Kernel.Conversation.ISubjectTasks? subjectTasks = null)
     {
         callMode = call;
+        this.subjectTasks = subjectTasks;
         this.agents = agents;
         this.choice = choice;
         this.projects = projects;
@@ -152,7 +158,15 @@ public sealed partial class ConversationEngine :
             Start(message.Turn, TurnInput.Text, message.Text.Trim(), language.Current, message.Thread);
         }
 
-        // A spoken turn waits for its transcription.
+        // A spoken turn waits for its transcription; spoken in the thread of a subject, it keeps where.
+        if (message.Input == TurnInput.Voice && message.Thread is { } thread)
+        {
+            lock (gate)
+            {
+                spokenIn = (message.Turn, thread);
+            }
+        }
+
         return ValueTask.CompletedTask;
     }
 
@@ -180,7 +194,22 @@ public sealed partial class ConversationEngine :
             return;
         }
 
-        Start(message.Turn, TurnInput.Voice, message.Text.Trim(), message.Language);
+        Kazo.Jarvis.Kernel.Conversation.ThreadAddress? thread;
+        lock (gate)
+        {
+            thread = spokenIn is { } spoken && spoken.Turn == message.Turn ? spoken.Thread : null;
+            spokenIn = null;
+        }
+
+        // « Pour la tâche 3, … » said in the thread of a subject is worth « T3> … » written there (ADR 0026,
+        // section 4). A number the subject does not have leaves the whole sentence to the subject.
+        var request = message.Text.Trim();
+        if (thread is { Task: null } && SpokenTask.Parse(request) is { } named && subjectTasks?.Find(thread, named.Number) is { } ofTask)
+        {
+            (thread, request) = (ofTask, named.Text);
+        }
+
+        Start(message.Turn, TurnInput.Voice, request, message.Language, thread);
     }
 
     /// <inheritdoc />
@@ -758,7 +787,9 @@ public sealed partial class ConversationEngine :
 
         const string Branch = "branch:";
         var subject = thread.Subject.StartsWith(Branch, StringComparison.Ordinal) ? thread.Subject[Branch.Length..] : thread.Subject;
-        var told = thread.Task is null
+        var told = thread.Subject == Kazo.Jarvis.Kernel.Conversation.ThreadAddress.ProjectThread
+            ? SystemPrompt.Text("Thread_Project", run.Language)
+            : thread.Task is null
             ? SystemPrompt.Text("Thread_Subject", run.Language, subject)
             : SystemPrompt.Text("Thread_Task", run.Language, subject, thread.TaskLabel ?? thread.Task, thread.TaskTitle ?? string.Empty);
         return string.IsNullOrWhiteSpace(block) ? told : block + "\n\n" + told;

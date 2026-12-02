@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="BarLabel" xml:space="preserve">
+    <value>Status of Jarvis</value>
+  </data>
+  <data name="Look_Idle" xml:space="preserve">
+    <value>At rest</value>
+  </data>
+  <data name="Look_Listening" xml:space="preserve">
+    <value>Listening</value>
+  </data>
+  <data name="Look_Thinking" xml:space="preserve">
+    <value>Thinking</value>
+  </data>
+  <data name="Look_Speaking" xml:space="preserve">
+    <value>Speaking</value>
+  </data>
+  <data name="Look_LongTask" xml:space="preserve">
+    <value>Working</value>
+  </data>
+  <data name="Look_Error" xml:space="preserve">
+    <value>Fault</value>
+  </data>
+  <data name="Look_MicrophoneMuted" xml:space="preserve">
+    <value>Microphone muted</value>
+  </data>
+  <data name="Look_InteractionRequired" xml:space="preserve">
+    <value>Interaction required</value>
+  </data>
+  <data name="Projects" xml:space="preserve">
+    <value>{0} projects</value>
+  </data>
+  <data name="OneProject" xml:space="preserve">
+    <value>1 project</value>
+  </data>
+  <data name="Sessions" xml:space="preserve">
+    <value>Claude: {0} sessions</value>
+  </data>
+  <data name="OneSession" xml:space="preserve">
+    <value>Claude: 1 session</value>
+  </data>
+  <data name="Spend" xml:space="preserve">
+    <value>Cloud {0} / {1}</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Minimize" xml:space="preserve">
+    <value>Minimize</value>
+  </data>
+  <data name="Maximize" xml:space="preserve">
+    <value>Maximize</value>
+  </data>
+  <data name="Restore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+</root>

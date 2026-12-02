@@ -43,6 +43,13 @@ public sealed partial class ConversationEngine
             return null;
         }
 
+        // In the thread of a subject the user may choose who answers (ADR 0026, section 7), by voice too: the
+        // choice is made on the screen, not in the words.
+        if (agents.Find(answering.Snapshot.Thread?.Agent) is { } asked)
+        {
+            return asked;
+        }
+
         // By voice nobody is named to skip the Jarvis agent (section 9).
         // Written in the thread of a subject of a project: the agent of the project answers (ADR 0026, section 4).
         if (ThreadProject(answering) is not null && agents.Find(AgentIds.Project) is { } ofProject)
