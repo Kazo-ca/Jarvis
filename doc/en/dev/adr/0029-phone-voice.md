@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed on 2026-12-02 (work item `stage4/adr-0029-phone-voice`), from Benoit's answers of the same day to the
+**Accepted** by Benoit on 2026-12-02 ("a", as it stands). Proposed the same day (work item `stage4/adr-0029-phone-voice`), from Benoit's answers of the same day to the
 four questions of the work item and to two follow-ups (format of the recording, section 3; call mode, section 4).
 Points marked "provisional" are application choices he may change.
 
