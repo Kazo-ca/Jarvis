@@ -4,13 +4,25 @@
 
 @foreach (var dialog in Dialogs.OpenDialogs)
 {
-    <section class="dialog-layer @(dialog.Maximized ? "dialog-layer-wide" : null)" role="dialog" aria-label="@dialog.Title" data-dialog-key="@dialog.Key">
-        <header>
-            <h2>@dialog.Title</h2>
-            <button type="button" class="dialog-close" aria-label="Close" @onclick="() => Dialogs.Close(dialog.Key)">×</button>
-        </header>
-        <DynamicComponent Type="dialog.Component" Parameters="ParametersOf(dialog)" />
-    </section>
+    @if (dialog.OwnFrame)
+    {
+        @* A window that draws its own bar (ADR 0031): nothing around the component. Minimized, it is hidden but
+           kept, as a window in the taskbar would be. *@
+        <section class="dialog-layer dialog-layer-bare @(Dialogs.IsMaximized(dialog.Key) ? "dialog-layer-wide" : null)" role="dialog" aria-label="@dialog.Title"
+                 data-dialog-key="@dialog.Key" data-dialog-minimized="@(Dialogs.IsMinimized(dialog.Key) ? "true" : "false")" hidden="@Dialogs.IsMinimized(dialog.Key)">
+            <DynamicComponent Type="dialog.Component" Parameters="ParametersOf(dialog)" />
+        </section>
+    }
+    else
+    {
+        <section class="dialog-layer @(dialog.Maximized ? "dialog-layer-wide" : null)" role="dialog" aria-label="@dialog.Title" data-dialog-key="@dialog.Key">
+            <header>
+                <h2>@dialog.Title</h2>
+                <button type="button" class="dialog-close" aria-label="Close" @onclick="() => Dialogs.Close(dialog.Key)">×</button>
+            </header>
+            <DynamicComponent Type="dialog.Component" Parameters="ParametersOf(dialog)" />
+        </section>
+    }
 }
 
 @code {

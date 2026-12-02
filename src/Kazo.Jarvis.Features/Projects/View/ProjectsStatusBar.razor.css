@@ -1,0 +1,114 @@
+/* The status bar of the projects view, which is also the title bar of its window (ADR 0031, sections 1 and 2). */
+.psb {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-height: 3.2rem;
+    padding: 0 0.6rem 0 1.5rem;
+    border-bottom: 1px solid var(--jarvis-line);
+    color: var(--jarvis-text-muted);
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    user-select: none;
+    cursor: default;
+}
+
+.psb-logo {
+    color: var(--jarvis-cyan);
+    font-size: 0.85rem;
+    font-weight: 500;
+    letter-spacing: 0.4em;
+}
+
+.psb-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--jarvis-green);
+    font-weight: 500;
+}
+
+.psb-dot {
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+/* The colours of the states are those of the orb (ADR 0011, section 2). */
+.psb-state[data-status-look="Listening"],
+.psb-state[data-status-look="Speaking"] {
+    color: var(--jarvis-cyan);
+}
+
+.psb-state[data-status-look="Thinking"],
+.psb-state[data-status-look="LongTask"] {
+    color: var(--jarvis-violet);
+}
+
+.psb-state[data-status-look="InteractionRequired"] {
+    color: var(--jarvis-amber);
+}
+
+.psb-state[data-status-look="Error"] {
+    color: var(--jarvis-red);
+}
+
+.psb-state[data-status-look="MicrophoneMuted"] {
+    color: var(--jarvis-grey);
+}
+
+.psb-right {
+    display: flex;
+    align-items: center;
+    gap: 1.1rem;
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+.psb-item[data-status-spend-near="true"] {
+    color: var(--jarvis-amber);
+}
+
+.psb-buttons {
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+    margin-left: 0.4rem;
+}
+
+.psb-button {
+    width: 2.4rem;
+    height: 2rem;
+    border: none;
+    border-radius: 3px;
+    background: none;
+    color: var(--jarvis-text-muted);
+    font-size: 0.95rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.psb-button:hover {
+    background: rgba(95, 230, 255, 0.12);
+    color: var(--jarvis-cyan);
+}
+
+.psb-close:hover {
+    background: var(--jarvis-red);
+    color: #fff;
+}
+
+.psb-button:focus-visible {
+    outline: 2px solid var(--jarvis-cyan);
+    outline-offset: -2px;
+}
+
+/* A narrow window keeps the state and the buttons; the figures go first. */
+@media (max-width: 60rem) {
+    .psb-right .psb-item:not([data-status-clock]) {
+        display: none;
+    }
+}

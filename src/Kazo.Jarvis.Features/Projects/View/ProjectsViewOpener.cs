@@ -29,7 +29,7 @@ public sealed class ProjectsViewOpener : IEventHandler<ProjectsViewRequested>
     /// <inheritdoc />
     public ValueTask HandleAsync(ProjectsViewRequested message, CancellationToken cancellationToken)
     {
-        dialogs.Open(new DialogRequest(DialogKey, typeof(ProjectsView), texts["WindowTitle"]) { Maximized = true });
+        dialogs.Open(new DialogRequest(DialogKey, typeof(ProjectsView), texts["WindowTitle"]) { Maximized = true, OwnFrame = true });
         return ValueTask.CompletedTask;
     }
 }

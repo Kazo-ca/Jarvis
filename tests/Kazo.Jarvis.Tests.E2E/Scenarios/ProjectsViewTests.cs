@@ -37,6 +37,49 @@ public sealed class ProjectsViewTests : PageTest
     public Task Restore() => RestoreAsync();
 
     [Test]
+    public async Task The_view_draws_its_own_bar_with_the_status_of_Jarvis_and_the_buttons_of_its_window()
+    {
+        // ADR 0031, sections 1 and 2: no frame of the host around the view; its bar shows the state of the
+        // assistant, the model, the projects, the sessions, the spend and the time, and carries the buttons.
+        await Orb.DblClickAsync();
+        var window = Page.Locator("[data-dialog-key='Projects.View']");
+        var bar = window.Locator("[data-status-bar]");
+        await Expect(window.Locator(".dialog-close")).ToHaveCountAsync(0);
+        await Expect(bar.Locator("[data-status-look]")).ToHaveAttributeAsync("data-status-look", "Idle");
+        await Expect(bar.Locator("[data-status-model]")).Not.ToBeEmptyAsync();
+        await Expect(bar.Locator("[data-status-projects]")).ToBeVisibleAsync();
+        await Expect(bar.Locator("[data-status-spend]")).ToBeVisibleAsync();
+        await Expect(bar.Locator("[data-status-clock]")).Not.ToBeEmptyAsync();
+
+        // The state follows the assistant.
+        await Orb.ClickAsync();
+        await Expect(bar.Locator("[data-status-look]")).ToHaveAttributeAsync("data-status-look", "Listening");
+        await Orb.ClickAsync();
+        await Expect(bar.Locator("[data-status-look]")).ToHaveAttributeAsync("data-status-look", "Idle");
+
+        // Maximize / restore, then minimize: the window stays open, and asking for the view brings it back.
+        var maximize = bar.Locator("[data-window-maximize]");
+        await Expect(maximize).ToHaveAttributeAsync("data-window-maximized", "true");
+        await maximize.ClickAsync();
+        await Expect(maximize).ToHaveAttributeAsync("data-window-maximized", "false");
+        await bar.DblClickAsync(new() { Position = new() { X = 40, Y = 10 } });
+        await Expect(maximize).ToHaveAttributeAsync("data-window-maximized", "true");
+        await bar.Locator("[data-window-minimize]").ClickAsync();
+        await Expect(window).ToHaveAttributeAsync("data-dialog-minimized", "true");
+        await Expect(window).ToBeHiddenAsync();
+        await Orb.DblClickAsync();
+        await Expect(window).ToHaveAttributeAsync("data-dialog-minimized", "false");
+        await Expect(View).ToBeVisibleAsync();
+
+        // The gear opens the settings; the cross closes the view.
+        await bar.Locator("[data-status-settings]").ClickAsync();
+        await Expect(Settings).ToHaveCountAsync(1);
+        await Settings.Locator(".dialog-close").ClickAsync();
+        await bar.Locator("[data-window-close]").ClickAsync();
+        await Expect(window).ToHaveCountAsync(0);
+    }
+
+    [Test]
     public async Task A_double_click_on_the_orb_opens_the_view_and_a_single_click_still_listens()
     {
         await Orb.DblClickAsync();
@@ -538,7 +581,7 @@ public sealed class ProjectsViewTests : PageTest
         var dialogs = Page.Locator(".dialog-layer");
         for (var open = await dialogs.CountAsync(); open > 0; open--)
         {
-            await dialogs.Last.Locator(".dialog-close").ClickAsync();
+            await dialogs.Last.Locator(".dialog-close, [data-window-close]").ClickAsync();
             await Expect(dialogs).ToHaveCountAsync(open - 1);
         }
     }
