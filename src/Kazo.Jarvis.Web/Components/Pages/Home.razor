@@ -127,6 +127,12 @@
     private async Task ToggleAwayAsync()
     {
         Activity.Away = !Activity.Away;
+        if (Activity.Away)
+        {
+            // Leaving the PC also puts the last Jarvis turn started there far in the past.
+            Notices.ForgetPcTurns();
+        }
+
         await Notices.CheckAsync();
     }
 

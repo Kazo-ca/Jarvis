@@ -97,6 +97,18 @@ public sealed partial class PhoneNoticeDesk : IEventHandler<TurnStarted>, IEvent
     }
 
     /// <summary>
+    /// Forgets the turns started at the PC, as if the last one were long ago. For a host that simulates the user leaving
+    /// the PC (the Web test host), whose clock cannot be moved.
+    /// </summary>
+    public void ForgetPcTurns()
+    {
+        lock (gate)
+        {
+            lastPcTurn = DateTimeOffset.MinValue;
+        }
+    }
+
+    /// <summary>
     /// A text typed on a phone is about to start a turn: that turn is the phone's, not activity at the PC (ADR 0030,
     /// section 3).
     /// </summary>
