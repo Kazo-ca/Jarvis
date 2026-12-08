@@ -28,4 +28,9 @@
   <data name="AddressPlaceholder" xml:space="preserve"><value>Address of the PC on the VPN, such as pc.tailnet.ts.net</value></data>
   <data name="AddressAdd" xml:space="preserve"><value>Add</value></data>
   <data name="AddressNotAnAddress" xml:space="preserve"><value>This is not an address.</value></data>
+  <data name="Calls" xml:space="preserve"><value>Calls from Jarvis</value></data>
+  <data name="Calls_On" xml:space="preserve"><value>On: Jarvis can ring this phone in full screen, even locked.</value></data>
+  <data name="Calls_PermissionDenied" xml:space="preserve"><value>Full screen refused by Android: a call from Jarvis shows at the top of the screen without opening the call screen. Allow it in the settings of Android, under Apps, Jarvis, "Full screen notifications".</value></data>
+  <data name="Calls_NotSupported" xml:space="preserve"><value>This screen does not ring: a call from Jarvis shows here, while it is open.</value></data>
+  <data name="Calls_NoDevice" xml:space="preserve"><value>This phone allows no app calls (Android 8 or later needed): a call from Jarvis shows as a notification.</value></data>
 </root>

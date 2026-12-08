@@ -3,6 +3,7 @@
 @inject IPhoneSettings Settings
 @inject PhoneJournalDoor JournalDoor
 @inject IPhoneNotifications Notifications
+@inject IIncomingCall IncomingCall
 @inject IPairedPcStore PairedPc
 @inject Kazo.Jarvis.Mobile.UI.Mobile.Link.IPcLink Link
 @inject IStringLocalizer<PhoneSettings> T
@@ -48,6 +49,15 @@
         <legend>@T["Notifications"]</legend>
         <p class="phone-settings-label">
             @(notifications is null ? "" : notifications.IsAvailable ? T["Notifications_On"] : T["Notifications_" + notifications.Reason])
+        </p>
+    </fieldset>
+
+    @* ADR 0032, section 2: whether Jarvis can ring this phone in full screen, even locked; without it the call shows at
+       the top of the screen, or in the open app only. *@
+    <fieldset class="phone-settings-section" data-phone-calls="@(calls?.IsAvailable == true ? "on" : calls?.Reason ?? "")">
+        <legend>@T["Calls"]</legend>
+        <p class="phone-settings-label">
+            @(calls is null ? "" : calls.IsAvailable ? T["Calls_On"] : T["Calls_" + calls.Reason])
         </p>
     </fieldset>
 
@@ -97,6 +107,7 @@
     private PhoneAudioSettings audio = PhoneAudioSettings.Default;
     private bool saved;
     private NativeAvailability? notifications;
+    private NativeAvailability? calls;
     private PairedPc? pc;
     private string newAddress = string.Empty;
     private bool addressProblem;
@@ -110,6 +121,7 @@
     {
         audio = await Settings.ReadAudioAsync();
         notifications = await Notifications.CheckAsync();
+        calls = await IncomingCall.CheckAsync();
         pc = await PairedPc.ReadAsync();
         Link.Changed += OnLinkChanged;
     }

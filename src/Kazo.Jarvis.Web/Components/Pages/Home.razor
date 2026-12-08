@@ -29,6 +29,7 @@
 @inject ConfigurationFaultReporter ConfigurationCheck
 @inject SimulatedUserActivity Activity
 @inject Kazo.Jarvis.Features.Mobile.Link.PhoneNoticeDesk Notices
+@inject Kazo.Jarvis.Features.Mobile.Calls.PhoneRingDesk Rings
 
 @* Page of the Web host: the orb fed by the state machine (stage1/6-orb), simulated hotkey and dialogs
    (stage1/4-hosts), simulated releases and updater (stage1/16-updates), simulated microphones and outputs
@@ -83,6 +84,7 @@
         <button type="button" id="hand-session-end" @onclick="HandSession.EndAsync">Make it end for good</button>
         <button type="button" id="hand-session-subtask" @onclick="HandSession.SubTaskAsync">Make it start a sub-agent</button>
         <button type="button" id="simulate-pc-away" data-away="@(Activity.Away ? "true" : "false")" @onclick="ToggleAwayAsync">@(Activity.Away ? "Come back to the PC" : "Leave the PC (no activity)")</button>
+        <button type="button" id="simulate-ring-now" data-due="@(Rings.Due is null ? "false" : "true")" @onclick="RingNowAsync">Ring the phone now (call due)</button>
         <button type="button" id="orb-next-corner" @onclick="FanSurface.NextCorner">Move the orb to the next corner</button>
         <a id="open-orb-demo" href="orb">Orb demonstration</a>
         <output id="fault" data-cause="@(State.Current.Fault?.Cause.ToString() ?? "")" data-origin="@(State.Current.Fault?.Origin?.ToString() ?? "")">@(State.Current.Fault is { } fault ? $"{fault.Cause} ({fault.Origin})" : "No fault")</output>
@@ -134,6 +136,13 @@
         }
 
         await Notices.CheckAsync();
+    }
+
+    // ADR 0032, section 1: the ten minutes after the notification, passed at once.
+    private async Task RingNowAsync()
+    {
+        Rings.CallNow();
+        await Rings.CheckAsync();
     }
 
     protected override void OnInitialized()

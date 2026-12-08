@@ -16,6 +16,14 @@ internal static class NoticeTexts
 
     public static string AnnouncementsChannel => French ? "Annonces" : "Announcements";
 
+    public static string CallsChannel => French ? "Appels de Jarvis" : "Calls from Jarvis";
+
+    public static string Calling => French ? "Jarvis vous appelle" : "Jarvis is calling";
+
+    public static string Accept => French ? "Accepter" : "Accept";
+
+    public static string Decline => French ? "Refuser" : "Decline";
+
     public static string Approve => French ? "Approuver" : "Approve";
 
     public static string Refuse => French ? "Refuser" : "Refuse";

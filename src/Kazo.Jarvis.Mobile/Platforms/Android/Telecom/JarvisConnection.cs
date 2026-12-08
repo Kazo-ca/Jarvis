@@ -14,10 +14,15 @@ public sealed partial class JarvisConnection : Connection
 
     /// <summary>Creates the connection.</summary>
     /// <param name="logger">Where its events are written, for the tests on a real phone.</param>
-    public JarvisConnection(ILogger logger)
+    /// <param name="ring">For a call of Jarvis to the phone (ADR 0032), its identity; otherwise <see langword="null"/>.</param>
+    public JarvisConnection(ILogger logger, Guid? ring = null)
     {
         this.logger = logger;
+        Ring = ring;
     }
+
+    /// <summary>The identity of the call of Jarvis to the phone, for an incoming call.</summary>
+    public Guid? Ring { get; }
 
     /// <summary>Hung up outside the app: the car, a headset, Android (another call).</summary>
     public event Action? EndedOutside;
@@ -39,6 +44,47 @@ public sealed partial class JarvisConnection : Connection
         LogHungUpByApp(logger);
         SetDisconnected(new DisconnectCause(Causes.Local));
         Destroy();
+    }
+
+    /// <summary>Ends the call for <paramref name="cause"/> (a ringing call declined or taken elsewhere).</summary>
+    /// <param name="cause">Why, for Android.</param>
+    public void End(Causes cause)
+    {
+        if (Interlocked.Exchange(ref ended, 1) == 1)
+        {
+            return;
+        }
+
+        LogEnded(logger, cause);
+        SetDisconnected(new DisconnectCause(cause));
+        Destroy();
+    }
+
+    /// <inheritdoc />
+    public override void OnShowIncomingCallUi()
+    {
+        // A self-managed call shows its own ringing screen (ADR 0032, section 10): the full-screen notification.
+        LogShowRinging(logger);
+        JarvisCalls.ShowIncoming(Microsoft.Maui.ApplicationModel.Platform.AppContext);
+    }
+
+    /// <inheritdoc />
+    public override void OnAnswer()
+    {
+        // Accepted from the car or a headset: the PC still decides whether this phone takes the call.
+        if (Ring is { } ring)
+        {
+            JarvisCalls.Deliver(ring, accept: true);
+        }
+    }
+
+    /// <inheritdoc />
+    public override void OnReject()
+    {
+        if (Ring is { } ring)
+        {
+            JarvisCalls.Deliver(ring, accept: false);
+        }
     }
 
     /// <inheritdoc />
@@ -90,6 +136,12 @@ public sealed partial class JarvisConnection : Connection
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Telecom: the app hangs up the call of Jarvis.")]
     private static partial void LogHungUpByApp(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Telecom: the call of Jarvis ends ({Cause}).")]
+    private static partial void LogEnded(ILogger logger, Causes cause);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Telecom: Android asks for the ringing screen.")]
+    private static partial void LogShowRinging(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Telecom: hung up outside the app (car, headset or Android).")]
     private static partial void LogDisconnectAsked(ILogger logger);
