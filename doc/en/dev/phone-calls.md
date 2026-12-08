@@ -83,6 +83,33 @@ Unit tests (`PhoneServerTests`: the native ringing of the phone and the others s
 E2E (`MobileTests`: decline and accept). The Android code is only compiled by CI; **it never ran on a phone**: to check
 at the acceptance (work item 7), locked screen, car and headset included.
 
+## Work item 4: Jarvis states the request (`stage5/4-call-exposes-request`)
+
+| Piece | Role |
+| --- | --- |
+| `CallDesk` (`Conversation/Dialogue`) | Listens to `CallAnswered`; when the phone that just took the call opens the call mode (within a minute), the first sentence is the open request; otherwise "Oui, Monsieur ?" / "Yes, sir?", without the model |
+| `AnnouncementSubmitted.Device` (kernel) | The first sentence is an announcement turn said on the calling phone, not on the PC |
+| `CallListener` | After the first sentence of a call, Jarvis listens to the phone, as after an answer |
+
+The sentence of the request: "Sir, the session "X" needs your approval: <summary>. Please answer on the phone, with
+Approve or Refuse." The requests of `IOpenConfirmations` are all "Sensitive" or "Critical": during a call they are
+never approved by voice (ADR 0032, section 6), hence the answer on the phone (the request card of the home page,
+channel `phone-app`). Unlocking comes with work item 5.
+
+The orb of the PC already looks "interaction required" while the phone rings: the open request gives it that look
+(`InteractionOpened`, ADR 0023) from start to end, ringing included. The call in progress shows on both orbs through
+`CallStateChanged` (stage 4).
+
+### Provisional choices of work item 4
+
+- The greeting and the request are said at rest only; if Jarvis is already speaking, the call listens at once, without
+  a sentence.
+- Only the call started from the phone greets; the "Call" button of the PC does not change.
+- The first sentence is not written in the conversation.
+- The project of the request is not said: the confirmation request does not carry it (only the session).
+
 ### Not done yet
 
-Jarvis does not state the request on an accepted call yet (work item 4).
+- A request due during a call already in progress is not stated at the next rest: the phone does not ring (work item
+  2) and the request card stays on the phone.
+- Approving during the call by unlocking the phone (work item 5).

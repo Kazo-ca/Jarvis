@@ -65,7 +65,14 @@ public sealed record TextSubmitted(string Text) : AssistantInput
 /// it waits for the rest and submits it again.
 /// </summary>
 /// <param name="Text">The text to say.</param>
-public sealed record AnnouncementSubmitted(string Text) : AssistantInput;
+public sealed record AnnouncementSubmitted(string Text) : AssistantInput
+{
+    /// <summary>
+    /// The paired phone that says it (ADR 0032, section 8: the first sentence of a call from a phone), or
+    /// <see langword="null"/> for the PC.
+    /// </summary>
+    public string? Device { get; init; }
+}
 
 /// <summary>
 /// A recording made on a paired phone and sent with "Send" (ADR 0029, section 1): at rest, a new spoken turn that

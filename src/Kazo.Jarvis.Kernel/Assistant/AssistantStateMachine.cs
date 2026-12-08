@@ -118,7 +118,7 @@ public static class AssistantStateMachine
 
         // ADR 0024, section 1: an announcement never interrupts; its publisher submits it again at rest.
         return state.Phase == AssistantPhase.Idle
-            ? StartTurn(state, TurnInput.Announcement, announcement.Text)
+            ? StartTurn(state, TurnInput.Announcement, announcement.Text, device: announcement.Device)
             : Ignored(state, $"an announcement is only accepted when idle, not while {state.Phase}");
     }
 
