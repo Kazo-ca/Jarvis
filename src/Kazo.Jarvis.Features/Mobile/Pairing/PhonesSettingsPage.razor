@@ -49,6 +49,33 @@
         }
     </SettingsField>
 
+    @* ADR 0032, sections 1 and 5: when Jarvis rings the phones for a request still open after its notification. *@
+    <SettingsField Label="@T["CallsLabel"]" Hint="@T["CallsHint"]">
+        <label class="phones-check">
+            <input type="checkbox" data-phones-calls checked="@calls.Enabled" @onchange="ChangeCallsEnabledAsync" />
+            @T["CallsEnabled"]
+        </label>
+        <label class="phones-line">
+            @T["CallsDelay"]
+            <input type="number" class="phones-number" data-phones-calls-delay min="1" max="@PhoneCallOptions.MaxDelayMinutes" step="1" disabled="@(!calls.Enabled)"
+                   value="@calls.DelayMinutes.ToString(CultureInfo.InvariantCulture)" @onchange="e => ChangeCallsAsync(e, (options, value) => options with { DelayMinutes = value })" />
+        </label>
+        <label class="phones-line">
+            @T["CallsRetries"]
+            <input type="number" class="phones-number" data-phones-calls-retries min="0" max="@PhoneCallOptions.MaxRetries" step="1" disabled="@(!calls.Enabled)"
+                   value="@calls.Retries.ToString(CultureInfo.InvariantCulture)" @onchange="e => ChangeCallsAsync(e, (options, value) => options with { Retries = value })" />
+        </label>
+        <label class="phones-line">
+            @T["CallsRetryDelay"]
+            <input type="number" class="phones-number" data-phones-calls-retry-delay min="1" max="@PhoneCallOptions.MaxRetryDelayMinutes" step="1" disabled="@(!calls.Enabled || calls.Retries == 0)"
+                   value="@calls.RetryDelayMinutes.ToString(CultureInfo.InvariantCulture)" @onchange="e => ChangeCallsAsync(e, (options, value) => options with { RetryDelayMinutes = value })" />
+        </label>
+        @if (callsProblem is not null)
+        {
+            <p class="phones-problem" role="alert" data-phones-calls-problem>@callsProblem</p>
+        }
+    </SettingsField>
+
     <SettingsField Label="@T["PairLabel"]" Hint="@T["PairHint"]">
         <div class="phones-block" data-phones-pairing>
             @if (Pairing.Current is { } invitation && server.Listening)
@@ -96,6 +123,8 @@
     private PhoneServerOptions options = new();
     private PhoneNoticeOptions notices = new();
     private string? noticeProblem;
+    private PhoneCallOptions calls = new();
+    private string? callsProblem;
     private IPhoneServer? phoneServer;
     private PhoneServerStatus server = PhoneServerStatus.Closed(PhoneServerOptions.DefaultPort);
     private string? problem;
@@ -110,6 +139,7 @@
     {
         options = Settings.Read(PhoneServerOptions.Section);
         notices = Settings.Read(PhoneNoticeOptions.Section);
+        calls = Settings.Read(PhoneCallOptions.Section);
 
         // A host without a phone server still shows the page: it says so.
         phoneServer = Services.GetService(typeof(IPhoneServer)) as IPhoneServer;
@@ -191,6 +221,31 @@
             _ => string.Join(" ", written.Problems),
         };
         notices = Settings.Read(PhoneNoticeOptions.Section);
+    }
+
+    private Task ChangeCallsEnabledAsync(ChangeEventArgs e) => WriteCallsAsync(calls with { Enabled = e.Value is true });
+
+    private Task ChangeCallsAsync(ChangeEventArgs e, Func<PhoneCallOptions, int, PhoneCallOptions> change)
+    {
+        if (!int.TryParse(e.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+        {
+            callsProblem = T["NoticeNotANumber"];
+            return Task.CompletedTask;
+        }
+
+        return WriteCallsAsync(change(calls, value));
+    }
+
+    private async Task WriteCallsAsync(PhoneCallOptions changed)
+    {
+        var written = await Settings.WriteAsync(PhoneCallOptions.Section, changed);
+        callsProblem = written.Outcome switch
+        {
+            SettingsWriteOutcome.Saved => null,
+            SettingsWriteOutcome.ReadOnly => T["SaveFailed"],
+            _ => string.Join(" ", written.Problems),
+        };
+        calls = Settings.Read(PhoneCallOptions.Section);
     }
 
     private void StartPairing() => Pairing.Start();

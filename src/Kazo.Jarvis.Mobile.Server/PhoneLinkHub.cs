@@ -1,3 +1,4 @@
+using Kazo.Jarvis.Features.Mobile.Calls;
 using Kazo.Jarvis.Features.Mobile.Link;
 using Kazo.Jarvis.Kernel.PhoneLink;
 using Microsoft.AspNetCore.Http;
@@ -23,6 +24,7 @@ public sealed partial class PhoneLinkHub : Hub
     private readonly ILogger logger;
     private readonly PhoneNoticeDesk notices;
     private readonly IPhoneServer? server;
+    private readonly PhoneRingDesk? rings;
 
     /// <summary>Creates the hub for one call.</summary>
     /// <param name="desk">The PC side of the link.</param>
@@ -33,8 +35,10 @@ public sealed partial class PhoneLinkHub : Hub
     /// <param name="notices">The notifications of the phones, which take their answers (ADR 0030).</param>
     /// <param name="logger">Logs who connects, what is asked and what the phone itself reports; never a token.</param>
     /// <param name="server">The phone server, whose addresses the phone learns (US4.11); none in a test.</param>
-    public PhoneLinkHub(PhoneLinkDesk desk, IPairedPhones phones, PhoneVoiceDesk voice, PhoneConnections connections, PhoneVoiceChannel channel, PhoneNoticeDesk notices, ILogger<PhoneLinkHub>? logger = null, IPhoneServer? server = null)
+    /// <param name="rings">The calls from Jarvis, which take "Accept" and "Decline" (ADR 0032); none in a host without them.</param>
+    public PhoneLinkHub(PhoneLinkDesk desk, IPairedPhones phones, PhoneVoiceDesk voice, PhoneConnections connections, PhoneVoiceChannel channel, PhoneNoticeDesk notices, ILogger<PhoneLinkHub>? logger = null, IPhoneServer? server = null, PhoneRingDesk? rings = null)
     {
+        this.rings = rings;
         this.server = server;
         this.notices = notices;
         this.logger = logger ?? NullLogger<PhoneLinkHub>.Instance;
@@ -179,6 +183,30 @@ public sealed partial class PhoneLinkHub : Hub
         var phone = (PhoneIdentity)Context.Items[nameof(IPairedPhones)]!;
         var taken = notices.Answer(id, approved, phone.Name, inApp);
         LogAsked(Phone, PhoneLinkContract.AnswerConfirmation, $"{(approved ? "approve" : "refuse")} {id} {(inApp ? "in the app" : "from the notification")}: {(taken ? "taken" : "no longer open")}");
+        return taken;
+    }
+
+    /// <summary>"Accept" on a phone that rings (ADR 0032, section 2): the first phone takes the call.</summary>
+    /// <param name="ring">The call shown on the phone.</param>
+    /// <returns>Whether this phone took it; <see langword="false"/> when another one did, or it is over.</returns>
+    [HubMethodName(PhoneLinkContract.AnswerCall)]
+    public async Task<bool> AnswerCall(Guid ring)
+    {
+        var phone = Phone;
+        var taken = rings is not null && await rings.AnswerAsync(ring, phone).ConfigureAwait(false);
+        LogAsked(phone, PhoneLinkContract.AnswerCall, $"{ring}: {(taken ? "taken" : "no longer ringing")}");
+        return taken;
+    }
+
+    /// <summary>"Decline" on a phone that rings (ADR 0032, section 2): every phone stops, no retry.</summary>
+    /// <param name="ring">The call shown on the phone.</param>
+    /// <returns>Whether it was still ringing.</returns>
+    [HubMethodName(PhoneLinkContract.DeclineCall)]
+    public async Task<bool> DeclineCall(Guid ring)
+    {
+        var phone = Phone;
+        var taken = rings is not null && await rings.DeclineAsync(ring, phone).ConfigureAwait(false);
+        LogAsked(phone, PhoneLinkContract.DeclineCall, $"{ring}: {(taken ? "declined" : "no longer ringing")}");
         return taken;
     }
 

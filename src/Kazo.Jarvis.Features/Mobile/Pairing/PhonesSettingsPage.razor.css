@@ -91,3 +91,11 @@
     opacity: 0.5;
     cursor: default;
 }
+
+.phones-line {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+}

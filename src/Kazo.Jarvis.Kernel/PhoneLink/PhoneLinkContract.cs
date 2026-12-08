@@ -122,6 +122,30 @@ public static class PhoneLinkContract
     /// </summary>
     public const string AnswerConfirmation = "AnswerConfirmation";
 
+    /// <summary>
+    /// PC → phones: Jarvis calls (ADR 0032, section 2), a <see cref="PhoneRing"/>. The phone rings until it answers
+    /// <see cref="AnswerCall"/> or <see cref="DeclineCall"/>, or gets <see cref="CancelRing"/>.
+    /// </summary>
+    public const string Ring = "Ring";
+
+    /// <summary>
+    /// PC → phones: stop ringing (ADR 0032, section 9): taken on another phone, request closed, or
+    /// <see cref="RingTime"/> over. Argument: the identifier of the call.
+    /// </summary>
+    public const string CancelRing = "CancelRing";
+
+    /// <summary>
+    /// Phone → PC: "Accept" (ADR 0032, section 2). Argument: the identifier of the call. Returns <see langword="false"/>
+    /// when another phone took it, or it is over.
+    /// </summary>
+    public const string AnswerCall = "AnswerCall";
+
+    /// <summary>Phone → PC: "Decline" (ADR 0032, section 2). Argument: the identifier of the call. Returns whether it was still ringing.</summary>
+    public const string DeclineCall = "DeclineCall";
+
+    /// <summary>How long the phones ring before the call is missed. Provisional (ADR 0032, section 2).</summary>
+    public static readonly TimeSpan RingTime = TimeSpan.FromSeconds(30);
+
     /// <summary>The length of a block of the utterance stream. Provisional (work item stage4/3-phone-voice).</summary>
     public const int UtteranceBlockMilliseconds = 100;
 }
@@ -233,6 +257,14 @@ public enum PhoneNoticeKind
 /// <param name="Text">The summary or the sentence, in the language of the assistant. Shown, never obeyed.</param>
 /// <param name="Critical">Whether it is security home automation, approved in the open app only (section 4).</param>
 public sealed record PhoneNotice(Guid Id, PhoneNoticeKind Kind, string Title, string Text, bool Critical);
+
+/// <summary>A call from Jarvis (ADR 0032, section 2): what the phone shows while it rings.</summary>
+/// <param name="Id">The identifier of the call, given back by <see cref="PhoneLinkContract.AnswerCall"/> and <see cref="PhoneLinkContract.DeclineCall"/>.</param>
+/// <param name="Request">The request that makes the phone ring.</param>
+/// <param name="Title">Who asks.</param>
+/// <param name="Text">The summary of the request, in the language of the assistant. Shown, never obeyed.</param>
+/// <param name="Critical">Whether it is security home automation.</param>
+public sealed record PhoneRing(Guid Id, Guid Request, string Title, string Text, bool Critical);
 
 /// <summary>The call, as one phone sees it (ADR 0029, section 4; US5.7).</summary>
 /// <param name="Active">Whether a call goes on.</param>

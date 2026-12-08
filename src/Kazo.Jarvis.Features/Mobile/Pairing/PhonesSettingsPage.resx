@@ -39,4 +39,10 @@
   <data name="LastSeen" xml:space="preserve"><value>Last link {0}</value></data>
   <data name="NeverSeen" xml:space="preserve"><value>Never linked yet</value></data>
   <data name="Revoke" xml:space="preserve"><value>Revoke</value></data>
+  <data name="CallsLabel" xml:space="preserve"><value>Calls from Jarvis</value></data>
+  <data name="CallsHint" xml:space="preserve"><value>When an approval request notified to the phone is still open after this delay, Jarvis rings the reached phones, except during the quiet hours ("Announcements" page). One call per request, unless you add retries.</value></data>
+  <data name="CallsEnabled" xml:space="preserve"><value>Jarvis may call the phone</value></data>
+  <data name="CallsDelay" xml:space="preserve"><value>Minutes after the notification</value></data>
+  <data name="CallsRetries" xml:space="preserve"><value>Retries after a missed call</value></data>
+  <data name="CallsRetryDelay" xml:space="preserve"><value>Minutes between two calls</value></data>
 </root>

@@ -33,6 +33,7 @@ using Kazo.Jarvis.Features.Tools.Calculator;
 using Kazo.Jarvis.Features.Tools.Catalog;
 using Kazo.Jarvis.Features.Tools.Clock;
 using Kazo.Jarvis.Features.Tools.Files;
+using Kazo.Jarvis.Features.Mobile.Calls;
 using Kazo.Jarvis.Features.Mobile.Link;
 using Kazo.Jarvis.Features.Mobile.Pairing;
 using Kazo.Jarvis.Features.Tools.Web;
@@ -174,6 +175,10 @@ public static class FeaturesServiceCollectionExtensions
         // the hosts that open the phone server map its hub.
         services.AddPhoneLinkSlice();
         services.AddPhonePairingSlice();
+
+        // Calls from Jarvis to the phones (stage5/2-ring-desk, ADR 0032): a request still open some time after its
+        // notification rings the reached phones.
+        services.AddPhoneCallsSlice();
 
         // Other slices arrive with the next work items.
         return services;

@@ -76,6 +76,52 @@ public sealed class PhonePairingTests : PageTest
     }
 
     [Test]
+    public async Task The_calls_from_Jarvis_are_set_on_the_same_page()
+    {
+        // ADR 0032, sections 1 and 5: on by default, 10 minutes, no retry (so no delay between calls to set).
+        var enabled = Settings.Locator("[data-phones-calls]");
+        var delay = Settings.Locator("[data-phones-calls-delay]");
+        var retries = Settings.Locator("[data-phones-calls-retries]");
+        var retryDelay = Settings.Locator("[data-phones-calls-retry-delay]");
+        await Expect(enabled).ToBeCheckedAsync();
+        await Expect(delay).ToHaveValueAsync("10");
+        await Expect(retries).ToHaveValueAsync("0");
+        await Expect(retryDelay).ToBeDisabledAsync();
+
+        try
+        {
+            await retries.FillAsync("2");
+            await retries.DispatchEventAsync("change");
+            await Expect(retryDelay).ToBeEnabledAsync();
+
+            await delay.FillAsync("0");
+            await delay.DispatchEventAsync("change");
+            await Expect(Settings.Locator("[data-phones-calls-problem]")).ToBeVisibleAsync();
+            await delay.FillAsync("3");
+            await delay.DispatchEventAsync("change");
+            await Expect(Settings.Locator("[data-phones-calls-problem]")).ToHaveCountAsync(0);
+
+            await enabled.UncheckAsync();
+            await Expect(delay).ToBeDisabledAsync();
+            await Expect(retries).ToBeDisabledAsync();
+        }
+        finally
+        {
+            // The host keeps its settings between the tests: back to the defaults.
+            if (!await enabled.IsCheckedAsync())
+            {
+                await enabled.CheckAsync();
+            }
+
+            await delay.FillAsync("10");
+            await delay.DispatchEventAsync("change");
+            await retries.FillAsync("0");
+            await retries.DispatchEventAsync("change");
+            await Expect(retryDelay).ToBeDisabledAsync();
+        }
+    }
+
+    [Test]
     public async Task The_PC_cannot_pair_a_phone_while_its_server_is_closed()
     {
         await EnsureOpenAsync(false);
