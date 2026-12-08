@@ -5,7 +5,7 @@ namespace Kazo.Jarvis.Mobile.Voice;
 
 /// <summary>
 /// The self-managed call service of Jarvis (ADR 0029, section 4): Android asks it for the connection of a call placed
-/// by <see cref="JarvisCalls"/>. The call is then known to Android like a phone call: the car (Android Auto), a
+/// by <see cref="JarvisCalls"/>, or for a call of Jarvis to the phone (ADR 0032). The call is then known to Android like a phone call: the car (Android Auto), a
 /// Bluetooth headset and the other communication devices see it, route its sound and can hang it up.
 /// </summary>
 [Service(
@@ -34,6 +34,32 @@ public sealed class JarvisConnectionService : ConnectionService
         connection.SetActive();
         JarvisCalls.Created(connection);
         return connection;
+    }
+
+    /// <inheritdoc />
+    public override Connection? OnCreateIncomingConnection(PhoneAccountHandle? connectionManagerPhoneAccount, ConnectionRequest? request)
+    {
+        // A call of Jarvis to the phone (ADR 0032, section 2): it rings until the PC gives it to this phone or stops it.
+        var ring = Guid.TryParse(request?.Extras?.GetString(JarvisCalls.RingExtra), out var id) ? id : (Guid?)null;
+        var connection = new JarvisConnection(JarvisCalls.Logger, ring ?? JarvisCalls.Ringing?.Id);
+        connection.ConnectionProperties = ConnectionProperties.SelfManaged;
+        connection.ConnectionCapabilities = ConnectionCapability.Mute;
+        connection.AudioModeIsVoip = true;
+        if (request?.Address is { } address)
+        {
+            connection.SetAddress(address, Android.Telecom.Presentation.Allowed);
+        }
+
+        connection.SetCallerDisplayName("Jarvis", Android.Telecom.Presentation.Allowed);
+        connection.SetRinging();
+        JarvisCalls.IncomingCreated(connection);
+        return connection;
+    }
+
+    /// <inheritdoc />
+    public override void OnCreateIncomingConnectionFailed(PhoneAccountHandle? connectionManagerPhoneAccount, ConnectionRequest? request)
+    {
+        JarvisCalls.IncomingRefused(this);
     }
 
     /// <inheritdoc />

@@ -42,6 +42,9 @@ public interface IPcLink
     /// <summary>The approval request waiting on the PC (ADR 0030, section 5), or <see langword="null"/>.</summary>
     PhoneNotice? OpenRequest { get; }
 
+    /// <summary>The call from Jarvis ringing on this phone (ADR 0032, section 2), or <see langword="null"/>.</summary>
+    PhoneRing? IncomingCall { get; }
+
     /// <summary>
     /// Starts reaching the paired PC, and keeps trying until it is reached. Calling it again does nothing. A PC paired
     /// or forgotten later is followed without a new call.
@@ -89,6 +92,16 @@ public interface IPcLink
     /// <param name="cancellationToken">Cancels the sending.</param>
     /// <returns>Whether the PC took it; <see langword="false"/> when the request is closed or the PC not reached.</returns>
     Task<bool> AnswerConfirmationAsync(Guid id, bool approved, bool inApp, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// "Accept" or "Decline" for the call ringing (ADR 0032, section 2). Accepted and taken by the PC, the call mode of
+    /// ADR 0029 starts on this phone.
+    /// </summary>
+    /// <param name="ring">The call shown.</param>
+    /// <param name="accept">Accept or decline.</param>
+    /// <param name="cancellationToken">Cancels the sending.</param>
+    /// <returns>Whether the PC took it; <see langword="false"/> when another phone took the call, it is over, or the PC is not reached.</returns>
+    Task<bool> AnswerIncomingCallAsync(Guid ring, bool accept, CancellationToken cancellationToken = default);
 }
 
 /// <summary>The state of the link to the PC.</summary>

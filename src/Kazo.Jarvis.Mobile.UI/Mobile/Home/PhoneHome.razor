@@ -77,6 +77,26 @@ else
         </section>
     }
 
+    @if (Link.IncomingCall is { } ring)
+    {
+        @* Jarvis calls (ADR 0032, section 2): the card the browser shows instead of Android's ringing screen, and the one
+           the app shows when it is opened while the phone rings. Accepting starts the call mode on this phone. *@
+        <section class="phone-incoming-card" role="alertdialog" aria-labelledby="phone-incoming-title" data-phone-incoming="@ring.Id"
+                 data-critical="@(ring.Critical ? "true" : "false")">
+            <p class="phone-incoming-kind" id="phone-incoming-title">@T["IncomingKind"]</p>
+            <p class="phone-request-title" data-phone-incoming-title>@ring.Title</p>
+            <p class="phone-request-text" data-phone-incoming-text>@ring.Text</p>
+            <div class="phone-request-actions">
+                <button type="button" class="phone-incoming-decline" data-phone-incoming-decline disabled="@answeringCall" @onclick="() => AnswerCallAsync(ring.Id, false)">@T["IncomingDecline"]</button>
+                <button type="button" class="phone-incoming-accept" data-phone-incoming-accept disabled="@answeringCall" @onclick="() => AnswerCallAsync(ring.Id, true)">@T["IncomingAccept"]</button>
+            </div>
+        </section>
+    }
+    else if (callNotTaken)
+    {
+        <p class="phone-refused" role="status" data-phone-incoming-not-taken>@T["IncomingNotTaken"]</p>
+    }
+
     @if (Link.OpenRequest is { } request)
     {
         @* The request waiting on the PC (ADR 0030, section 4): approving here, in the open app, is a strong channel, so
@@ -176,6 +196,8 @@ else
     private bool outputsUnavailable;
     private bool answering;
     private bool answerRefused;
+    private bool answeringCall;
+    private bool callNotTaken;
 
     private bool CanSend => Link.Status == PcLinkStatus.Connected && !string.IsNullOrWhiteSpace(draft) && sent is null;
 
@@ -331,6 +353,14 @@ else
         answering = true;
         answerRefused = !await Link.AnswerConfirmationAsync(id, approved, inApp: true);
         answering = false;
+    }
+
+    private async Task AnswerCallAsync(Guid ring, bool accept)
+    {
+        answeringCall = true;
+        var taken = await Link.AnswerIncomingCallAsync(ring, accept);
+        callNotTaken = accept && !taken;
+        answeringCall = false;
     }
 
     private async Task ForgetAsync() => await PairedPc.ForgetAsync();

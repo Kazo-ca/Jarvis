@@ -38,6 +38,7 @@ builder.Services.AddScoped<IPhoneSpeaker>(provider => UsesBrowser(provider)
 builder.Services.AddScoped<IPhoneCallAudio>(provider => UsesBrowser(provider) ? new BrowserCallAudio() : new SimulatedPhoneCallAudio());
 // The phone's notifications (ADR 0030, section 6): simulated, shown as test hooks by /mobile.
 builder.Services.AddScoped<IPhoneNotifications>(provider => UsesBrowser(provider) ? new BrowserNotifications() : new SimulatedPhoneNotifications());
+builder.Services.AddScoped<IIncomingCall>(provider => UsesBrowser(provider) ? new BrowserIncomingCall() : new SimulatedIncomingCall());
 builder.Services.AddJarvisMobileUi();
 
 // The journal of the phone (its screen, and its lines sent to the PC): this host also runs the PC, so only what the

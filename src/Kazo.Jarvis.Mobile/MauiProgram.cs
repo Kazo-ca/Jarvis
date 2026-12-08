@@ -56,6 +56,9 @@ public static class MauiProgram
         // ADR 0030: the notifications, and the link as a singleton that belongs to the kept service, not to the screen:
         // the screen attaches to it and leaves it open.
         builder.Services.AddSingleton<IPhoneNotifications, AndroidPhoneNotifications>();
+
+        // ADR 0032: Jarvis calls the phone; the kept link rings it even when the screen is closed.
+        builder.Services.AddSingleton<IIncomingCall, AndroidIncomingCall>();
         builder.Services.AddSingleton<SignalRPcLink>();
         builder.Services.AddSingleton<IPcLink>(provider => provider.GetRequiredService<SignalRPcLink>());
         builder.Services.AddJarvisMobileUi();

@@ -33,6 +33,7 @@ public static class MobileUiServiceCollectionExtensions
         services.TryAddScoped<IPhoneCallAudio, BrowserCallAudio>();
         services.TryAddScoped<IPhoneSettings, MemoryPhoneSettings>();
         services.TryAddScoped<IPhoneNotifications, BrowserNotifications>();
+        services.TryAddScoped<IIncomingCall, BrowserIncomingCall>();
         services.TryAddScoped<SignalRPcLink>();
         services.TryAddScoped<IPcLink>(provider => provider.GetRequiredService<SignalRPcLink>());
         services.TryAddScoped<PcPairingClient>();
