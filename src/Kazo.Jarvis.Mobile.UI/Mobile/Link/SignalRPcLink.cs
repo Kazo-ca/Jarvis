@@ -674,18 +674,33 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
 
     // The PC says its addresses now (US4.11): the ones the phone does not know are kept, so a VPN started after the
     // pairing is tried when the local network is gone.
+    // The pairing is read again from the store under the turn, not taken from the link's own copy: the snapshot arrives
+    // after the link says "connected", and a pairing forgotten (or replaced) in between must not be saved back.
     private async Task LearnAddressesAsync(Attempt attempt, IReadOnlyList<Uri>? said)
     {
-        if (said is null || said.Count == 0 || paired is not { } pc || pc.Token != attempt.Pc.Token)
+        if (said is null || said.Count == 0)
         {
             return;
         }
 
-        var more = pc.With(said);
-        if (!ReferenceEquals(more, pc))
+        await turn.WaitAsync(stopping.Token).ConfigureAwait(false);
+        try
         {
-            LogLearned(string.Join(", ", said.Where(address => !pc.Addresses.Contains(address))));
-            await store.SaveAsync(more, stopping.Token).ConfigureAwait(false);
+            if (current != attempt || await store.ReadAsync(stopping.Token).ConfigureAwait(false) is not { } pc || pc.Token != attempt.Pc.Token)
+            {
+                return;
+            }
+
+            var more = pc.With(said);
+            if (!ReferenceEquals(more, pc))
+            {
+                LogLearned(string.Join(", ", said.Where(address => !pc.Addresses.Contains(address))));
+                await store.SaveAsync(more, stopping.Token).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            turn.Release();
         }
     }
 
