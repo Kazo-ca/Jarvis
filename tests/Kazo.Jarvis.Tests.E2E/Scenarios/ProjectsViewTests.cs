@@ -289,6 +289,23 @@ public sealed class ProjectsViewTests : PageTest
     }
 
     [Test]
+    public async Task A_subject_on_a_branch_of_a_GitHub_repository_shows_its_branch_and_its_pull_request()
+    {
+        // ADR 0033: the simulated GitHub knows a pull request for this branch.
+        await PressAsync("#hand-session-branch");
+        await Orb.DblClickAsync();
+        await View.Locator($"[data-rail='{General}']").ClickAsync();
+        var subject = View.Locator("[data-subject='github.com/kazo-ca/bar']");
+        await Expect(subject.Locator("[data-subject-tag-pull]")).ToHaveTextAsync("PR 7");
+        await subject.ClickAsync();
+        await Expect(View.Locator("[data-subject-branch]")).ToHaveAttributeAsync("data-subject-branch", "feature/tray-menu");
+        var pull = View.Locator("[data-subject-pull]");
+        await Expect(pull).ToHaveAttributeAsync("data-subject-pull", "7");
+        await Expect(pull).ToContainTextAsync("PR 7 · open");
+        await Expect(pull).ToHaveAttributeAsync("title", "Menu de la zone de notification");
+    }
+
+    [Test]
     public async Task Once_its_folder_has_a_project_the_session_is_shown_in_that_project()
     {
         await PressAsync("#hand-session-work");

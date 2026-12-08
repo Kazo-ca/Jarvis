@@ -275,8 +275,8 @@ Chantier 38, d'après la maquette 3.
   Windows. La saisie est un seul champ : le micro (« Parler ») à gauche, l'agent qui répond et « Envoyer » à
   droite.
 
-Pas fait : la PR d'un sujet, qui n'existe que sur GitHub (ADR 0033). Le dépôt et la branche sont faits au
-chantier 44 (« Finitions de la vue »).
+Le dépôt, la branche (chantier 44) et la PR d'un sujet (chantier 47, ADR 0033) sont décrits dans
+« Finitions de la vue ».
 
 Choix provisoires : le nom vide prend celui de la session Windows ; une heure de silence fait une ligne
 d'heure ; la pastille de l'agent porte le nom du projet, parce qu'un seul agent « Projet » sert tous les
@@ -340,6 +340,13 @@ Chantiers 41 à 44, ce qui restait après le chantier 40.
   à côté du dossier le dépôt où travaillent la plupart des tâches du projet (`propriétaire/nom` sur GitHub).
   Le centre dit « Branche » et son nom sous le titre du sujet. Dans le panneau, un sujet porte sa branche à
   droite quand son nom ne la dit pas déjà (sujet renommé, sujet de « Général »).
+- **La PR d'un sujet** (chantier 47, [ADR 0033](adr/0033-subject-pull-request-through-gh.md)). Contrat du
+  noyau `IPullRequests` ; l'hôte Windows lance `gh pr list --repo <propriétaire>/<nom> --head <branche> --state
+  all` (adaptateur `GhPullRequests`, réponse gardée 5 minutes, 10 secondes au plus) avec la connexion de
+  l'utilisateur, sans jeton gardé par Jarvis ; l'hôte Web a `SimulatedPullRequests` et le bouton
+  `#hand-session-branch`. Seuls les dépôts de `github.com` sont demandés, une fois par dépôt et branche tant
+  que la vue est ouverte. Le panneau montre « PR 62 » à droite du sujet (à la place de la branche) ; le centre,
+  « PR 62 · ouverte » à côté de la branche, avec le titre de la PR en infobulle. Sans `gh`, rien n'est montré.
 - **Captures** (chantier 45). `capture.cjs` montre la proposition dans le fil et prend
   `projects-attention-decision.png` (la demande d'accord sur sa carte, la fenêtre de confirmation cachée pour
   l'image). La carte d'« À traiter » n'est plus un bouton (elle porte des boutons) : sa largeur compte son
@@ -470,7 +477,8 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
 - Finitions : le scénario Playwright du fil qui suit (fenêtre basse, fil remonté, « Nouvelles lignes ») ;
   celui de la demande d'une session autorisée depuis sa carte d'« À traiter » ; celui de la proposition passe
   par la carte courte du panneau puis la grande carte du fil. Unitaires : `ProjectsOverviewTests` (dépôt d'un
-  projet, branche d'un sujet).
+  projet, branche d'un sujet) ; `GhPullRequestsTests` (lecture de la sortie de `gh`, réponse gardée, `gh`
+  absent) ; le scénario Playwright de la PR d'un sujet.
 
 ## Vérifications sur Windows
 
@@ -487,3 +495,6 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
    l'en-tête ; elle s'anime comme l'autre (écoute, parole) ; réduire ou fermer la vue ramène l'orbe flottante
    à sa place ; une orbe cachée par l'icône de la zone de notification reste cachée après la vue ; clic droit
    sur l'orbe de la vue : l'éventail s'ouvre au bon endroit.
+6. La PR d'un sujet (chantier 47) : avec `gh` installé et connecté, un sujet sur une branche qui a une PR
+   montre « PR <n> » dans le panneau et « PR <n> · ouverte » au centre ; sans `gh`, rien et aucun message ;
+   le journal note une fois que `gh` manque.

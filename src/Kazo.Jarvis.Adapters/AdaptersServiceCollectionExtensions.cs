@@ -104,6 +104,11 @@ public static class AdaptersServiceCollectionExtensions
         services.TryAddSingleton<IGraphicsCardProbe>(provider => new NvidiaSmiGraphicsCardProbe(
             provider.GetService<ILogger<NvidiaSmiGraphicsCardProbe>>()));
 
+        // The pull request of a subject of the projects view (ADR 0033): GitHub CLI with the user's own sign-in.
+        services.TryAddSingleton<Kazo.Jarvis.Kernel.Projects.IPullRequests>(provider => new Kazo.Jarvis.Adapters.Projects.GhPullRequests(
+            provider.GetService<TimeProvider>(),
+            provider.GetService<ILogger<Kazo.Jarvis.Adapters.Projects.GhPullRequests>>()));
+
         // Basic tools (ADR 0017, section 3): the disk, read only, for the file tools; Brave Search for the web search,
         // called only when the tool is on and a key is in the vault. 20 s bound one search.
         services.TryAddSingleton<ILocalFiles, LocalFiles>();
