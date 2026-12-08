@@ -55,3 +55,51 @@ le prouve sur le vrai serveur HTTPS.
 
 Le téléphone ne réagit pas encore à `Ring` (chantier 3) ; Jarvis n'expose pas encore la demande à l'appel accepté
 (chantier 4).
+
+## Chantier 6 : le journal des appels (`stage5/6-call-log`)
+
+Tranche `Mobile/Calls`, d'après l'[ADR 0032, section 7](adr/0032-jarvis-calls-the-phone.md#7-le-journal-des-appels-us58).
+
+| Pièce | Rôle |
+| --- | --- |
+| `PhoneCallLog` | Écoute `CallRingStarted`, `CallAnswered`, `CallDeclined`, `CallMissed` et `CallStateChanged` ; écrit une ligne par appel ; efface une ligne ou tout ; efface les lignes de plus de 90 jours au démarrage puis chaque jour |
+| `CallRecord` | Une ligne de la collection `Mobile.Calls` de `jarvis.db` : début, sens, issue, raison d'un appel manqué, téléphone (identité et nom), téléphones qui ont sonné, durée, demande (identifiant, titre, résumé), tentative, actions demandées |
+| `CallLogPage` | Page « Appels » de la fenêtre des réglages (`PhoneCallOptions.LogPageKey`, juste après « Téléphones »), ouverte aussi par le bouton « Appels » de la fenêtre de conversation |
+| `CallDirection`, `CallOutcome`, `CallAction`, `PhoneCallLogEntry`, `PhoneCallLogPage` (noyau, `Kernel/PhoneLink`) | Ce qui voyage vers le téléphone |
+| `GetCallLog(page)` (`PhoneLinkContract`) | Message du hub : une page de `CallLogPageSize` (30) appels, du plus récent au plus ancien |
+| `IPairedPhones.NameOf` (noyau) | Le nom donné par le téléphone au jumelage, gardé dans la ligne : le journal survit au jumelage |
+| `PhoneCallsScreen` (`Kazo.Jarvis.Mobile.UI`, `Mobile/Calls`) | Écran « Appels » de l'appli, ouvert par l'icône à côté des paramètres ; lu par `IPcLink.GetCallLogAsync` |
+
+### Ce qui est écrit
+
+| Ce qui arrive | Ligne |
+| --- | --- |
+| `CallAnswered` | « Jarvis a appelé », répondu, téléphone qui a pris l'appel. Écrite aussitôt, sans durée ; quand ce téléphone parle avec Jarvis (`CallStateChanged` actif sur lui, chantier 4) puis raccroche, la ligne est réécrite avec la durée |
+| `CallDeclined` | « Jarvis a appelé », refusé, téléphone qui a refusé |
+| `CallMissed` `NoAnswer` ou `RequestClosed` | « Jarvis a appelé », manqué, avec la raison |
+| `CallMissed` `Unreachable` | « Jarvis a appelé », aucun téléphone joint (rien n'a sonné) |
+| `CallStateChanged` actif sur un téléphone, puis inactif | « Vous avez appelé », répondu, avec la durée ; écrite à la fin de l'appel |
+
+Le début d'un appel de Jarvis est l'heure où les téléphones ont commencé à sonner. Le résumé de la demande vient de
+`IOpenConfirmations` tant qu'elle est ouverte. Chaque ligne écrite ou effacée donne une ligne `Call log: …` au journal
+du PC, sans le résumé de la demande.
+
+### Seuls les téléphones jumelés (US5.9)
+
+`GetCallLog` passe par le même hub : une connexion sans jeton connu est fermée avant de pouvoir demander. Le test
+`PhoneServerTests.Only_a_paired_phone_reads_the_call_log` le prouve sur le vrai serveur HTTPS.
+
+### Choix provisoires du chantier 6
+
+- Gardé 90 jours (ADR 0032), effacé au démarrage puis toutes les 24 heures.
+- La page « Appels » est une page de la fenêtre des réglages, ouverte depuis la fenêtre de conversation par un bouton
+  « Appels » : la fenêtre de conversation n'a pas de pages à elle.
+- L'écran de l'appli est en lecture seule : on efface sur le PC (un seul message ajouté au hub, comme le dit l'ADR).
+- Un appel en mode « Appel » sur le PC (sans téléphone) n'est pas écrit : ce n'est pas un appel avec le téléphone.
+- La durée d'un appel est le temps de parole (de l'acceptation au raccrochage), pas la sonnerie.
+- Pas de lien cliquable vers la conversation : le début et la durée de la ligne en donnent la période.
+
+### Pas encore fait
+
+Les actions demandées pendant l'appel et leur accord (`CallRecord.Actions`) restent vides jusqu'au chantier 5 ; la
+durée d'un appel de Jarvis attend le chantier 4, qui fait parler le téléphone qui a accepté.

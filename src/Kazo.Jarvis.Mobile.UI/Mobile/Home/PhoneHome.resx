@@ -39,4 +39,7 @@
   <data name="RequestApprove" xml:space="preserve"><value>Approve</value></data>
   <data name="RequestRefuse" xml:space="preserve"><value>Refuse</value></data>
   <data name="RequestNotTaken" xml:space="preserve"><value>The PC did not take the answer: the request may already be closed, or the PC is not reached.</value></data>
+  <data name="Calls" xml:space="preserve">
+    <value>Calls</value>
+  </data>
 </root>

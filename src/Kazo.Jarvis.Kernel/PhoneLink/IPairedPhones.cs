@@ -9,6 +9,13 @@ public interface IPairedPhones
     /// <summary>Raised with the identity of a phone that was just revoked: its links must close at once.</summary>
     event Action<string>? Revoked;
 
+    /// <summary>
+    /// The name a paired phone gave when it was paired, for a log that outlives the link (ADR 0032, section 7).
+    /// </summary>
+    /// <param name="id">Its identity (<see cref="PhoneIdentity.Id"/>).</param>
+    /// <returns>The name, or <see langword="null"/> when no paired phone has this identity.</returns>
+    string? NameOf(string id) => null;
+
     /// <summary>Finds the phone a token belongs to, and notes that it was seen.</summary>
     /// <param name="token">The token received, possibly empty.</param>
     /// <param name="cancellationToken">Cancels the lookup.</param>

@@ -89,6 +89,12 @@ public interface IPcLink
     /// <param name="cancellationToken">Cancels the sending.</param>
     /// <returns>Whether the PC took it; <see langword="false"/> when the request is closed or the PC not reached.</returns>
     Task<bool> AnswerConfirmationAsync(Guid id, bool approved, bool inApp, CancellationToken cancellationToken = default);
+
+    /// <summary>Reads a page of the call log of the PC, for the "Calls" screen (ADR 0032, section 7).</summary>
+    /// <param name="page">The page, 0 for the most recent calls.</param>
+    /// <param name="cancellationToken">Cancels the reading.</param>
+    /// <returns>The page, or <see langword="null"/> when the PC is not reached or did not answer.</returns>
+    Task<PhoneCallLogPage?> GetCallLogAsync(int page, CancellationToken cancellationToken = default);
 }
 
 /// <summary>The state of the link to the PC.</summary>

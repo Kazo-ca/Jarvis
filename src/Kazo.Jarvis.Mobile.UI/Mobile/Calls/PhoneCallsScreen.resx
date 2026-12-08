@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Calls</value>
+  </data>
+  <data name="Back" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="More" xml:space="preserve">
+    <value>Older calls</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>No call yet.</value>
+  </data>
+  <data name="NotReached" xml:space="preserve">
+    <value>The PC is not reached: the call log is kept there.</value>
+  </data>
+  <data name="Direction_JarvisCalls" xml:space="preserve">
+    <value>Jarvis called</value>
+  </data>
+  <data name="Direction_UserCalls" xml:space="preserve">
+    <value>You called</value>
+  </data>
+  <data name="Outcome_Answered" xml:space="preserve">
+    <value>answered</value>
+  </data>
+  <data name="Outcome_Missed" xml:space="preserve">
+    <value>missed</value>
+  </data>
+  <data name="Outcome_Declined" xml:space="preserve">
+    <value>declined</value>
+  </data>
+  <data name="Outcome_Unreachable" xml:space="preserve">
+    <value>no phone reached</value>
+  </data>
+  <data name="ActionAllowed" xml:space="preserve">
+    <value>{0}: allowed</value>
+  </data>
+  <data name="ActionRefused" xml:space="preserve">
+    <value>{0}: refused</value>
+  </data>
+</root>

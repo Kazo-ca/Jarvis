@@ -231,6 +231,28 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     }
 
     /// <inheritdoc />
+    public async Task<PhoneCallLogPage?> GetCallLogAsync(int page, CancellationToken cancellationToken = default)
+    {
+        if (Status != PcLinkStatus.Connected || current is not { } attempt)
+        {
+            LogCallLogNotRead(page, Status);
+            return null;
+        }
+
+        try
+        {
+            var read = await attempt.Connection.InvokeAsync<PhoneCallLogPage>(PhoneLinkContract.GetCallLog, page, cancellationToken).ConfigureAwait(false);
+            LogCallLogRead(page, read.Calls.Count, read.More);
+            return read;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            LogSendFailed(exception, PhoneLinkContract.GetCallLog);
+            return null;
+        }
+    }
+
+    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         store.Changed -= OnPairedChanged;
@@ -936,6 +958,12 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Notices: answer for {Id} (approved: {Approved}, in the app: {InApp}) not sent, the link is {Status}")]
     private partial void LogAnswerNotSent(Guid id, bool approved, bool inApp, PcLinkStatus status);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Calls: call log page {Page} not read, the link is {Status}")]
+    private partial void LogCallLogNotRead(int page, PcLinkStatus status);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Calls: call log page {Page} read, {Count} call(s), more: {More}")]
+    private partial void LogCallLogRead(int page, int count, bool more);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Notices: the answer from the notification for {Id} (approved: {Approved}) was not taken; the request stays in the app")]
     private partial void LogNotificationAnswerRefused(Guid id, bool approved);
