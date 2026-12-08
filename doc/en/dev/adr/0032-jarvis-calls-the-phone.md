@@ -4,9 +4,10 @@
 
 ## Status
 
-**Proposed** on 2026-12-08 (work item `stage5/adr-0032-calls`), first piece of the `stage5` series. Six questions
-are asked to Benoit in the work item's thread; until he answers, the text follows the recommendations (marked
-"question N"). Points marked "provisional" are implementation choices he can change.
+**Accepted** by Benoit on 2026-12-08. Proposed the same day (work item `stage5/adr-0032-calls`), first piece of
+the `stage5` series, with six questions (marked "question N"). Benoit's answer: "5. b; for the rest, I agree with
+your recommendations": no retry after a missed call (section 5), the recommendations elsewhere. Points marked
+"provisional" are implementation choices he can change.
 
 - **Source:** Benoit's request of 2026-12-08 ("c & d in parallel": the stage 5 ADR alongside the rest of the
   projects view). Stories US5.1 to US5.9 of the
@@ -77,12 +78,13 @@ notification service is what spike E10 was meant to check.
 
 ### 5. Fallback when nobody answers (question 5)
 
-- A missed call (nobody accepted) or an impossible one (no phone reachable) is **retried 2 times, 5 minutes
-  apart**, while the request is open and outside quiet hours.
-- After the last try, Jarvis does not call again for that request: the notification stays, the task stays waiting
+- **One call** per request (Benoit's answer): a missed call (nobody accepted) or an impossible one (no phone
+  reachable) **is not retried**.
+- After that call, Jarvis does not call again for that request: the notification stays, the task stays waiting
   ("it never decides for the user", ADR 0023).
 - A request closed elsewhere (PC, notification) stops the ringing and the retries at once.
-- **Provisional:** the number of tries (0 to 5) and the delay (1 to 30 minutes) are set in the "Phones" section.
+- **Provisional:** a setting in the "Phones" section can add retries (0 by default, 5 at most) and their delay
+  (5 minutes by default, 1 to 30).
 
 ### 6. Protecting sensitive actions during a call (question 6)
 

@@ -2,10 +2,10 @@
 
 ## Statut
 
-**Proposé** le 2026-12-08 (chantier `stage5/adr-0032-calls`), première pièce de la série `stage5`. Six
-questions sont posées à Benoit dans le fil du chantier ; en attendant ses réponses, le texte suit les
-recommandations (marquées « question N »). Les points marqués « provisoire » sont des choix d'application qu'il
-peut changer.
+**Accepté** par Benoit le 2026-12-08. Proposé le même jour (chantier `stage5/adr-0032-calls`), première pièce
+de la série `stage5`, avec six questions (marquées « question N »). Réponse de Benoit : « 5. b ; pour le reste, je
+suis d'accord avec tes recommandations » : aucune nouvelle tentative après un appel manqué (section 5), les
+recommandations ailleurs. Les points marqués « provisoire » sont des choix d'application qu'il peut changer.
 
 - **Source :** demande de Benoit du 2026-12-08 (« c & d en parallèle » : l'ADR de l'étape 5 en même temps que la
   fin de la vue des projets). Récits US5.1 à US5.9 du
@@ -82,13 +82,13 @@ E10 devait vérifier.
 
 ### 5. Le repli si personne ne répond (question 5)
 
-- Un appel manqué (personne n'a accepté) ou impossible (aucun téléphone joint) est **retenté 2 fois, à
-  5 minutes d'intervalle**, tant que la demande est ouverte et hors des heures de silence.
-- Après la dernière tentative, Jarvis n'appelle plus pour cette demande : la notification reste, la tâche reste en
-  attente (« il ne décide jamais à la place de l'utilisateur », ADR 0023).
+- **Un seul appel** par demande (réponse de Benoit) : un appel manqué (personne n'a accepté) ou impossible
+  (aucun téléphone joint) **n'est pas retenté**.
+- Après cet appel, Jarvis n'appelle plus pour cette demande : la notification reste, la tâche reste en attente
+  (« il ne décide jamais à la place de l'utilisateur », ADR 0023).
 - Une demande fermée ailleurs (PC, notification) arrête aussitôt la sonnerie et les tentatives.
-- **Provisoire :** le nombre de tentatives (0 à 5) et le délai (1 à 30 minutes) se règlent dans la section
-  « Téléphones ».
+- **Provisoire :** un réglage de la section « Téléphones » permet d'ajouter des tentatives (0 par défaut, 5 au
+  plus) et leur délai (5 minutes par défaut, de 1 à 30).
 
 ### 6. Protéger les actions sensibles pendant un appel (question 6)
 
