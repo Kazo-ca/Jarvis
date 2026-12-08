@@ -6,11 +6,13 @@
 @inject TimeProvider Time
 @inject IStringLocalizer<ProjectsView> T
 @inject KeptMessages Kept
+@inject IJSRuntime JS
 
 @* The projects view (ADR 0026, section 7): a rail, the panel of the project, the thread of the subject with the
    band of its tasks, and on the right the thread of the open task or a search. Everything is read from the task
    board and the catalog of projects. A message written in the thread of a subject is a typed request that
    carries the address of the thread (section 4): the conversation answers it and keeps it. *@
+@{ shownThread = null; }
 <div class="pv-shell" tabindex="-1" @onkeydown="OnKeyAsync">
 <ProjectsStatusBar WindowKey="@ProjectsViewOpener.DialogKey" Projects="@overview.Projects.Count(project => !project.General)" />
 <div class="pv" data-projects-view data-projects-rail="@State.Rail">
@@ -356,7 +358,8 @@
                         </p>
                     }
                 </div>
-                <ol class="pv-thread" data-thread>
+                shownThread = $"{project.Id}|{subject.Key}";
+                <ol class="pv-thread" data-thread @ref="threadList">
                     @{ DateTimeOffset? before = null; }
                     @foreach (var entry in Entries(project, subject))
                     {
@@ -415,6 +418,8 @@
                         </li>
                     }
                 </ol>
+                @* Shown by the script when new lines came while the user reads higher up (ProjectsView.razor.js). *@
+                <button type="button" class="pv-thread-new" data-thread-new hidden @ref="threadNew">↓ @T["Thread_New"]</button>
                 @if (threads is null)
                 {
                     <p class="pv-note" data-thread-note>@T["ReadOnly"]</p>
@@ -776,6 +781,12 @@
     public void Dispose()
     {
         disposed = true;
+        if (module is not null)
+        {
+            // The list goes with the page; the module is let go without waiting for the browser.
+            _ = module.DisposeAsync().AsTask().ContinueWith(_ => { }, TaskScheduler.Default);
+        }
+
         if (frame is not null)
         {
             frame.Changed -= OnFrameChanged;
@@ -1106,6 +1117,47 @@
         {
             focusFind = false;
             await findBox.FocusAsync();
+        }
+
+        await FollowAsync();
+    }
+
+    // The thread of a subject opens on its last line and follows what is written while the user is at the bottom
+    // (ProjectsView.razor.js). Only a change of thread reaches the script: the script watches the list itself.
+    private const string ModulePath = "./_content/Kazo.Jarvis.Features/Projects/View/ProjectsView.razor.js";
+    private IJSObjectReference? module;
+    private ElementReference threadList;
+    private ElementReference threadNew;
+    private string? shownThread;
+    private string? followed;
+
+    private async Task FollowAsync()
+    {
+        var shown = Selected is null || State.Rail == ProjectsViewState.Attention ? null : shownThread;
+        if (shown == followed)
+        {
+            return;
+        }
+
+        followed = shown;
+        if (shown is null || threadList.Context is null)
+        {
+            return;
+        }
+
+        try
+        {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", ModulePath);
+            await module.InvokeVoidAsync("follow", threadList, threadNew);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page went away: there is no thread left to follow.
+        }
+        catch (InvalidOperationException)
+        {
+            // Prerendering: the thread is followed once the page is interactive.
+            followed = null;
         }
     }
 
