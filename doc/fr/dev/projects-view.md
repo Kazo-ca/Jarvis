@@ -319,6 +319,15 @@ l'éventail et dans la fenêtre de confirmation) ; la grande carte de la proposi
 (maquette 4), la proposition reste dans le panneau ; les erreurs dans « À traiter », la vue ne connaît que ce
 qui attend.
 
+## Finitions de la vue
+
+Chantiers 41 à 44, ce qui restait après le chantier 40.
+
+- **Le fil suit ce qui s'écrit** (chantier 41). Le fil d'un sujet s'ouvre sur sa dernière ligne. Une ligne
+  nouvelle le fait descendre tant que l'utilisateur est en bas ; s'il est remonté lire plus haut, le fil ne
+  bouge pas et un bouton « Nouvelles lignes » apparaît au pied du fil, qui ramène en bas. Un petit script
+  (`ProjectsView.razor.js`) observe la liste : pas de minuterie, rien à chaque image.
+
 ## Tranche `Projects/View`
 
 | Fichier | Rôle |
@@ -441,6 +450,7 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
   `ToolNoteTests` (ce qu'on garde de chaque outil), `ClaudeTaskRunnerTests` (les lignes écrites par une
   session) ; le scénario Playwright du nouveau sujet ouvre le fil de la tâche (fichier `NOTES.md`, journal
   déplié puis replié, contenu jamais montré) et celui de la session à la main vérifie « pas de journal ».
+- Finitions : le scénario Playwright du fil qui suit (fenêtre basse, fil remonté, « Nouvelles lignes »).
 
 ## Vérifications sur Windows
 

@@ -314,6 +314,15 @@ Not done: "Allow" and "Refuse" right on a card of "To handle" (they are on the p
 confirmation window); the large card of the offer in the thread of the subject (mock-up 4), the offer stays
 in the panel; the errors in "To handle", the view only knows what waits.
 
+## Finishing the view
+
+Work items 41 to 44, what was left after work item 40.
+
+- **The thread follows what is written** (work item 41). The thread of a subject opens on its last line. A
+  new line scrolls it down as long as the user is at the bottom; if they scrolled up to read, the thread does
+  not move and a "New lines" button shows at the foot of the thread, which brings them back down. A small
+  script (`ProjectsView.razor.js`) watches the list: no timer, nothing per frame.
+
 ## Slice `Projects/View`
 
 | File | Role |
@@ -437,6 +446,8 @@ To be confirmed by Benoit:
   of each tool), `ClaudeTaskRunnerTests` (the lines a session writes); the Playwright scenario of the new
   subject opens the thread of the task (file `NOTES.md`, log unfolded then folded, content never shown) and the
   one of the session started by hand checks "no log".
+- Finishing: the Playwright scenario of the thread that follows (short window, thread scrolled up, "New
+  lines").
 
 ## Windows checks
 

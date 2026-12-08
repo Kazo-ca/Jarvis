@@ -550,6 +550,64 @@ public sealed class ProjectsViewTests : PageTest
         await Expect(View.Locator("[data-thread]")).Not.ToContainTextAsync("où en est le projet ?");
     }
 
+    [Test]
+    public async Task The_thread_opens_on_its_last_line_and_follows_new_lines_unless_the_user_reads_higher_up()
+    {
+        // A short window and a few sessions: the thread of the subject is taller than its place.
+        await Page.SetViewportSizeAsync(1280, 640);
+        for (var session = 0; session < 4; session++)
+        {
+            await PressAsync("#hand-session-work");
+            await PressAsync("#hand-session-end");
+        }
+
+        await Orb.DblClickAsync();
+        await View.Locator($"[data-rail='{General}']").ClickAsync();
+        await View.Locator("[data-subject='kazo-bar']").ClickAsync();
+        var thread = View.Locator("[data-thread]");
+        var lines = thread.Locator("li");
+        Assert.That(await thread.EvaluateAsync<bool>("list => list.scrollHeight > list.clientHeight + 40"), Is.True, "the thread must be taller than its place");
+        await UntilAsync(() => AtBottomAsync(thread), "the thread must show its last line");
+
+        // The user reads higher up: a new line does not pull them down, a button says it came.
+        await thread.EvaluateAsync("list => list.scrollTop = 0");
+        await UntilAsync(async () => await thread.EvaluateAsync<double>("list => list.scrollTop") == 0, "the thread must be at its top");
+        var count = await lines.CountAsync();
+        await PressAsync("#hand-session-work");
+        await Expect(lines).Not.ToHaveCountAsync(count);
+        var newLines = View.Locator("[data-thread-new]");
+        await Expect(newLines).ToBeVisibleAsync();
+        Assert.That(await thread.EvaluateAsync<double>("list => list.scrollTop"), Is.EqualTo(0));
+
+        // The button brings the user to the last line; from there, the thread follows.
+        await newLines.ClickAsync();
+        await Expect(newLines).ToBeHiddenAsync();
+        await UntilAsync(() => AtBottomAsync(thread), "the thread must show its last line");
+        count = await lines.CountAsync();
+        await PressAsync("#hand-session-end");
+        await Expect(lines).Not.ToHaveCountAsync(count);
+        await UntilAsync(() => AtBottomAsync(thread), "the thread must show its last line");
+        await Expect(newLines).ToBeHiddenAsync();
+    }
+
+    private static async Task UntilAsync(Func<Task<bool>> condition, string what)
+    {
+        for (var tries = 0; tries < 50; tries++)
+        {
+            if (await condition())
+            {
+                return;
+            }
+
+            await Task.Delay(100);
+        }
+
+        Assert.Fail(what);
+    }
+
+    private static Task<bool> AtBottomAsync(ILocator list) =>
+        list.EvaluateAsync<bool>("list => list.scrollHeight - list.scrollTop - list.clientHeight <= 2");
+
     // Renaming, archiving and removing a subject (ADR 0026, section 11).
     [Test]
     public async Task A_subject_is_renamed_put_in_the_archives_taken_back_and_removed_when_it_has_no_task()

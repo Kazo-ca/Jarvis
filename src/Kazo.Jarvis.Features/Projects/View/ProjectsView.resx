@@ -390,4 +390,7 @@
   <data name="Pill_Idle" xml:space="preserve">
     <value>nothing in progress</value>
   </data>
+  <data name="Thread_New" xml:space="preserve">
+    <value>New lines</value>
+  </data>
 </root>

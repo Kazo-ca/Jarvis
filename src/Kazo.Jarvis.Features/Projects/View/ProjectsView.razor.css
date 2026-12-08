@@ -1291,3 +1291,25 @@
     width: auto;
     max-width: 12rem;
 }
+
+/* « Nouvelles lignes »: over the foot of the thread, shown by the script while the user reads higher up. */
+.pv-thread-new {
+    position: relative;
+    z-index: 1;
+    align-self: center;
+    margin-top: -2.2rem;
+    padding: 0.25rem 0.8rem;
+    border: 1px solid var(--jarvis-cyan);
+    border-radius: 999px;
+    background: rgba(4, 16, 24, 0.92);
+    color: var(--jarvis-cyan);
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.pv-thread-new[hidden] {
+    display: none;
+}
