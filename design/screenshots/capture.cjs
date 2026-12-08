@@ -63,9 +63,11 @@ await orb.dblclick();
 await view.locator('[data-projects-all]').waitFor();
 await view.screenshot({ path: shot('projects-all') });
 
-// « Général » offers to make a project of the subject (ADR 0026, section 6).
+// « Général » offers to make a project of the subject (ADR 0026, section 6): a few words in the panel, and the
+// card that creates it in the thread of the subject (mock-up 4).
 await view.locator("[data-rail='_general']").click();
-await view.locator('[data-offer]').waitFor();
+await view.locator('[data-offer-open]').click();
+await view.locator('[data-thread] [data-offer]').waitFor();
 await view.screenshot({ path: shot('projects-offer') });
 await view.locator("[data-rail='_all']").click();
 
@@ -109,8 +111,20 @@ await view.locator("[data-rail='kazo-bar']").click();
 await page.locator('#jarvis-root[data-phase="Idle"]').waitFor({ timeout: 60000 });
 await view.locator('[data-thread-text]').fill('Demande à Claude Code d\'écrire les notes');
 await view.locator('[data-thread-send]').click();
+// Its request to write waits in « À traiter », with its buttons on its card (mock-up 2).
 const confirmation = page.locator("[data-dialog-key='Permissions.Confirmation']");
-await confirmation.locator('[data-confirmation-approve]').click({ timeout: 60000 });
+await confirmation.waitFor({ timeout: 60000 });
+await view.locator("[data-rail='_attention']").click();
+const asking = view.locator("[data-attention-decides='true']");
+await asking.waitFor();
+// On Windows the confirmation is a window of its own; the Web host draws it over the view: hidden for the picture.
+const layer = confirmation;
+await layer.evaluate(element => element.style.visibility = 'hidden');
+await view.screenshot({ path: shot('projects-attention-decision') });
+await layer.evaluate(element => element.style.visibility = '');
+await asking.locator('[data-attention-allow]').click();
+await confirmation.waitFor({ state: 'detached' });
+await view.locator("[data-rail='kazo-bar']").click();
 const written = view.locator('[data-step][data-step-kind="Done"]').filter({ hasText: 'notes' });
 await written.click({ timeout: 60000 });
 await view.locator('[data-task-log-toggle]').click();
@@ -145,8 +159,9 @@ await phone.locator('[data-phone-journal-line]').first().waitFor();
 await phone.waitForTimeout(500);
 await phone.screenshot({ path: shot('phone-journal') });
 
-// Pairing (stage4/2-pairing): the « Phones » page with the code QR, and the pairing screen of the phone.
-await page.locator('#open-settings').click();
+// Pairing (stage4/2-pairing): the « Phones » page with the code QR, and the pairing screen of the phone. The
+// buttons of the test bench are hidden since the task fan: the button is pressed without being seen.
+await press(page, '#open-settings');
 await settings.locator("[data-settings-page='Mobile.Phones']").click();
 await settings.locator('[data-phones-open]').check();
 await settings.locator('[data-phones-server][data-phones-listening="true"]').waitFor();

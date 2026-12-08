@@ -340,6 +340,10 @@ Chantiers 41 à 44, ce qui restait après le chantier 40.
   à côté du dossier le dépôt où travaillent la plupart des tâches du projet (`propriétaire/nom` sur GitHub).
   Le centre dit « Branche » et son nom sous le titre du sujet. Dans le panneau, un sujet porte sa branche à
   droite quand son nom ne la dit pas déjà (sujet renommé, sujet de « Général »).
+- **Captures** (chantier 45). `capture.cjs` montre la proposition dans le fil et prend
+  `projects-attention-decision.png` (la demande d'accord sur sa carte, la fenêtre de confirmation cachée pour
+  l'image). La carte d'« À traiter » n'est plus un bouton (elle porte des boutons) : sa largeur compte son
+  rembourrage (`box-sizing`).
 
 ## Tranche `Projects/View`
 

@@ -336,6 +336,10 @@ Work items 41 to 44, what was left after work item 40.
   panel shows beside the folder the repository most tasks of the project work in (`owner/name` on GitHub).
   The centre says "Branch" and its name under the title of the subject. In the panel, a subject carries its
   branch on the right when its name does not already say it (a renamed subject, a subject of "General").
+- **Captures** (work item 45). `capture.cjs` shows the offer in the thread and takes
+  `projects-attention-decision.png` (the request for agreement on its card, the confirmation window hidden for
+  the picture). The card of "To handle" is no longer a button (it holds buttons): its width counts its
+  padding (`box-sizing`).
 
 ## Slice `Projects/View`
 

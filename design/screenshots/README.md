@@ -19,7 +19,8 @@ Run the script against a host that was just started: the host keeps its tasks an
 | [projects-all.png](projects-all.png) | Projects view, "All projects": the cards, the folder with no project, "To handle" on the right |
 | [projects-subject.png](projects-subject.png) | Projects view: a project, its subject, the band of tasks, the thread of a task |
 | [projects-attention.png](projects-attention.png) | Projects view, "To handle" |
-| [projects-offer.png](projects-offer.png) | Projects view, "General": the offer to make a project of a subject |
+| [projects-attention-decision.png](projects-attention-decision.png) | Projects view, "To handle": a request for agreement with "Allow" and "Refuse" on its card |
+| [projects-offer.png](projects-offer.png) | Projects view, "General": the offer in a few words in the panel, and its card in the thread of the subject |
 | [projects-view-settings.png](projects-view-settings.png) | "Projects view" page of the settings: the thresholds of the offer |
 | [projects-task-log.png](projects-task-log.png) | Projects view: the thread of a task Jarvis started, its files written and its full log |
 | [projects-thread.png](projects-thread.png) | Projects view: the thread of the project, with what moves in its subjects and a message to the agent of the project |
