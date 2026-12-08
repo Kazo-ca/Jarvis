@@ -314,8 +314,7 @@ Chantier 40, d'après la maquette 2.
 - **Captures.** `design/screenshots/capture.cjs` passe en français, donne un nom à l'utilisateur et ajoute
   deux projets avant de prendre les images.
 
-Pas fait : « Autoriser » et « Refuser » directement sur une carte d'« À traiter » (ils sont sur le panneau de
-l'éventail et dans la fenêtre de confirmation) ; la grande carte de la proposition dans le fil du sujet
+Pas fait (voir « Finitions de la vue » pour la suite) : la grande carte de la proposition dans le fil du sujet
 (maquette 4), la proposition reste dans le panneau ; les erreurs dans « À traiter », la vue ne connaît que ce
 qui attend.
 
@@ -327,6 +326,11 @@ Chantiers 41 à 44, ce qui restait après le chantier 40.
   nouvelle le fait descendre tant que l'utilisateur est en bas ; s'il est remonté lire plus haut, le fil ne
   bouge pas et un bouton « Nouvelles lignes » apparaît au pied du fil, qui ramène en bas. Un petit script
   (`ProjectsView.razor.js`) observe la liste : pas de minuterie, rien à chaque image.
+- **Autoriser et Refuser dans « À traiter »** (chantier 42). La demande d'accord ouverte (ADR 0023) a ses
+  boutons sur la carte de la tâche qui la pose, avec la phrase de la demande, et cette carte passe en tête.
+  Un clic là est un clic sur le PC, le même canal que la fenêtre de confirmation et l'éventail. La tâche qui
+  pose la demande compte dans « À traiter » et dans le badge du rail même si son état ne dit pas encore
+  qu'elle attend ; une demande qu'aucune tâche ne pose (un outil de la conversation) a sa propre carte.
 
 ## Tranche `Projects/View`
 
@@ -450,7 +454,8 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
   `ToolNoteTests` (ce qu'on garde de chaque outil), `ClaudeTaskRunnerTests` (les lignes écrites par une
   session) ; le scénario Playwright du nouveau sujet ouvre le fil de la tâche (fichier `NOTES.md`, journal
   déplié puis replié, contenu jamais montré) et celui de la session à la main vérifie « pas de journal ».
-- Finitions : le scénario Playwright du fil qui suit (fenêtre basse, fil remonté, « Nouvelles lignes »).
+- Finitions : le scénario Playwright du fil qui suit (fenêtre basse, fil remonté, « Nouvelles lignes ») ;
+  celui de la demande d'une session autorisée depuis sa carte d'« À traiter ».
 
 ## Vérifications sur Windows
 

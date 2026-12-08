@@ -1313,3 +1313,17 @@
 .pv-thread-new[hidden] {
     display: none;
 }
+
+/* Work item 42: the open request for agreement, with its buttons, on its card of « À traiter » (mock-up 2). */
+.pv-wait {
+    cursor: pointer;
+}
+
+.pv-decision {
+    color: var(--jarvis-text);
+}
+
+.pv-wait[data-attention-decides="true"] .pv-input-send {
+    border-color: var(--jarvis-amber);
+    color: var(--jarvis-amber);
+}

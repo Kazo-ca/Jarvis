@@ -19,9 +19,9 @@
     <nav class="pv-rail" aria-label="@T["RailLabel"]">
         <button type="button" class="pv-rail-item" data-rail="@ProjectsViewState.Attention" aria-current="@Current(ProjectsViewState.Attention)"
                 title="@T["Attention"]" @onclick="() => State.Show(ProjectsViewState.Attention)">
-            ◆@if (overview.Waiting > 0)
+            ◆@if (Waits().Count > 0)
             {
-                <span class="pv-badge" data-rail-badge>@overview.Waiting</span>
+                <span class="pv-badge" data-rail-badge>@Waits().Count</span>
             }
         </button>
         <button type="button" class="pv-rail-item" data-rail="@ProjectsViewState.All" aria-current="@Current(ProjectsViewState.All)"
@@ -46,9 +46,9 @@
             <div class="pv-wide-head">
                 @OrbSlot
                 <h2 class="pv-heading">◆ @T["Attention"]</h2>
-                @if (overview.Attention.Count > 0)
+                @if (Waits().Count > 0)
                 {
-                    <span class="pv-badge pv-badge-inline">@overview.Attention.Count</span>
+                    <span class="pv-badge pv-badge-inline">@Waits().Count</span>
                 }
             </div>
             @AttentionList
@@ -132,9 +132,9 @@
         <aside class="pv-side" data-projects-all-attention>
             <p class="pv-label pv-card-head">
                 <span>◆ @T["Attention"]</span>
-                @if (overview.Attention.Count > 0)
+                @if (Waits().Count > 0)
                 {
-                    <span class="pv-badge pv-badge-inline pv-task-x">@overview.Attention.Count</span>
+                    <span class="pv-badge pv-badge-inline pv-task-x">@Waits().Count</span>
                 }
             </p>
             @AttentionList
@@ -641,27 +641,85 @@
         .ThenByDescending(card => sort == SortActivity ? card.Subjects.Select(item => item.UpdatedAt).DefaultIfEmpty().Max() : default)
         .ThenBy(card => card.Name, StringComparer.CurrentCultureIgnoreCase);
 
-    // What waits for the user: a card per task, the longest wait first, one click opens its thread.
+    // What waits for the user: a card per task, the longest wait first, one click opens its thread. The request
+    // for agreement that is open carries « Autoriser » and « Refuser » on its card (mock-up 2): a click there is a
+    // click on the PC, the same channel as the buttons of the confirmation window and of the fan (ADR 0023).
     private RenderFragment AttentionList => @<text>
-        @if (overview.Attention.Count == 0)
+        @if (Waits().Count == 0)
         {
             <p class="pv-empty" data-projects-nothing>@T["NothingWaits"]</p>
         }
         <ul class="pv-list pv-waits">
-            @foreach (var item in overview.Attention)
+            @if (decision is { } apart && AskingStep(apart) is null)
             {
+                @* A request no task of the board asks (a tool of the conversation): its own card. *@
+                <li @key="@("decision:" + apart.Id)">
+                    <div class="pv-row pv-amber pv-wait" data-attention-decision="@apart.Id">
+                        <span class="pv-card-thread pv-card-warn pv-card-head"><span>● @T["Decision"]</span></span>
+                        <span class="pv-row-title">@T["Decision_From", apart.Request.Requester.Name]</span>
+                        @DecisionButtons(apart)
+                    </div>
+                </li>
+            }
+            @foreach (var item in Waits())
+            {
+                var asks = decision is { } open && open.Request.TaskId == item.Step.Task.Id ? open : null;
                 <li @key="item.Step.Task.Id">
-                    <button type="button" class="pv-row pv-amber pv-wait" data-attention="@item.Step.Task.Id"
-                            @onclick="() => State.Show(item.Project.Id, item.Subject.Key, item.Step.Task.Id)">
-                        <span class="pv-card-thread pv-card-warn pv-card-head"><span>● @T["Status_" + item.Step.Task.Status]</span><span class="pv-card-time">@Moment(item.Step.Task.UpdatedAt)</span></span>
+                    <div class="pv-row pv-amber pv-wait" role="button" tabindex="0" data-attention="@item.Step.Task.Id" data-attention-decides="@Flag(asks is not null)"
+                         @onclick="() => State.Show(item.Project.Id, item.Subject.Key, item.Step.Task.Id)">
+                        <span class="pv-card-thread pv-card-warn pv-card-head"><span>● @(asks is null ? T["Status_" + item.Step.Task.Status] : T["Decision"])</span><span class="pv-card-time">@Moment(item.Step.Task.UpdatedAt)</span></span>
                         <span class="pv-row-title">@item.Step.Task.Title</span>
                         <span class="pv-row-note">@NameOf(item.Project) › @NameOf(item.Subject) · @Worker(item.Step.Task)</span>
-                        <span class="pv-offer-actions"><span class="pv-offer-button pv-wait-open">@T["Attention_Open"]</span></span>
-                    </button>
+                        @if (asks is not null)
+                        {
+                            @DecisionButtons(asks)
+                        }
+                        else
+                        {
+                            <span class="pv-offer-actions"><span class="pv-offer-button pv-wait-open">@T["Attention_Open"]</span></span>
+                        }
+                    </div>
                 </li>
             }
         </ul>
     </text>;
+
+    private RenderFragment DecisionButtons(Kazo.Jarvis.Kernel.Permissions.OpenConfirmation open) => @<text>
+        <span class="pv-row-note pv-decision" data-attention-summary>@open.Summary</span>
+        <span class="pv-offer-actions">
+            <button type="button" class="pv-input-send" data-attention-allow @onclick="() => Answer(open, true)" @onclick:stopPropagation="true">@T["Allow"]</button>
+            <button type="button" class="pv-offer-button" data-attention-refuse @onclick="() => Answer(open, false)" @onclick:stopPropagation="true">@T["Refuse"]</button>
+        </span>
+    </text>;
+
+    private Kazo.Jarvis.Kernel.Permissions.IOpenConfirmations? confirmations;
+    private Kazo.Jarvis.Kernel.Permissions.OpenConfirmation? decision;
+
+    private void Answer(Kazo.Jarvis.Kernel.Permissions.OpenConfirmation open, bool approved) => confirmations?.Click(open.Id, approved);
+
+    // The step of the task that asks the open request, wherever it is in the view.
+    private (ProjectBoard Project, SubjectBoard Subject, TaskStep Step)? AskingStep(Kazo.Jarvis.Kernel.Permissions.OpenConfirmation open) =>
+        open.Request.TaskId is not { } id
+            ? null
+            : overview.Projects
+                .SelectMany(project => project.Subjects.SelectMany(subject => subject.Steps.Select(step => (project, subject, step))))
+                .Where(item => item.step.Task.Id == id)
+                .Select(item => ((ProjectBoard, SubjectBoard, TaskStep)?)item)
+                .FirstOrDefault();
+
+    // What waits: the tasks that wait, and the task that asks the open request even when its status does not say
+    // so yet; the request first, since its session is held until the user answers. A request no task asks counts too.
+    private List<(ProjectBoard Project, SubjectBoard Subject, TaskStep Step)> Waits()
+    {
+        var waits = overview.Attention.ToList();
+        if (decision is { } open && AskingStep(open) is { } asking)
+        {
+            waits.RemoveAll(item => item.Step.Task.Id == asking.Step.Task.Id);
+            waits.Insert(0, asking);
+        }
+
+        return waits;
+    }
 
     private RenderFragment OrbSlot => @<text>
         @if (orbFace is not null && orbHold is not null)
@@ -741,6 +799,12 @@
         }
 
         HoldOrb();
+        confirmations = Services.GetService<Kazo.Jarvis.Kernel.Permissions.IOpenConfirmations>();
+        if (confirmations is not null)
+        {
+            confirmations.Changed += OnChanged;
+        }
+
         threads = Services.GetService<Kazo.Jarvis.Kernel.Conversation.ISubjectThreads>();
         if (threads is not null)
         {
@@ -801,6 +865,11 @@
         watching?.Dispose();
         Board.Changed -= OnChanged;
         State.Changed -= OnChanged;
+        if (confirmations is not null)
+        {
+            confirmations.Changed -= OnChanged;
+        }
+
         Kept.Changed -= OnChanged;
         if (taskLog is not null)
         {
@@ -887,7 +956,11 @@
         _ => line.Text,
     };
 
-    private void Read() => overview = ProjectsOverview.From(Board.Tasks, catalog, options.Subjects, options.Marks);
+    private void Read()
+    {
+        overview = ProjectsOverview.From(Board.Tasks, catalog, options.Subjects, options.Marks);
+        decision = confirmations?.Current;
+    }
 
     private async Task LoadThreadsAsync(Kazo.Jarvis.Kernel.Conversation.ISubjectThreads source)
     {

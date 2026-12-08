@@ -228,6 +228,67 @@ public sealed class ProjectsViewTests : PageTest
     }
 
     [Test]
+    public async Task The_request_of_a_session_is_allowed_from_its_card_in_what_to_handle()
+    {
+        // A session started by Jarvis asks to write a file: the request waits on its card (mock-up 2).
+        const string documents = "/home/demo/Documents";
+        await AllowFolderAsync(documents, true);
+        try
+        {
+            await Page.ClickAsync("#open-conversation");
+            var text = Page.Locator("[data-conversation-text]");
+            await text.FillAsync("Ask Claude Code to write the notes");
+            await text.PressAsync("Enter");
+            var confirmation = Page.Locator("[data-dialog-key='Permissions.Confirmation']");
+            await Expect(confirmation).ToHaveCountAsync(1, new() { Timeout = 10_000 });
+            await Expect(Root).ToHaveAttributeAsync("data-phase", "Idle", new() { Timeout = 20_000 });
+
+            await Orb.DblClickAsync();
+            var attention = View.Locator("[data-rail='_attention']");
+            await Expect(attention.Locator("[data-rail-badge]")).ToHaveTextAsync("1");
+            await attention.ClickAsync();
+            var card = View.Locator("[data-attention-decides='true']");
+            await Expect(card).ToHaveCountAsync(1);
+            await Expect(card.Locator("[data-attention-summary]")).ToHaveTextAsync($"Claude Code wants to write the file {documents}/NOTES.md in Documents.");
+
+            // A click here is the click of the confirmation window: the request closes, the session goes on.
+            await card.Locator("[data-attention-allow]").ClickAsync();
+            await Expect(confirmation).ToHaveCountAsync(0);
+            await Expect(View.Locator("[data-attention-allow]")).ToHaveCountAsync(0);
+            await Expect(Page.Locator("#claude-code")).ToHaveAttributeAsync("data-last-task-status", "Done", new() { Timeout = 10_000 });
+            await Expect(attention.Locator("[data-rail-badge]")).ToHaveCountAsync(0);
+        }
+        finally
+        {
+            await AllowFolderAsync(documents, false);
+        }
+    }
+
+    private async Task AllowFolderAsync(string folder, bool allowed)
+    {
+        await CloseDialogsAsync();
+        await Page.ClickAsync("#open-settings");
+        await Settings.Locator("[data-settings-page='Tools.Files']").ClickAsync();
+        if (allowed)
+        {
+            await Settings.Locator("[data-allowed-folder-input]").FillAsync(folder);
+            await Settings.Locator("[data-allowed-folder-add]").ClickAsync();
+            await Expect(Settings.Locator($"[data-allowed-folder='{folder}']")).ToHaveAttributeAsync("data-folder-usable", "true");
+        }
+        else
+        {
+            var folders = Settings.Locator("[data-allowed-folder-remove]");
+            for (var left = await folders.CountAsync(); left > 0; left--)
+            {
+                await folders.First.ClickAsync();
+                await Expect(folders).ToHaveCountAsync(left - 1);
+            }
+        }
+
+        await CloseDialogsAsync();
+    }
+
+    [Test]
     public async Task Once_its_folder_has_a_project_the_session_is_shown_in_that_project()
     {
         await PressAsync("#hand-session-work");
