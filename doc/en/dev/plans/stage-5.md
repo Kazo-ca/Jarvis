@@ -1,6 +1,6 @@
 # Stage 5 series plan: Jarvis calls the phone
 
-2026-12-08 · **Proposed**, waiting for Benoit's validation (work item `stage5/stage-5-plan`).
+2026-12-08 · **Validated by Benoit on 2026-12-08** (work item `stage5/stage-5-plan`). His answers are at the end.
 
 ## Goal
 
@@ -155,22 +155,20 @@ item 2 is merged.
 
 | Check | Work item |
 | --- | --- |
-| Phone locked, screen off, app closed: it rings full screen (E10) | 3, 7 |
+| Phone locked, screen off, app closed: it rings full screen (E10) | 7 |
 | Full screen taken away by Android: the notification stays and the settings screen says so | 3 |
 | Accept from the car or a Bluetooth headset | 3, 7 |
 | Jarvis states the request, without a greeting; "Yes, sir?" when called | 4 |
 | Phone fingerprint, face or PIN; three failures end the call | 5 |
 | Call log on the PC and in the app, deletion | 6 |
 
-## Open questions
+## Benoit's answers
 
-Asked in the conversation on 2026-12-08, with a recommendation. Benoit's answers will be written here.
+Questions asked in the conversation on 2026-12-08. Benoit answered the same day ("1. B, 2. A"):
 
-1. **Spike E10 earlier.** Ring the locked phone a first time right after work item 3, rather than at the
-   acceptance? (Recommended: yes, a short try through the logs, because it is the most uncertain point and
-   work items 4 and 5 depend on it.)
-2. **Order.** Call log (work item 6) in parallel with work items 3 to 5? (Recommended: yes, after work
-   item 2.)
+1. **Spike E10 at the acceptance** (not the recommendation): no try on the phone after work item 3; ringing a
+   locked phone is checked in work item 7, as ADR 0032 says. Work items 4 and 5 are built without waiting.
+2. **Call log in parallel**: work item 6 is done in another thread, once work item 2 is merged.
 
 ## Out of this series
 

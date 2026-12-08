@@ -1,6 +1,6 @@
 # Plan de la série de l'étape 5 : Jarvis appelle le téléphone
 
-2026-12-08 · **Proposé**, en attente de la validation de Benoit (chantier `stage5/stage-5-plan`).
+2026-12-08 · **Validé par Benoit le 2026-12-08** (chantier `stage5/stage-5-plan`). Ses réponses sont à la fin.
 
 ## But
 
@@ -158,22 +158,22 @@ le chantier 2 fusionné.
 
 | Vérification | Chantier |
 | --- | --- |
-| Téléphone verrouillé, écran éteint, appli fermée : il sonne en plein écran (E10) | 3, 7 |
+| Téléphone verrouillé, écran éteint, appli fermée : il sonne en plein écran (E10) | 7 |
 | Plein écran retiré par Android : la notification reste et l'écran des paramètres le dit | 3 |
 | Accepter depuis la voiture ou un casque Bluetooth | 3, 7 |
 | Jarvis expose la demande, sans salutation ; « Oui, Monsieur ? » quand on l'appelle | 4 |
 | Empreinte, visage ou NIP du téléphone ; trois échecs coupent l'appel | 5 |
 | Journal des appels sur le PC et dans l'appli, effacement | 6 |
 
-## Questions ouvertes
+## Réponses de Benoit
 
-Posées dans la conversation le 2026-12-08, avec une recommandation. Les réponses de Benoit s'écriront ici.
+Questions posées dans la conversation le 2026-12-08. Benoit a répondu le même jour (« 1. B, 2. A ») :
 
-1. **Essai E10 plus tôt.** Faire sonner le téléphone verrouillé une première fois dès la fin du chantier 3,
-   plutôt qu'à la recette ? (Recommandé : oui, un court essai par les journaux, parce que c'est le point le
-   plus incertain et que les chantiers 4 et 5 en dépendent.)
-2. **Ordre.** Journal des appels (chantier 6) en parallèle des chantiers 3 à 5 ? (Recommandé : oui, après le
-   chantier 2.)
+1. **Essai E10 à la recette** (pas la recommandation) : pas d'essai sur le téléphone après le chantier 3 ;
+   la sonnerie d'un téléphone verrouillé se vérifie au chantier 7, comme le dit l'ADR 0032. Les chantiers 4
+   et 5 se construisent sans attendre.
+2. **Journal des appels en parallèle** : le chantier 6 se fait dans un autre fil, une fois le chantier 2
+   fusionné.
 
 ## Hors de cette série
 
