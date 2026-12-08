@@ -273,8 +273,8 @@ Work item 38, after mock-up 3.
   Windows session. The input is one field: the microphone ("Speak") on the left, the agent that answers and
   "Send" on the right.
 
-Not done: the PR of a subject, which exists only on GitHub (ADR 0033). The repository and the branch are done
-in work item 44 ("Finishing the view").
+The repository, the branch (work item 44) and the PR of a subject (work item 47, ADR 0033) are described in
+"Finishing the view".
 
 Provisional choices: a blank name takes the one of the Windows session; an hour of silence makes a time line;
 the pill of the agent carries the name of the project, because a single "Project" agent serves every project
@@ -336,6 +336,13 @@ Work items 41 to 44, what was left after work item 40.
   panel shows beside the folder the repository most tasks of the project work in (`owner/name` on GitHub).
   The centre says "Branch" and its name under the title of the subject. In the panel, a subject carries its
   branch on the right when its name does not already say it (a renamed subject, a subject of "General").
+- **The PR of a subject** (work item 47, [ADR 0033](adr/0033-subject-pull-request-through-gh.md)). Kernel
+  contract `IPullRequests`; the Windows host starts `gh pr list --repo <owner>/<name> --head <branch> --state
+  all` (adapter `GhPullRequests`, answer kept 5 minutes, 10 seconds at most) with the user's sign-in, no token
+  kept by Jarvis; the Web host has `SimulatedPullRequests` and the `#hand-session-branch` button. Only
+  `github.com` repositories are asked, once per repository and branch while the view is open. The panel shows
+  "PR 62" on the right of the subject (in place of the branch); the centre, "PR 62 · open" beside the branch,
+  with the title of the PR as a tooltip. Without `gh`, nothing is shown.
 - **Captures** (work item 45). `capture.cjs` shows the offer in the thread and takes
   `projects-attention-decision.png` (the request for agreement on its card, the confirmation window hidden for
   the picture). The card of "To handle" is no longer a button (it holds buttons): its width counts its
@@ -467,7 +474,8 @@ To be confirmed by Benoit:
 - Finishing: the Playwright scenario of the thread that follows (short window, thread scrolled up, "New
   lines"); the one of the request of a session allowed from its card in "To handle"; the one of the offer goes
   through the short card of the panel, then the large card of the thread. Unit: `ProjectsOverviewTests`
-  (repository of a project, branch of a subject).
+  (repository of a project, branch of a subject); `GhPullRequestsTests` (reading the output of `gh`, answer
+  kept, `gh` missing); the Playwright scenario of the PR of a subject.
 
 ## Windows checks
 
@@ -484,3 +492,6 @@ To be confirmed by Benoit:
    header; it moves as the other one does (listening, speaking); minimizing or closing the view brings the
    floating orb back at its place; an orb hidden from the tray icon stays hidden after the view; right click
    on the orb of the view: the fan opens at the right place.
+6. The PR of a subject (work item 47): with `gh` installed and signed in, a subject on a branch that has a PR
+   shows "PR <n>" in the panel and "PR <n> · open" in the centre; without `gh`, nothing and no message; the
+   log notes once that `gh` is missing.

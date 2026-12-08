@@ -417,4 +417,16 @@
   <data name="Branch" xml:space="preserve">
     <value>Branche {0}</value>
   </data>
+  <data name="Pull" xml:space="preserve">
+    <value>PR {0} · {1}</value>
+  </data>
+  <data name="Pull_Open" xml:space="preserve">
+    <value>ouverte</value>
+  </data>
+  <data name="Pull_Merged" xml:space="preserve">
+    <value>fusionnée</value>
+  </data>
+  <data name="Pull_Closed" xml:space="preserve">
+    <value>fermée</value>
+  </data>
 </root>

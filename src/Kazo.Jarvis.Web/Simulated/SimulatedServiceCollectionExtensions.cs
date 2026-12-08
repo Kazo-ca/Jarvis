@@ -119,6 +119,8 @@ public static class SimulatedServiceCollectionExtensions
         services.TryAddSingleton<IModelInstaller>(provider => provider.GetRequiredService<SimulatedModelInstaller>());
         services.TryAddSingleton<SimulatedGraphicsCardProbe>();
         services.TryAddSingleton<IGraphicsCardProbe>(provider => provider.GetRequiredService<SimulatedGraphicsCardProbe>());
+        // The pull request of a subject (ADR 0033): one branch has one, no program is started.
+        services.TryAddSingleton<Kazo.Jarvis.Kernel.Projects.IPullRequests, SimulatedPullRequests>();
         return services;
     }
 }

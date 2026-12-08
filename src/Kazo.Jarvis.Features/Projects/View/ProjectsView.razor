@@ -272,6 +272,10 @@
                         {
                             <span data-subject-branch="@branch">· @T["Branch", branch]</span>
                         }
+                        @if (!whole && PullOf(project, subject) is { } pull)
+                        {
+                            <span data-subject-pull="@pull.Number" data-pull-state="@pull.State" title="@pull.Title">· @T["Pull", pull.Number, T["Pull_" + pull.State].Value]</span>
+                        }
                         @if (!whole && Started(subject) is { } started)
                         {
                             <span>· @T["Started", Moment(started)]</span>
@@ -810,6 +814,7 @@
     protected override void OnInitialized()
     {
         catalog = Services.GetService<IProjectCatalog>();
+        pullRequests = Services.GetService<Kazo.Jarvis.Kernel.Projects.IPullRequests>();
         orbFace = Services.GetService<Kazo.Jarvis.Kernel.Desktop.OrbFace>();
         orbDock = Services.GetService<Kazo.Jarvis.Kernel.Desktop.IOrbDock>();
         frame = Services.GetService<Kazo.Jarvis.Kernel.Desktop.IWindowFrame>();
@@ -1287,7 +1292,12 @@
     private RenderFragment SubjectRow(ProjectBoard project, SubjectBoard item, SubjectBoard? shown) =>
         @<button type="button" class="pv-subject @(item.Waiting > 0 ? "pv-amber" : null)" @key="item.Key" data-subject="@item.Key" data-subject-ended="@Flag(item.Ended)"
                  aria-current="@(ReferenceEquals(item, shown) ? "true" : null)" @onclick="() => State.Show(project.Id, item.Key)">
-            <span class="pv-subject-name"><i class="pv-dot" data-dot="@Dot(item)"></i>@NameOf(item)@if (item.Branch is { } branch && branch != NameOf(item))
+            <span class="pv-subject-name"><i class="pv-dot" data-dot="@Dot(item)"></i>@NameOf(item)@if (PullOf(project, item) is { } pull)
+                {
+                    @* Its pull request, as on mock-up 3 (ADR 0033). *@
+                    <span class="pv-subject-tag" data-subject-tag data-subject-tag-pull="@pull.Number">PR @pull.Number</span>
+                }
+                else if (item.Branch is { } branch && branch != NameOf(item))
                 {
                     @* Its branch, when its name does not already say it (a subject renamed, or one of « Général »). *@
                     <span class="pv-subject-tag" data-subject-tag>@branch</span>
@@ -1300,6 +1310,52 @@
             </span>
             <span class="pv-subject-count" data-subject-count>@T["Counts", item.Done, item.Active, item.Planned]</span>
         </button>;
+
+    // The pull requests of the subjects (ADR 0033), asked once per repository and branch while the view is open;
+    // the contract keeps its own answers a few minutes. Without the contract, or without gh, there is none.
+    private readonly Dictionary<(string Repository, string Branch), Kazo.Jarvis.Kernel.Projects.PullRequest?> pulls = [];
+    private Kazo.Jarvis.Kernel.Projects.IPullRequests? pullRequests;
+
+    private Kazo.Jarvis.Kernel.Projects.PullRequest? PullOf(ProjectBoard project, SubjectBoard subject)
+    {
+        var repository = project.Repository ?? (project.General && ProjectsOverview.IsRepository(subject.Key) ? subject.Key : null);
+        const string GitHub = "github.com/";
+        if (pullRequests is null || subject.Branch is not { } branch || repository is null
+            || !repository.StartsWith(GitHub, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var key = (ProjectsOverview.RepositoryName(repository), branch);
+        if (pulls.TryGetValue(key, out var known))
+        {
+            return known;
+        }
+
+        pulls[key] = null;
+        _ = AskPullAsync(key);
+        return null;
+    }
+
+    private async Task AskPullAsync((string Repository, string Branch) key)
+    {
+        try
+        {
+            var found = await pullRequests!.FindAsync(key.Repository, key.Branch);
+            if (found is not null && !disposed)
+            {
+                await InvokeAsync(() =>
+                {
+                    pulls[key] = found;
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // No pull request shown: the view never fails for a question to GitHub.
+        }
+    }
 
     private string? Current(string rail) => State.Rail == rail ? "page" : null;
 

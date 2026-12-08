@@ -58,6 +58,29 @@ public sealed class SimulatedHandSession
             WorkTaskStatus.Working));
     }
 
+    /// <summary>
+    /// A session that worked on a branch of a GitHub repository and is over (ADR 0033): its subject has a branch,
+    /// and <see cref="SimulatedPullRequests"/> knows a pull request for it.
+    /// </summary>
+    /// <returns>A task that ends once the board changed.</returns>
+    public async Task BranchAsync()
+    {
+        var task = await board.CreateAsync(new NewWorkTask(
+            "ajoute le menu de la zone de notification",
+            TaskKeys.Project("https://github.com/Kazo-ca/bar.git", BranchFolder),
+            TaskKeys.Topic(SimulatedPullRequests.Branch),
+            new TaskOperator(TaskOperator.ClaudeCode, "branch-" + Interlocked.Increment(ref branches)),
+            TaskSource.Hook,
+            BranchFolder,
+            Status: WorkTaskStatus.Working));
+        await board.ChangeAsync(task.Id, new TaskChange(WorkTaskStatus.Done, "Le menu est ajouté."));
+    }
+
+    /// <summary>The folder of the session on a branch.</summary>
+    public const string BranchFolder = "/home/demo/projets/bar-menu";
+
+    private int branches;
+
     private async Task<WorkTask> CurrentAsync()
     {
         var session = "hand-" + sessions;
