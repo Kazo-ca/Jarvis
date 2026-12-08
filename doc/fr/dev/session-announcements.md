@@ -58,7 +58,7 @@ tranche qui annonce ── AnnouncementToSay(texte, langue, à voix haute) ─�
 | --- | --- |
 | `SessionAnnouncer` | Surveille le tableau des tâches, décide ce qui est une nouvelle, publie `AnnouncementToSay` |
 | `ClaudeAnnouncementsOptions` | Section `ClaudeCode.Announcements` de `config.json` |
-| `QuietTime` | Quand rien n'est dit : heures de silence et période de silence |
+| `QuietTime` | Quand rien n'est dit : heures de silence et période de silence. Offert aux autres tranches comme contrat du noyau `IQuietTime` (`Kernel/Desktop`, ADR 0032, section 4) : c'est la seule plage de silence de Jarvis, lue aussi par les appels vers le téléphone |
 | `QuietPeriodTool` | L'outil `start_quiet_period` |
 | `SessionStatusTool` | L'outil `get_claude_sessions` |
 | `ClaudeAnnouncementsPage` | La page « Annonces » |

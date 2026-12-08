@@ -1,3 +1,4 @@
+using Kazo.Jarvis.Kernel.Desktop;
 using Kazo.Jarvis.Kernel.Llm;
 using Kazo.Jarvis.Kernel.Localization;
 using Kazo.Jarvis.Kernel.Messaging;
@@ -18,7 +19,7 @@ public static class ClaudeAnnouncementsSlice
 
     /// <summary>
     /// Adds the announcer, which watches the board of the tasks and publishes what Jarvis says (ADR 0024), the
-    /// keeper of the silence, the tools <c>start_quiet_period</c> and <c>get_claude_sessions</c>, and the page.
+    /// keeper of the silence (also offered as <see cref="IQuietTime"/>), the tools <c>start_quiet_period</c> and <c>get_claude_sessions</c>, and the page.
     /// Registered after the slice that starts the sessions: at start, that one marks the sessions lost when
     /// Jarvis closed, and those are not news.
     /// </summary>
@@ -33,6 +34,9 @@ public static class ClaudeAnnouncementsSlice
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<QuietTime>();
+
+        // The one silence of Jarvis (ADR 0032, section 4): the calls to the phone read it through the kernel.
+        services.TryAddSingleton<IQuietTime>(provider => provider.GetRequiredService<QuietTime>());
         services.AddSingleton(provider => new SessionAnnouncer(
             provider.GetRequiredService<ITaskBoard>(),
             provider.GetRequiredService<ISettingsStore>(),

@@ -57,7 +57,7 @@ slice that announces ── AnnouncementToSay(text, language, aloud) ──► A
 | --- | --- |
 | `SessionAnnouncer` | Watches the board of the tasks, decides what is news, publishes `AnnouncementToSay` |
 | `ClaudeAnnouncementsOptions` | Section `ClaudeCode.Announcements` of `config.json` |
-| `QuietTime` | When nothing is said: quiet hours and quiet period |
+| `QuietTime` | When nothing is said: quiet hours and quiet period. Offered to the other slices as the kernel contract `IQuietTime` (`Kernel/Desktop`, ADR 0032, section 4): it is the one silence of Jarvis, also read by the calls to the phone |
 | `QuietPeriodTool` | The tool `start_quiet_period` |
 | `SessionStatusTool` | The tool `get_claude_sessions` |
 | `ClaudeAnnouncementsPage` | The "Announcements" page |
