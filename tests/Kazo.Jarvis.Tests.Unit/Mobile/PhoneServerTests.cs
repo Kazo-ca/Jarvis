@@ -2,10 +2,13 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Net.Sockets;
 using Kazo.Jarvis.Adapters.Settings;
+using Kazo.Jarvis.Features.Mobile.Calls;
 using Kazo.Jarvis.Features.Mobile.Link;
 using Kazo.Jarvis.Features.Mobile.Pairing;
 using Kazo.Jarvis.Kernel.Assistant;
+using Kazo.Jarvis.Kernel.Messages.Phone;
 using Kazo.Jarvis.Kernel.Messaging;
+using Kazo.Jarvis.Kernel.Permissions;
 using Kazo.Jarvis.Kernel.PhoneLink;
 using Kazo.Jarvis.Kernel.Settings;
 using Kazo.Jarvis.Mobile.Server;
@@ -17,7 +20,9 @@ using Kazo.Jarvis.Tests.Unit.Adapters;
 using Kazo.Jarvis.Tests.Unit.Adapters.Secrets;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Kazo.Jarvis.Tests.Unit.Mobile;
 
@@ -38,11 +43,15 @@ public sealed class PhoneServerTests
     private CapturedLogs logs = null!;
     private ILoggerFactory factory = null!;
     private int port;
+    private FakeTimeProvider ringClock = null!;
+    private OneRequest request = null!;
 
     [SetUp]
     public void SetUp()
     {
         folder = new TemporaryFolder();
+        ringClock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        request = new OneRequest();
         settings = new JsonFileSettingsStore(folder.Paths, [], TimeProvider.System);
         vault = new FakeVault();
         logs = new CapturedLogs();
@@ -61,6 +70,7 @@ public sealed class PhoneServerTests
             .AddSingleton<PhoneRegistry>()
             .AddSingleton<IPairedPhones>(provider => provider.GetRequiredService<PhoneRegistry>())
             .AddSingleton<PhonePairing>()
+            .AddSingleton(provider => new PhoneRingDesk(ringClock, provider.GetRequiredService<IMessageBus>(), request, logger: provider.GetRequiredService<ILogger<PhoneRingDesk>>()))
             .BuildServiceProvider();
         port = FreePort();
         server = new PhoneServer(services, settings, vault, factory.CreateLogger<PhoneServer>(), port);
@@ -150,6 +160,37 @@ public sealed class PhoneServerTests
 
         await WaitUntilAsync(() => link.Status != PcLinkStatus.Connected);
         Assert.That(await link.SubmitTextAsync("Encore là ?"), Is.False);
+    }
+
+    [Test]
+    public async Task Jarvis_rings_the_paired_phones_only_and_the_first_to_accept_takes_the_call()
+    {
+        await OpenAsync();
+        var registry = services.GetRequiredService<PhoneRegistry>();
+        var pixel = await registry.AddAsync("Pixel");
+        var galaxy = await registry.AddAsync("Galaxy");
+        await using var first = await PhoneHubAsync(pixel);
+        await using var second = await PhoneHubAsync(galaxy);
+        await using var stranger = await PhoneHubAsync("not-a-token", expectConnected: false);
+
+        // A request notified, then still open after the delay (ADR 0032, section 1).
+        var desk = services.GetRequiredService<PhoneRingDesk>();
+        var open = request.Open();
+        await desk.HandleAsync(new PhoneNoticeSent(open.Id, PhoneNoticeKind.Interaction), CancellationToken.None);
+        ringClock.Advance(TimeSpan.FromMinutes(PhoneCallOptions.DefaultDelayMinutes));
+        await desk.CheckAsync();
+
+        await WaitUntilAsync(() => first.Rings.Count == 1 && second.Rings.Count == 1);
+        var ring = first.Rings.Single();
+        Assert.That(ring.Request, Is.EqualTo(open.Id));
+        Assert.That(stranger.Rings, Is.Empty, "An unpaired device never hears Jarvis ring (US5.9).");
+        Assert.That(stranger.Connection.State, Is.EqualTo(HubConnectionState.Disconnected));
+
+        Assert.That(await second.Connection.InvokeAsync<bool>(PhoneLinkContract.AnswerCall, ring.Id), Is.True);
+        Assert.That(await first.Connection.InvokeAsync<bool>(PhoneLinkContract.AnswerCall, ring.Id), Is.False, "Another phone took it.");
+        await WaitUntilAsync(() => first.Cancelled.Contains(ring.Id));
+        Assert.That(second.Cancelled, Is.Empty, "The phone that took the call stops by itself.");
+        Assert.That(logs.Text, Does.Contain("Phone calls: " + ring.Id + " accepted by"));
     }
 
     [Test]
@@ -473,6 +514,87 @@ public sealed class PhoneServerTests
     private sealed class IdleState : IAssistantStateReader
     {
         public AssistantState Current => AssistantState.Initial;
+    }
+
+    // A raw hub connection, as a phone makes it: the token of the pairing, and the certificate of the server pinned.
+    private async Task<PhoneHub> PhoneHubAsync(string token, bool expectConnected = true)
+    {
+        var fingerprint = server.Status.Fingerprint!;
+        bool Pinned(System.Security.Cryptography.X509Certificates.X509Certificate? certificate) =>
+            certificate is not null && string.Equals(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(certificate.GetRawCertData())), fingerprint, StringComparison.OrdinalIgnoreCase);
+        var connection = new HubConnectionBuilder()
+            .WithUrl(new Uri(Local, PhoneLinkContract.HubPath), options =>
+            {
+                options.AccessTokenProvider = () => Task.FromResult<string?>(token);
+                options.HttpMessageHandlerFactory = handler =>
+                {
+                    if (handler is HttpClientHandler client)
+                    {
+                        client.ServerCertificateCustomValidationCallback = (_, certificate, _, _) => Pinned(certificate);
+                    }
+
+                    return handler;
+                };
+                options.WebSocketConfiguration = socket => socket.RemoteCertificateValidationCallback = (_, certificate, _, _) => Pinned(certificate);
+            })
+            .Build();
+        var hub = new PhoneHub(connection);
+        connection.On<PhoneRing>(PhoneLinkContract.Ring, ring =>
+        {
+            lock (hub.Rings)
+            {
+                hub.Rings.Add(ring);
+            }
+        });
+        connection.On<Guid>(PhoneLinkContract.CancelRing, ring =>
+        {
+            lock (hub.Cancelled)
+            {
+                hub.Cancelled.Add(ring);
+            }
+        });
+        await connection.StartAsync();
+        if (expectConnected)
+        {
+            // The hub knows the link once it answered a first call.
+            await connection.InvokeAsync<PhoneSnapshot>(PhoneLinkContract.GetSnapshot);
+        }
+        else
+        {
+            await WaitUntilAsync(() => connection.State == HubConnectionState.Disconnected);
+        }
+
+        return hub;
+    }
+
+    private sealed class PhoneHub(HubConnection connection) : IAsyncDisposable
+    {
+        public HubConnection Connection { get; } = connection;
+
+        public List<PhoneRing> Rings { get; } = [];
+
+        public List<Guid> Cancelled { get; } = [];
+
+        public ValueTask DisposeAsync() => Connection.DisposeAsync();
+    }
+
+    private sealed class OneRequest : IOpenConfirmations
+    {
+        public event Action? Changed;
+
+        public OpenConfirmation? Current { get; private set; }
+
+        public OpenConfirmation Open()
+        {
+            var asked = new ConfirmationRequest(new ActionRequester(RequesterKind.Session, "claude-code"), "write_note", "Écrire la note.", "{}", ActionClass.Sensitive, ActionContext.None);
+            Current = new OpenConfirmation(Guid.NewGuid(), asked, "Écrire la note.", false);
+            Changed?.Invoke();
+            return Current;
+        }
+
+        public void Click(Guid id, bool approved) => throw new NotSupportedException();
+
+        public bool AnswerFromPhone(Guid id, bool approved, string phone, bool inApp) => throw new NotSupportedException();
     }
 
     private sealed class SilentBus : IMessageBus

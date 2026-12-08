@@ -1,5 +1,6 @@
 using Kazo.Jarvis.Kernel.Desktop;
 using Kazo.Jarvis.Kernel.Messages.Assistant;
+using Kazo.Jarvis.Kernel.Messages.Phone;
 using Kazo.Jarvis.Kernel.Messaging;
 using Kazo.Jarvis.Kernel.Permissions;
 using Kazo.Jarvis.Kernel.PhoneLink;
@@ -34,6 +35,7 @@ public sealed partial class PhoneNoticeDesk : IEventHandler<TurnStarted>, IEvent
     private readonly ISettingsStore? settings;
     private readonly TimeProvider time;
     private readonly ILogger logger;
+    private readonly IMessageBus? bus;
     private readonly ITimer ticker;
     private readonly Lock gate = new();
     private readonly SemaphoreSlim sending = new(1, 1);
@@ -49,13 +51,16 @@ public sealed partial class PhoneNoticeDesk : IEventHandler<TurnStarted>, IEvent
     /// <param name="activity">The activity at the PC; without it the PC is taken as idle.</param>
     /// <param name="settings">The delay; without it the default.</param>
     /// <param name="logger">Logs each notice sent, withdrawn, waited for or dropped, and each answer.</param>
+    /// <param name="bus">Where <see cref="PhoneNoticeSent"/> goes once a notice is sent, for the calls (ADR 0032, section 1).</param>
     public PhoneNoticeDesk(
         TimeProvider time,
         IOpenConfirmations? confirmations = null,
         IUserActivity? activity = null,
         ISettingsStore? settings = null,
-        ILogger<PhoneNoticeDesk>? logger = null)
+        ILogger<PhoneNoticeDesk>? logger = null,
+        IMessageBus? bus = null)
     {
+        this.bus = bus;
         ArgumentNullException.ThrowIfNull(time);
         this.time = time;
         this.confirmations = confirmations;
@@ -268,6 +273,10 @@ public sealed partial class PhoneNoticeDesk : IEventHandler<TurnStarted>, IEvent
 
         LogNotify(notice.Id, notice.Kind, notice.Critical, idle);
         await notified(notice).ConfigureAwait(false);
+        if (bus is not null)
+        {
+            await bus.PublishAsync(new PhoneNoticeSent(notice.Id, notice.Kind)).ConfigureAwait(false);
+        }
     }
 
     private void OnConfirmationsChanged()

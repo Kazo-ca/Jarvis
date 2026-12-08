@@ -39,4 +39,10 @@
   <data name="LastSeen" xml:space="preserve"><value>Dernier lien le {0}</value></data>
   <data name="NeverSeen" xml:space="preserve"><value>Jamais relié encore</value></data>
   <data name="Revoke" xml:space="preserve"><value>Révoquer</value></data>
+  <data name="CallsLabel" xml:space="preserve"><value>Appels de Jarvis</value></data>
+  <data name="CallsHint" xml:space="preserve"><value>Quand une demande d'accord notifiée au téléphone est toujours ouverte après ce délai, Jarvis fait sonner les téléphones joints, sauf pendant les heures de silence (page « Annonces »). Un seul appel par demande, sauf si vous ajoutez des tentatives.</value></data>
+  <data name="CallsEnabled" xml:space="preserve"><value>Jarvis peut appeler le téléphone</value></data>
+  <data name="CallsDelay" xml:space="preserve"><value>Minutes après la notification</value></data>
+  <data name="CallsRetries" xml:space="preserve"><value>Nouvelles tentatives après un appel manqué</value></data>
+  <data name="CallsRetryDelay" xml:space="preserve"><value>Minutes entre deux appels</value></data>
 </root>
