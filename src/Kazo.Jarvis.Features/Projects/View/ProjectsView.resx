@@ -414,4 +414,7 @@
   <data name="Offer_Big" xml:space="preserve">
     <value>Create a project from this subject</value>
   </data>
+  <data name="Branch" xml:space="preserve">
+    <value>Branch {0}</value>
+  </data>
 </root>

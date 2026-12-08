@@ -149,7 +149,11 @@
             <header class="pv-panel-head">
                 <div class="pv-panel-texts">
                     <h2 class="pv-panel-name">@NameOf(project)</h2>
-                    <p class="pv-panel-folder" data-project-folder>@(project.Folder ?? T["General_Note"])</p>
+                    <p class="pv-panel-folder"><span data-project-folder>@(project.Folder ?? T["General_Note"])</span>@if (project.Repository is { } repository)
+                    {
+                        @* The repository of its sessions, read by the board from the Git remote of their folder (mock-up 3). *@
+                        <span class="pv-panel-repo" data-project-repo="@repository"> · @ProjectsOverview.RepositoryName(repository)</span>
+                    }</p>
                     @if (!project.General)
                     {
                         <p class="pv-panel-agent" data-project-agent>◈ @T["Agent_Named", NameOf(project)]</p>
@@ -264,6 +268,10 @@
                     <p class="pv-label pv-subject-meta" data-subject-meta>
                         <span class="pv-chip">@T[whole ? "Chip_Project" : "Chip_Subject"]</span>
                         <span>@T[whole ? "ProjectThread" : "SubjectThread"]</span>
+                        @if (!whole && subject.Branch is { } branch)
+                        {
+                            <span data-subject-branch="@branch">· @T["Branch", branch]</span>
+                        }
                         @if (!whole && Started(subject) is { } started)
                         {
                             <span>· @T["Started", Moment(started)]</span>
@@ -1279,7 +1287,11 @@
     private RenderFragment SubjectRow(ProjectBoard project, SubjectBoard item, SubjectBoard? shown) =>
         @<button type="button" class="pv-subject @(item.Waiting > 0 ? "pv-amber" : null)" @key="item.Key" data-subject="@item.Key" data-subject-ended="@Flag(item.Ended)"
                  aria-current="@(ReferenceEquals(item, shown) ? "true" : null)" @onclick="() => State.Show(project.Id, item.Key)">
-            <span class="pv-subject-name"><i class="pv-dot" data-dot="@Dot(item)"></i>@NameOf(item)</span>
+            <span class="pv-subject-name"><i class="pv-dot" data-dot="@Dot(item)"></i>@NameOf(item)@if (item.Branch is { } branch && branch != NameOf(item))
+                {
+                    @* Its branch, when its name does not already say it (a subject renamed, or one of « Général »). *@
+                    <span class="pv-subject-tag" data-subject-tag>@branch</span>
+                }</span>
             <span class="pv-bar" aria-hidden="true">
                 @foreach (var step in item.Steps)
                 {

@@ -93,6 +93,24 @@ public sealed record SubjectBoard(string Key, string? Name, IReadOnlyList<TaskSt
     /// <summary>How many tasks wait for the user.</summary>
     public int Waiting => Steps.Count(step => step.Waits);
 
+    /// <summary>
+    /// The Git branch of the subject, without its prefix: the one its key names in a project (<c>branch:&lt;name&gt;</c>),
+    /// else the one all its tasks share; <see langword="null"/> when it has none or several.
+    /// </summary>
+    public string? Branch
+    {
+        get
+        {
+            if (Key.StartsWith(ProjectsOverview.BranchPrefix, StringComparison.Ordinal))
+            {
+                return Key[ProjectsOverview.BranchPrefix.Length..];
+            }
+
+            var topics = Steps.Select(step => step.Task.Topic).Distinct(StringComparer.Ordinal).ToList();
+            return topics is [{ } only] && only.StartsWith(ProjectsOverview.BranchPrefix, StringComparison.Ordinal) ? only[ProjectsOverview.BranchPrefix.Length..] : null;
+        }
+    }
+
     /// <summary>The last change of one of its tasks.</summary>
     public DateTimeOffset UpdatedAt => Steps.Count == 0 ? MadeAt ?? DateTimeOffset.MinValue : Steps.Max(step => step.Task.UpdatedAt);
 
@@ -134,6 +152,23 @@ public sealed record ProjectBoard(string Id, string Name, string? Folder, IReadO
     /// <summary>How many tasks wait for the user.</summary>
     public int Waiting => Subjects.Sum(subject => subject.Waiting);
 
+    /// <summary>
+    /// The Git repository of the project, read by the board from the remote of the folder of its sessions
+    /// (<c>host/owner/name</c>, <see cref="TaskKeys.Project"/>): the one most of its tasks work in. Without a session
+    /// in a Git folder, <see langword="null"/>. Not shown for the built-in project, whose subjects each have their own.
+    /// </summary>
+    public string? Repository => General
+        ? null
+        : Subjects
+            .SelectMany(subject => subject.Steps)
+            .Select(step => step.Task.Project)
+            .Where(ProjectsOverview.IsRepository)
+            .GroupBy(key => key, StringComparer.Ordinal)
+            .OrderByDescending(group => group.Count())
+            .ThenBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => group.Key)
+            .FirstOrDefault();
+
     /// <summary>The newest line of all its subjects: the last word of the thread of the project.</summary>
     public (SubjectBoard Subject, ThreadLine Line)? Last =>
         Subjects.SelectMany(subject => subject.Lines.Select(line => (subject, line))).OrderBy(item => item.line.At).Cast<(SubjectBoard, ThreadLine)?>().LastOrDefault();
@@ -152,6 +187,27 @@ public sealed record ProjectsOverview(IReadOnlyList<ProjectBoard> Projects, IRea
 
     /// <summary>The subject key of the thread of a project (ADR 0026, section 2).</summary>
     public const string ThreadKey = Kazo.Jarvis.Kernel.Conversation.ThreadAddress.ProjectThread;
+
+    /// <summary>The prefix of a subject key made from a branch (<see cref="TaskKeys.Topic"/>).</summary>
+    public const string BranchPrefix = "branch:";
+
+    /// <summary>Whether a project key of a task is a Git repository (<c>host/owner/name</c>) rather than the name of a folder.</summary>
+    /// <param name="key">A project key.</param>
+    /// <returns>Whether it names a repository.</returns>
+    public static bool IsRepository(string? key) => key is { Length: > 0 } && key.Contains('/', StringComparison.Ordinal);
+
+    /// <summary>
+    /// The name shown for a repository: <c>owner/name</c> on GitHub (as on the mock-up, « Kazo-ca/Jarvis »), the whole
+    /// key elsewhere.
+    /// </summary>
+    /// <param name="repository">A repository key.</param>
+    /// <returns>The name.</returns>
+    public static string RepositoryName(string repository)
+    {
+        ArgumentNullException.ThrowIfNull(repository);
+        const string GitHub = "github.com/";
+        return repository.StartsWith(GitHub, StringComparison.OrdinalIgnoreCase) ? repository[GitHub.Length..] : repository;
+    }
 
     /// <summary>How many tasks wait for the user, all projects together.</summary>
     public int Waiting => Projects.Sum(project => project.Waiting);
@@ -267,7 +323,6 @@ public sealed record ProjectsOverview(IReadOnlyList<ProjectBoard> Projects, IRea
             return null;
         }
 
-        const string Branch = "branch:";
-        return key.StartsWith(Branch, StringComparison.Ordinal) ? key[Branch.Length..] : TaskKeys.ProjectName(key);
+        return key.StartsWith(BranchPrefix, StringComparison.Ordinal) ? key[BranchPrefix.Length..] : TaskKeys.ProjectName(key);
     }
 }
