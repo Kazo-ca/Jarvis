@@ -37,6 +37,7 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     private readonly IPhoneSpeaker speaker;
     private readonly PhoneJournal? journal;
     private readonly IPhoneNotifications? notifications;
+    private readonly IIncomingCall? incomingCall;
     private readonly Lock gate = new();
     private readonly CancellationTokenSource stopping = new();
     private readonly SemaphoreSlim turn = new(1, 1);
@@ -47,6 +48,7 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     private string? lastFailure;
     private int failures;
     private PhoneNotice? openRequest;
+    private PhoneRing? incoming;
     private PairedPc? paired;
     private Uri? preferred;
 
@@ -62,6 +64,7 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     /// kept by a disconnected circuit does not hold the hub open and delay the shutdown. The MAUI host has none.
     /// </param>
     /// <param name="journal">The journal of the phone, whose lines are sent to the PC while it is reached.</param>
+    /// <param name="incomingCall">How the phone rings for a call from Jarvis (ADR 0032); none in a host without it.</param>
     public SignalRPcLink(
         IPairedPcStore store,
         TimeProvider time,
@@ -70,9 +73,16 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
         IPhoneSpeaker speaker,
         IPhoneNotifications? notifications = null,
         IHostApplicationLifetime? lifetime = null,
-        PhoneJournal? journal = null)
+        PhoneJournal? journal = null,
+        IIncomingCall? incomingCall = null)
     {
         this.journal = journal;
+        this.incomingCall = incomingCall;
+        if (incomingCall is not null)
+        {
+            incomingCall.Answered += OnIncomingAnswered;
+        }
+
         ArgumentNullException.ThrowIfNull(store);
         this.store = store;
         this.time = time;
@@ -135,6 +145,18 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
             lock (gate)
             {
                 return openRequest;
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public PhoneRing? IncomingCall
+    {
+        get
+        {
+            lock (gate)
+            {
+                return incoming;
             }
         }
     }
@@ -253,12 +275,70 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     }
 
     /// <inheritdoc />
+    public async Task<bool> AnswerIncomingCallAsync(Guid ring, bool accept, CancellationToken cancellationToken = default)
+    {
+        var method = accept ? PhoneLinkContract.AnswerCall : PhoneLinkContract.DeclineCall;
+        var taken = false;
+        if (Status == PcLinkStatus.Connected && current is { } attempt)
+        {
+            try
+            {
+                taken = await attempt.Connection.InvokeAsync<bool>(method, ring, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                // Any error, Android's own kinds included: the call is said not taken, and stops ringing here.
+                LogSendFailed(exception, method);
+            }
+        }
+
+        LogCallAnswer(ring, accept ? "accept" : "decline", taken, Status);
+        Update(() =>
+        {
+            if (incoming?.Id == ring)
+            {
+                incoming = null;
+            }
+        });
+
+        // Taken by this phone: the ringing becomes the call, and the call mode of ADR 0029 starts here. Otherwise
+        // (declined, taken elsewhere, over, PC not reached) the phone stops ringing.
+        try
+        {
+            if (accept && taken)
+            {
+                incomingCall?.Accept(ring);
+            }
+            else
+            {
+                incomingCall?.Stop(ring);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            LogRingFailed(exception, ring);
+        }
+
+        if (accept && taken)
+        {
+            await StartCallAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return taken;
+    }
+
+    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         store.Changed -= OnPairedChanged;
         if (notifications is not null)
         {
             notifications.Answered -= OnNotificationAnswered;
+        }
+
+        if (incomingCall is not null)
+        {
+            incomingCall.Answered -= OnIncomingAnswered;
         }
 
         await StopListeningAsync(0).ConfigureAwait(false);
@@ -477,6 +557,7 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
             if (read is not { } pc)
             {
                 PhoneNotice? dropped;
+                PhoneRing? ringing;
                 lock (gate)
                 {
                     Orb = PhoneOrbState.Initial;
@@ -484,6 +565,13 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
                     Call = PhoneCallState.None;
                     dropped = openRequest;
                     openRequest = null;
+                    ringing = incoming;
+                    incoming = null;
+                }
+
+                if (ringing is not null)
+                {
+                    incomingCall?.Stop(ringing.Id);
                 }
 
                 if (dropped is not null)
@@ -564,6 +652,8 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
         });
         connection.On<PhoneNotice>(PhoneLinkContract.Notify, notice => IfCurrent(connection, () => Notice(notice)));
         connection.On<Guid>(PhoneLinkContract.Withdraw, id => IfCurrent(connection, () => Withdraw(id)));
+        connection.On<PhoneRing>(PhoneLinkContract.Ring, ring => IfCurrent(connection, () => RingHere(ring)));
+        connection.On<Guid>(PhoneLinkContract.CancelRing, id => IfCurrent(connection, () => StopRinging(id)));
         connection.Reconnecting += error =>
         {
             LogLinkLost(error, "trying again at once");
@@ -880,6 +970,56 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
         }
     }
 
+    // Jarvis calls (ADR 0032, section 2): the screen shows the call and the phone rings.
+    private void RingHere(PhoneRing ring)
+    {
+        LogRing(ring.Id, ring.Request, ring.Critical);
+        Update(() => incoming = ring);
+        try
+        {
+            incomingCall?.Ring(ring);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            LogRingFailed(exception, ring.Id);
+        }
+    }
+
+    // Taken on another phone, request closed, or rung too long: the phone stops ringing.
+    private void StopRinging(Guid id)
+    {
+        LogRingCancelled(id);
+        Update(() =>
+        {
+            if (incoming?.Id == id)
+            {
+                incoming = null;
+            }
+        });
+
+        try
+        {
+            incomingCall?.Stop(id);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            LogRingFailed(exception, id);
+        }
+    }
+
+    // "Accept" or "Decline" on the ringing screen of Android, the car or a headset.
+    private void OnIncomingAnswered(Guid ring, bool accept) => _ = Task.Run(async () =>
+    {
+        try
+        {
+            await AnswerIncomingCallAsync(ring, accept, stopping.Token).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException)
+        {
+            // The link stops.
+        }
+    });
+
     // "Approve" or "Refuse" in a notification: not the open app, so the PC refuses to approve a critical request.
     private void OnNotificationAnswered(Guid id, bool approved) => _ = Task.Run(async () =>
     {
@@ -943,6 +1083,18 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Notices: {Id} received ({Kind}, critical: {Critical})")]
     private partial void LogNotice(Guid id, PhoneNoticeKind kind, bool critical);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Calls: Jarvis calls ({Ring}, request {Request}, critical: {Critical}); the phone rings")]
+    private partial void LogRing(Guid ring, Guid request, bool critical);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Calls: {Ring} stops ringing (taken elsewhere, closed or over)")]
+    private partial void LogRingCancelled(Guid ring);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Calls: {Answer} for {Ring} sent; taken by the PC: {Taken}; the link is {Status}")]
+    private partial void LogCallAnswer(Guid ring, string answer, bool taken, PcLinkStatus status);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Calls: the phone could not ring or stop ringing for {Ring}")]
+    private partial void LogRingFailed(Exception exception, Guid ring);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Notices: {Id} withdrawn by the PC")]
     private partial void LogWithdraw(Guid id);

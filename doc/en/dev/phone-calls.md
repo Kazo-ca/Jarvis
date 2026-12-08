@@ -51,10 +51,41 @@ proves it on the real HTTPS server.
 - A decline on one phone stops every phone.
 - "Never" is a "Jarvis may call the phone" box rather than a value of the delay.
 
+## Work item 3: the phone rings (`stage5/3-incoming-call`)
+
+| Piece | Role |
+| --- | --- |
+| `IIncomingCall` (`Mobile.UI`, `Mobile/Native`) | Native contract: `Ring`, `Accept`, `Stop`, `CheckAsync`, and `Answered` when "Accept" or "Decline" is pressed outside the app |
+| `SignalRPcLink` | Receives `Ring` and `CancelRing`, keeps the call (`IPcLink.IncomingCall`), answers with `AnswerCall` or `DeclineCall` (`AnswerIncomingCallAsync`); accepted and taken, it opens the call mode |
+| `PhoneHome` | "Jarvis is calling" card with the title of the request, "Decline" and "Accept"; a message when another phone already took the call |
+| `PhoneSettings` | "Calls from Jarvis" line: can the phone ring in full screen |
+| `AndroidIncomingCall` (Android) | Self-managed incoming call on the "Jarvis" account (`TelecomManager.addNewIncomingCall`), ringing through the full-screen notification |
+| `JarvisCalls`, `JarvisConnection`, `JarvisConnectionService` (Android) | Incoming connection (`OnCreateIncomingConnection`, `SetRinging`); "Accept" from the car or a headset (`OnAnswer`, `OnReject`); the accepted call becomes the call of the call mode instead of placing a new one |
+| `IncomingCallNotice`, `CallActionReceiver` (Android) | "Calls from Jarvis" channel (high importance, repeated call ringtone), `CallStyle.forIncomingCall` notification from Android 12, two buttons before; "Decline" by broadcast, "Accept" opens the app |
+| `MainActivity` (Android) | Opened by the ringing screen: shows over the lock screen, "Accept" answers the call |
+| `BrowserIncomingCall` | Browser: no ringtone, the card of the page is enough |
+| `SimulatedIncomingCall` (Web host) | For the E2E tests: buttons `#simulated-ringing-accept` and `#simulated-ringing-decline`, button `#simulate-ring-now` on the home page |
+
+Permission added: `USE_FULL_SCREEN_INTENT`. The kept service (`JarvisLinkService`) holds the link, so `Ring` arrives
+even with the screen closed.
+
+### Provisional choices of work item 3
+
+- When Android refuses the incoming call (Android 7, another call going on), the notification rings alone.
+- The notification goes by itself after 40 s (the PC stops the ringing at 30 s).
+- "Accept" opens the app over the lock screen; it stops showing there as soon as it goes to the background. Unlocking to
+  approve a sensitive action is work item 5.
+- An "Accept" pressed after the PC gave the call to another phone stops the ringing and the app says so.
+
+### Checked
+
+Unit tests (`PhoneServerTests`: the native ringing of the phone and the others stopping, on the real HTTPS server) and
+E2E (`MobileTests`: decline and accept). The Android code is only compiled by CI; **it never ran on a phone**: to check
+at the acceptance (work item 7), locked screen, car and headset included.
+
 ### Not done yet
 
-The phone does not react to `Ring` yet (work item 3); Jarvis does not state the request on an accepted call yet (work
-item 4).
+Jarvis does not state the request on an accepted call yet (work item 4).
 
 ## Work item 6: the call log (`stage5/6-call-log`)
 

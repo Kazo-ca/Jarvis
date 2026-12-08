@@ -48,7 +48,7 @@ public sealed partial class AndroidPhoneNotifications : IPhoneNotifications
     private static NotificationManager Manager =>
         (NotificationManager)(AppContext.GetSystemService(Context.NotificationService) ?? throw new InvalidOperationException("No notification service."));
 
-    /// <summary>Creates the three channels, once; Android keeps the user's settings of each.</summary>
+    /// <summary>Creates the channels (and the one of the calls of Jarvis), once; Android keeps the user's settings of each.</summary>
     /// <param name="context">The app.</param>
     public static void EnsureChannels(Context context)
     {
@@ -62,6 +62,7 @@ public sealed partial class AndroidPhoneNotifications : IPhoneNotifications
         manager.CreateNotificationChannel(new NotificationChannel(LinkChannel, NoticeTexts.LinkChannel, NotificationImportance.Low));
         manager.CreateNotificationChannel(new NotificationChannel(RequestsChannel, NoticeTexts.RequestsChannel, NotificationImportance.High));
         manager.CreateNotificationChannel(new NotificationChannel(AnnouncementsChannel, NoticeTexts.AnnouncementsChannel, NotificationImportance.Default));
+        IncomingCallNotice.EnsureChannel(context);
     }
 
     /// <summary>A button of a notification was pressed (<see cref="NoticeActionReceiver"/>).</summary>

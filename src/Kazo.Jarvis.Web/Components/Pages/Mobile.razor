@@ -6,6 +6,7 @@
 @inject SimulatedPairedPcStore PairedPc
 @inject IPhoneCallAudio CallAudio
 @inject IPhoneNotifications Notifications
+@inject IIncomingCall IncomingCall
 @implements IDisposable
 
 @* The phone in a browser (ADR 0028, section 4): the same root as the MAUI host, linked to the simulated Jarvis of this
@@ -45,6 +46,18 @@
     </ol>
 }
 
+@* Test hooks: the ringing screen of Android (ADR 0032, section 2). *@
+@if (IncomingCall is SimulatedIncomingCall incoming)
+{
+    <div class="mobile-test-hooks" id="simulated-ringing" data-ringing="@(incoming.Ringing?.Id.ToString() ?? "")" data-accepted="@(incoming.Accepted?.ToString() ?? "")">
+        @if (incoming.Ringing is { } ring)
+        {
+            <button type="button" id="simulated-ringing-accept" @onclick="() => incoming.Press(ring.Id, true)">Accept (ringing screen)</button>
+            <button type="button" id="simulated-ringing-decline" @onclick="() => incoming.Press(ring.Id, false)">Decline (ringing screen)</button>
+        }
+    </div>
+}
+
 @code {
     /// <summary><c>false</c> to start on the pairing screen.</summary>
     [SupplyParameterFromQuery(Name = "paired")]
@@ -60,6 +73,11 @@
         if (Notifications is SimulatedPhoneNotifications notifications)
         {
             notifications.Changed += OnNotificationsChanged;
+        }
+
+        if (IncomingCall is SimulatedIncomingCall incoming)
+        {
+            incoming.Changed += OnNotificationsChanged;
         }
 
         if (Away == true)
@@ -79,6 +97,11 @@
         if (Notifications is SimulatedPhoneNotifications notifications)
         {
             notifications.Changed -= OnNotificationsChanged;
+        }
+
+        if (IncomingCall is SimulatedIncomingCall incoming)
+        {
+            incoming.Changed -= OnNotificationsChanged;
         }
     }
 

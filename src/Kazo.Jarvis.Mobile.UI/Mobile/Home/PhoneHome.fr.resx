@@ -39,6 +39,10 @@
   <data name="RequestApprove" xml:space="preserve"><value>Approuver</value></data>
   <data name="RequestRefuse" xml:space="preserve"><value>Refuser</value></data>
   <data name="RequestNotTaken" xml:space="preserve"><value>Le PC n'a pas pris la réponse : la demande est peut-être déjà fermée, ou le PC n'est pas joint.</value></data>
+  <data name="IncomingKind" xml:space="preserve"><value>Jarvis appelle</value></data>
+  <data name="IncomingAccept" xml:space="preserve"><value>Accepter</value></data>
+  <data name="IncomingDecline" xml:space="preserve"><value>Refuser</value></data>
+  <data name="IncomingNotTaken" xml:space="preserve"><value>L'appel n'est plus là : un autre téléphone l'a pris, il est terminé, ou le PC n'est pas joint.</value></data>
   <data name="Calls" xml:space="preserve">
     <value>Appels</value>
   </data>

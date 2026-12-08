@@ -28,4 +28,9 @@
   <data name="AddressPlaceholder" xml:space="preserve"><value>Adresse du PC sur le VPN, comme pc.tailnet.ts.net</value></data>
   <data name="AddressAdd" xml:space="preserve"><value>Ajouter</value></data>
   <data name="AddressNotAnAddress" xml:space="preserve"><value>Ce n'est pas une adresse.</value></data>
+  <data name="Calls" xml:space="preserve"><value>Appels de Jarvis</value></data>
+  <data name="Calls_On" xml:space="preserve"><value>Activés : Jarvis peut faire sonner ce téléphone en plein écran, même verrouillé.</value></data>
+  <data name="Calls_PermissionDenied" xml:space="preserve"><value>Plein écran refusé par Android : un appel de Jarvis s'affiche en haut de l'écran sans ouvrir l'écran d'appel. Autorisez-le dans les paramètres d'Android, sous Applications, Jarvis, « Notifications en plein écran ».</value></data>
+  <data name="Calls_NotSupported" xml:space="preserve"><value>Cet écran ne sonne pas : un appel de Jarvis s'affiche ici, tant qu'il est ouvert.</value></data>
+  <data name="Calls_NoDevice" xml:space="preserve"><value>Ce téléphone ne permet pas les appels d'une appli (Android 8 ou plus récent) : un appel de Jarvis s'affiche comme une notification.</value></data>
 </root>

@@ -325,3 +325,34 @@
 .phone-request-actions button:disabled {
     opacity: 0.5;
 }
+
+/* Jarvis calls (ADR 0032, section 2): green like the answer button of a phone call. */
+.phone-incoming-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0 16px;
+    padding: 12px 14px;
+    border: 1px solid #3ddc84;
+    border-radius: 12px;
+    background: rgba(61, 220, 132, 0.08);
+}
+
+.phone-incoming-kind {
+    margin: 0;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #3ddc84;
+}
+
+.phone-incoming-decline {
+    background: #e5484d;
+    color: #fff;
+}
+
+.phone-incoming-accept {
+    background: #3ddc84;
+    color: #05070d;
+    font-weight: 600;
+}

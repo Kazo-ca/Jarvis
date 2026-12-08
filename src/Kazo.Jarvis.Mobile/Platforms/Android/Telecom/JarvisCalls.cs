@@ -41,6 +41,13 @@ public static partial class JarvisCalls
             return null;
         }
 
+        // A call of Jarvis the user just accepted (ADR 0032, section 2) is already declared: it becomes this call.
+        if (TakeAccepted() is { } accepted)
+        {
+            LogAdopted(Logger);
+            return accepted;
+        }
+
         try
         {
             if (context.GetSystemService(Context.TelecomService) is not TelecomManager telecom)
@@ -49,12 +56,7 @@ public static partial class JarvisCalls
                 return null;
             }
 
-            var handle = new PhoneAccountHandle(new ComponentName(context, Java.Lang.Class.FromType(typeof(JarvisConnectionService))), AccountId);
-            var builder = PhoneAccount.InvokeBuilder(handle, "Jarvis") ?? throw new Java.Lang.IllegalStateException("No phone account builder.");
-            builder.SetCapabilities((int)PhoneAccountCapability.SelfManaged);
-            builder.SetSupportedUriSchemes([PhoneAccount.SchemeSip]);
-            var account = builder.Build();
-            telecom.RegisterPhoneAccount(account);
+            var handle = RegisterAccount(context, telecom);
             if (!telecom.IsOutgoingCallPermitted(handle))
             {
                 LogNotPermitted(Logger);
@@ -94,6 +96,20 @@ public static partial class JarvisCalls
         }
     }
 
+    /// <summary>Registers the self-managed "Jarvis" account, once per call; Android keeps the last one.</summary>
+    /// <param name="context">The application.</param>
+    /// <param name="telecom">The telecom service.</param>
+    /// <returns>The handle of the account.</returns>
+    private static PhoneAccountHandle RegisterAccount(Context context, TelecomManager telecom)
+    {
+        var handle = new PhoneAccountHandle(new ComponentName(context, Java.Lang.Class.FromType(typeof(JarvisConnectionService))), AccountId);
+        var builder = PhoneAccount.InvokeBuilder(handle, "Jarvis") ?? throw new Java.Lang.IllegalStateException("No phone account builder.");
+        builder.SetCapabilities((int)PhoneAccountCapability.SelfManaged);
+        builder.SetSupportedUriSchemes([PhoneAccount.SchemeSip]);
+        telecom.RegisterPhoneAccount(builder.Build());
+        return handle;
+    }
+
     /// <summary>The service created the connection.</summary>
     /// <param name="connection">The connection.</param>
     internal static void Created(JarvisConnection connection)
@@ -126,6 +142,9 @@ public static partial class JarvisCalls
 
         waiting?.TrySetResult(null);
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Telecom: the call of Jarvis the user accepted becomes the call going on.")]
+    private static partial void LogAdopted(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Telecom: Android {Api} has no self-managed calls; the call uses the audio mode alone.")]
     private static partial void LogTooOld(ILogger logger, int api);

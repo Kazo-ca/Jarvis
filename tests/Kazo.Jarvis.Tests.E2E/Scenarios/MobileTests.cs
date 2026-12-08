@@ -260,6 +260,82 @@ public sealed class MobileTests : PageTest
         }
     }
 
+    [Test]
+    public async Task Jarvis_rings_the_phone_and_a_decline_stops_it_without_closing_the_request()
+    {
+        var pc = await OpenPcAsync();
+        var away = pc.Locator("#simulate-pc-away");
+        try
+        {
+            var note = "riz " + Guid.NewGuid().ToString("N")[..6];
+            await away.ClickAsync();
+            await Expect(away).ToHaveAttributeAsync("data-away", "true");
+            await AskOnThePhoneAsync("Écris une note " + note);
+            await Expect(Page.Locator("#simulated-notifications [data-kind='Interaction']")).ToHaveCountAsync(1, new() { Timeout = 10_000 });
+
+            // ADR 0032, section 1: still open ten minutes after its notification, the request rings the phone.
+            var incoming = await RingAsync(pc);
+            await Expect(incoming).ToHaveAttributeAsync("data-critical", "false");
+            await Expect(incoming.Locator("[data-phone-incoming-text]")).ToContainTextAsync(note);
+            await Expect(Page.Locator("#simulated-ringing")).Not.ToHaveAttributeAsync("data-ringing", string.Empty);
+
+            // "Decline" on Android's ringing screen: the phone stops, the request stays (section 2).
+            await Page.Locator("#simulated-ringing-decline").ClickAsync();
+            await Expect(incoming).ToHaveCountAsync(0, new() { Timeout = 10_000 });
+            await Expect(Page.Locator("#simulated-ringing")).ToHaveAttributeAsync("data-ringing", string.Empty);
+            await Expect(Phone.Locator("[data-phone-open-request]")).ToBeVisibleAsync();
+            await Expect(Phone).ToHaveAttributeAsync("data-call", "none");
+        }
+        finally
+        {
+            await LeaveCleanAsync(pc, away);
+        }
+    }
+
+    [Test]
+    public async Task Accepting_the_call_of_Jarvis_starts_the_call_on_this_phone()
+    {
+        var pc = await OpenPcAsync();
+        var away = pc.Locator("#simulate-pc-away");
+        try
+        {
+            await away.ClickAsync();
+            await Expect(away).ToHaveAttributeAsync("data-away", "true");
+            await AskOnThePhoneAsync("Écris une note thé " + Guid.NewGuid().ToString("N")[..6]);
+            await Expect(Page.Locator("#simulated-notifications [data-kind='Interaction']")).ToHaveCountAsync(1, new() { Timeout = 10_000 });
+
+            var incoming = await RingAsync(pc);
+            await incoming.Locator("[data-phone-incoming-accept]").ClickAsync();
+
+            // ADR 0032, section 2: the call mode of ADR 0029 opens on this phone.
+            await Expect(incoming).ToHaveCountAsync(0, new() { Timeout = 10_000 });
+            await Expect(Phone).ToHaveAttributeAsync("data-call", "here", new() { Timeout = 10_000 });
+            await Expect(Page.Locator("#simulated-ringing")).Not.ToHaveAttributeAsync("data-accepted", string.Empty);
+
+            await Phone.Locator("[data-phone-call-end]").ClickAsync();
+            await Expect(Phone).ToHaveAttributeAsync("data-call", "none", new() { Timeout = 10_000 });
+        }
+        finally
+        {
+            await LeaveCleanAsync(pc, away);
+        }
+    }
+
+    // The ten minutes after the notification pass at once; the call desk may hear of the notification a moment after
+    // the phone shows it, so the button is pressed again until the phone rings.
+    private async Task<ILocator> RingAsync(IPage pc)
+    {
+        var incoming = Phone.Locator("[data-phone-incoming]");
+        for (var tries = 0; tries < 20 && await incoming.CountAsync() == 0; tries++)
+        {
+            await pc.Locator("#simulate-ring-now").ClickAsync();
+            await Task.Delay(250);
+        }
+
+        await Expect(incoming).ToBeVisibleAsync(new() { Timeout = 10_000 });
+        return incoming;
+    }
+
     // A failed test must not leave a request open: the next tests would find Jarvis waiting.
     private async Task LeaveCleanAsync(IPage pc, ILocator away)
     {

@@ -51,10 +51,41 @@ le prouve sur le vrai serveur HTTPS.
 - Un refus sur un téléphone arrête tous les téléphones.
 - « Jamais » est une case « Jarvis peut appeler le téléphone » plutôt qu'une valeur du délai.
 
+## Chantier 3 : le téléphone sonne (`stage5/3-incoming-call`)
+
+| Pièce | Rôle |
+| --- | --- |
+| `IIncomingCall` (`Mobile.UI`, `Mobile/Native`) | Contrat natif : `Ring`, `Accept`, `Stop`, `CheckAsync`, et `Answered` quand « Accepter » ou « Refuser » est pressé hors de l'appli |
+| `SignalRPcLink` | Reçoit `Ring` et `CancelRing`, garde l'appel (`IPcLink.IncomingCall`), répond par `AnswerCall` ou `DeclineCall` (`AnswerIncomingCallAsync`) ; accepté et pris, il ouvre le mode « Appel » |
+| `PhoneHome` | Carte « Jarvis vous appelle » avec le titre de la demande, « Refuser » et « Accepter » ; message si un autre téléphone a déjà pris l'appel |
+| `PhoneSettings` | Ligne « Appels de Jarvis » : le téléphone peut-il sonner en plein écran |
+| `AndroidIncomingCall` (Android) | Appel entrant autogéré sur le compte « Jarvis » (`TelecomManager.addNewIncomingCall`), sonnerie par la notification plein écran |
+| `JarvisCalls`, `JarvisConnection`, `JarvisConnectionService` (Android) | Connexion entrante (`OnCreateIncomingConnection`, `SetRinging`) ; « Accepter » depuis la voiture ou un casque (`OnAnswer`, `OnReject`) ; l'appel accepté devient l'appel du mode « Appel » au lieu d'en placer un nouveau |
+| `IncomingCallNotice`, `CallActionReceiver` (Android) | Canal « Appels de Jarvis » (importance haute, sonnerie d'appel répétée), notification `CallStyle.forIncomingCall` dès Android 12, deux boutons avant ; « Refuser » par diffusion, « Accepter » ouvre l'appli |
+| `MainActivity` (Android) | Ouverte par l'écran de sonnerie : s'affiche par-dessus l'écran verrouillé, « Accepter » répond à l'appel |
+| `BrowserIncomingCall` | Navigateur : pas de sonnerie, la carte de la page suffit |
+| `SimulatedIncomingCall` (hôte Web) | Pour les tests E2E : boutons `#simulated-ringing-accept` et `#simulated-ringing-decline`, bouton `#simulate-ring-now` de l'accueil |
+
+Permission ajoutée : `USE_FULL_SCREEN_INTENT`. Le service maintenu (`JarvisLinkService`) garde le lien, donc `Ring`
+arrive même l'écran fermé.
+
+### Choix provisoires du chantier 3
+
+- Quand Android refuse l'appel entrant (Android 7, autre appel en cours), la notification sonne seule.
+- La notification disparaît d'elle-même après 40 s (le PC arrête la sonnerie à 30 s).
+- « Accepter » ouvre l'appli par-dessus l'écran verrouillé ; elle cesse de s'y afficher dès qu'elle passe en arrière-plan.
+  Le déverrouillage pour approuver une action sensible est le chantier 5.
+- Un « Accepter » pressé alors que le PC a déjà donné l'appel à un autre téléphone arrête la sonnerie et l'appli le dit.
+
+### Vérifié
+
+Tests unitaires (`PhoneServerTests` : la sonnerie native du téléphone et l'arrêt des autres sur le vrai serveur HTTPS) et
+E2E (`MobileTests` : refus et acceptation). Le code Android n'est compilé que par la CI ; **il n'a jamais tourné sur un
+téléphone** : à vérifier à la recette (chantier 7), écran verrouillé, voiture et casque compris.
+
 ### Pas encore fait
 
-Le téléphone ne réagit pas encore à `Ring` (chantier 3) ; Jarvis n'expose pas encore la demande à l'appel accepté
-(chantier 4).
+Jarvis n'expose pas encore la demande à l'appel accepté (chantier 4).
 
 ## Chantier 6 : le journal des appels (`stage5/6-call-log`)
 

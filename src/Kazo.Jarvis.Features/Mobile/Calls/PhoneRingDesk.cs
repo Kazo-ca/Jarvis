@@ -107,6 +107,21 @@ public sealed partial class PhoneRingDesk : IEventHandler<PhoneNoticeSent>, IEve
         }
     }
 
+    /// <summary>
+    /// Brings the due call to now, as if the delay were over. For a host that simulates the time passing (the Web test
+    /// host), whose clock cannot be moved; nothing when no call is due.
+    /// </summary>
+    public void CallNow()
+    {
+        lock (gate)
+        {
+            if (due is not null)
+            {
+                due = time.GetUtcNow();
+            }
+        }
+    }
+
     /// <inheritdoc />
     public ValueTask HandleAsync(PhoneNoticeSent message, CancellationToken cancellationToken)
     {

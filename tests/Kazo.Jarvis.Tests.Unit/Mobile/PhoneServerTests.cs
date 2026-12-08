@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.Sockets;
@@ -219,6 +220,43 @@ public sealed class PhoneServerTests
         Assert.That(stranger.Connection.State, Is.EqualTo(HubConnectionState.Disconnected), "An unpaired device is closed before it can ask (US5.9).");
         Assert.That(() => stranger.Connection.InvokeAsync<PhoneCallLogPage>(PhoneLinkContract.GetCallLog, 0), Throws.Exception);
         Assert.That(logs.Text, Does.Contain("asked GetCallLog: page 0: 1 call(s)"));
+    }
+
+    [Test]
+    public async Task A_call_accepted_on_the_ringing_screen_of_one_phone_stops_the_ringing_of_the_others()
+    {
+        await OpenAsync();
+        var registry = services.GetRequiredService<PhoneRegistry>();
+        var pixelRinger = new RecordingIncomingCall();
+        var galaxyRinger = new RecordingIncomingCall();
+        await using var pixel = new SignalRPcLink(
+            new MemoryStore { Pc = new PairedPc(Local, await registry.AddAsync("Pixel"), server.Status.Fingerprint, "PC") },
+            TimeProvider.System, NullLogger<SignalRPcLink>.Instance, new NoMicrophone(), new NoSpeaker(), incomingCall: pixelRinger);
+        await using var galaxy = new SignalRPcLink(
+            new MemoryStore { Pc = new PairedPc(Local, await registry.AddAsync("Galaxy"), server.Status.Fingerprint, "PC") },
+            TimeProvider.System, NullLogger<SignalRPcLink>.Instance, new NoMicrophone(), new NoSpeaker(), incomingCall: galaxyRinger);
+        await pixel.StartAsync();
+        await galaxy.StartAsync();
+        await WaitUntilAsync(() => pixel.Status == PcLinkStatus.Connected && galaxy.Status == PcLinkStatus.Connected);
+
+        var desk = services.GetRequiredService<PhoneRingDesk>();
+        var open = request.Open();
+        await desk.HandleAsync(new PhoneNoticeSent(open.Id, PhoneNoticeKind.Interaction), CancellationToken.None);
+        ringClock.Advance(TimeSpan.FromMinutes(PhoneCallOptions.DefaultDelayMinutes));
+        await desk.CheckAsync();
+
+        // Both phones ring through their native ringing (ADR 0032, section 10) and show the call in the app.
+        await WaitUntilAsync(() => pixelRinger.Rung.Count == 1 && galaxyRinger.Rung.Count == 1);
+        var ring = pixelRinger.Rung.Single();
+        Assert.That(pixel.IncomingCall?.Id, Is.EqualTo(ring.Id));
+
+        // "Accept" pressed on the lock screen of the Pixel: it takes the call, the Galaxy stops ringing.
+        pixelRinger.Press(ring.Id, accept: true);
+
+        await WaitUntilAsync(() => pixelRinger.Accepted.Contains(ring.Id) && galaxyRinger.Stopped.Contains(ring.Id));
+        Assert.That(pixelRinger.Stopped, Is.Empty);
+        Assert.That(galaxyRinger.Accepted, Is.Empty);
+        await WaitUntilAsync(() => pixel.IncomingCall is null && galaxy.IncomingCall is null);
     }
 
     [Test]
@@ -604,6 +642,27 @@ public sealed class PhoneServerTests
         public List<Guid> Cancelled { get; } = [];
 
         public ValueTask DisposeAsync() => Connection.DisposeAsync();
+    }
+
+    private sealed class RecordingIncomingCall : IIncomingCall
+    {
+        public event Action<Guid, bool>? Answered;
+
+        public ConcurrentQueue<PhoneRing> Rung { get; } = new();
+
+        public ConcurrentQueue<Guid> Accepted { get; } = new();
+
+        public ConcurrentQueue<Guid> Stopped { get; } = new();
+
+        public Task<NativeAvailability> CheckAsync(CancellationToken cancellationToken = default) => Task.FromResult(NativeAvailability.Available);
+
+        public void Ring(PhoneRing ring) => Rung.Enqueue(ring);
+
+        public void Accept(Guid ring) => Accepted.Enqueue(ring);
+
+        public void Stop(Guid ring) => Stopped.Enqueue(ring);
+
+        public void Press(Guid ring, bool accept) => Answered?.Invoke(ring, accept);
     }
 
     private sealed class OneRequest : IOpenConfirmations
