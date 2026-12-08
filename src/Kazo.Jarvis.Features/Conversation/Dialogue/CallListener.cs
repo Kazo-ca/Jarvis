@@ -34,8 +34,10 @@ public sealed class CallListener : IEventHandler<TurnStarted>, IEventHandler<Tur
         ArgumentNullException.ThrowIfNull(message);
         lock (gate)
         {
-            // An announcement or a typed request says nothing of whether the user is still talking.
-            spoken = message.Input == TurnInput.Voice ? message.Turn : TurnId.None;
+            // A typed request or an announcement on the PC says nothing of whether the user is still talking; the
+            // first sentence of a call, said on the phone that calls (ADR 0032, section 8), is followed by listening.
+            var callSentence = message.Input == TurnInput.Announcement && message.Device is not null && message.Device == call.Device && call.Active;
+            spoken = message.Input == TurnInput.Voice || callSentence ? message.Turn : TurnId.None;
         }
 
         return ValueTask.CompletedTask;

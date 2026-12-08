@@ -42,6 +42,7 @@ public static class ConversationSlice
         services.TryAddSingleton<CallDesk>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<Kazo.Jarvis.Kernel.Messages.Conversation.CallStartRequested>, CallDesk>(CallDeskOf));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<Kazo.Jarvis.Kernel.Messages.Conversation.CallEndRequested>, CallDesk>(CallDeskOf));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<Kazo.Jarvis.Kernel.Messages.Phone.CallAnswered>, CallDesk>(CallDeskOf));
         services.AddHostedService(CallDeskOf);
 
         services.TryAddSingleton<ConversationEngine>();

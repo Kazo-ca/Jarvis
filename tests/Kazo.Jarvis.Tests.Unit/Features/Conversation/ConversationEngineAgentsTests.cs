@@ -445,6 +445,36 @@ public sealed partial class ConversationEngineTests
     }
 
     [Test]
+    public async Task The_first_sentence_of_a_call_from_a_phone_is_said_on_it_then_Jarvis_listens_to_it()
+    {
+        callMode.Start("Pixel");
+
+        // ADR 0032, section 8: « Oui, Monsieur ? » is an announcement turn on the phone, followed by listening.
+        await Bus.PublishAsync<AssistantInput>(new AnnouncementSubmitted("Oui, Monsieur ?") { Device = "Pixel" });
+        var greeting = State.Current.CurrentTurn;
+        var device = State.Current.TurnDevice;
+        await Bus.PublishAsync<AssistantInput>(new FirstSentenceReady(greeting));
+        await Bus.PublishAsync<AssistantInput>(new SpeechEnded(greeting));
+
+        await Eventually(() => State.Current.Phase == AssistantPhase.Listening);
+        Assert.Multiple(() =>
+        {
+            Assert.That(device, Is.EqualTo("Pixel"));
+            Assert.That(State.Current.CurrentTurn, Is.Not.EqualTo(greeting));
+            Assert.That(State.Current.TurnDevice, Is.EqualTo("Pixel"));
+        });
+
+        // Outside a call, an announcement on the PC ends at rest.
+        await Bus.PublishAsync<AssistantInput>(new StopRequested());
+        callMode.End();
+        await Bus.PublishAsync<AssistantInput>(new AnnouncementSubmitted("La session est terminée."));
+        var announcement = State.Current.CurrentTurn;
+        await Bus.PublishAsync<AssistantInput>(new FirstSentenceReady(announcement));
+        await Bus.PublishAsync<AssistantInput>(new SpeechEnded(announcement));
+        Assert.That(State.Current.Phase, Is.EqualTo(AssistantPhase.Idle));
+    }
+
+    [Test]
     public void A_call_starts_on_a_few_sentences_and_ends_on_a_goodbye_alone()
     {
         Assert.Multiple(() =>

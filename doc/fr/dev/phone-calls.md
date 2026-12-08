@@ -83,6 +83,32 @@ Tests unitaires (`PhoneServerTests` : la sonnerie native du téléphone et l'arr
 E2E (`MobileTests` : refus et acceptation). Le code Android n'est compilé que par la CI ; **il n'a jamais tourné sur un
 téléphone** : à vérifier à la recette (chantier 7), écran verrouillé, voiture et casque compris.
 
+## Chantier 4 : Jarvis expose la demande (`stage5/4-call-exposes-request`)
+
+| Pièce | Rôle |
+| --- | --- |
+| `CallDesk` (`Conversation/Dialogue`) | Écoute `CallAnswered` ; quand le téléphone qui vient de prendre l'appel ouvre le mode « Appel » (moins d'une minute après), la première phrase est la demande ouverte ; sinon « Oui, Monsieur ? » / « Yes, sir? », sans le modèle |
+| `AnnouncementSubmitted.Device` (noyau) | La première phrase est un tour d'annonce dit sur le téléphone qui appelle, pas sur le PC |
+| `CallListener` | Après la première phrase d'un appel, Jarvis écoute le téléphone, comme après une réponse |
+
+La phrase de la demande : « Monsieur, la session « X » attend votre accord : <résumé>. Répondez sur le téléphone, avec
+Approuver ou Refuser. » Les demandes de `IOpenConfirmations` sont toutes « Sensible » ou « Critique » : pendant un
+appel elles ne s'approuvent jamais à la voix (ADR 0032, section 6), d'où la réponse sur le téléphone (la carte de
+demande de l'accueil, canal `phone-app`). Le déverrouillage vient au chantier 5.
+
+L'orbe du PC a déjà l'aspect « interaction requise » pendant la sonnerie : la demande ouverte le lui donne
+(`InteractionOpened`, ADR 0023) du début à la fin, sonnerie comprise. L'appel en cours se voit sur les deux orbes par
+`CallStateChanged` (étape 4).
+
+### Choix provisoires du chantier 4
+
+- La salutation et la demande ne sont dites qu'au repos ; si Jarvis parle déjà, l'appel écoute aussitôt, sans phrase.
+- Seul l'appel lancé depuis le téléphone salue ; le bouton « Appeler » du PC ne change pas.
+- La première phrase n'est pas écrite dans la conversation.
+- Le projet de la demande n'est pas dit : la demande de confirmation ne le porte pas (seulement la session).
+
 ### Pas encore fait
 
-Jarvis n'expose pas encore la demande à l'appel accepté (chantier 4).
+- Une demande due pendant un appel déjà en cours n'est pas exposée au prochain repos : le téléphone ne sonne pas
+  (chantier 2) et la carte de demande reste sur le téléphone.
+- Approuver pendant l'appel avec le déverrouillage du téléphone (chantier 5).
