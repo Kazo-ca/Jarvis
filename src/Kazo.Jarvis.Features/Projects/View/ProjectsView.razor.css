@@ -1321,6 +1321,13 @@
 
 .pv-decision {
     color: var(--jarvis-text);
+    overflow-wrap: anywhere;
+}
+
+/* The card of « À traiter » is no longer a button since it holds buttons: its width counts its padding, as a
+   button's did, or it spreads over the next card. */
+.pv-wait {
+    box-sizing: border-box;
 }
 
 .pv-wait[data-attention-decides="true"] .pv-input-send {
