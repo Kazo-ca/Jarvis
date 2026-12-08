@@ -314,9 +314,8 @@ Chantier 40, d'après la maquette 2.
 - **Captures.** `design/screenshots/capture.cjs` passe en français, donne un nom à l'utilisateur et ajoute
   deux projets avant de prendre les images.
 
-Pas fait (voir « Finitions de la vue » pour la suite) : la grande carte de la proposition dans le fil du sujet
-(maquette 4), la proposition reste dans le panneau ; les erreurs dans « À traiter », la vue ne connaît que ce
-qui attend.
+Pas fait : les erreurs dans « À traiter », la vue ne connaît que ce qui attend. La suite est dans
+« Finitions de la vue ».
 
 ## Finitions de la vue
 
@@ -331,6 +330,11 @@ Chantiers 41 à 44, ce qui restait après le chantier 40.
   Un clic là est un clic sur le PC, le même canal que la fenêtre de confirmation et l'éventail. La tâche qui
   pose la demande compte dans « À traiter » et dans le badge du rail même si son état ne dit pas encore
   qu'elle attend ; une demande qu'aucune tâche ne pose (un outil de la conversation) a sa propre carte.
+- **La proposition dans le fil du sujet** (chantier 43, maquette 4). Le panneau de « Général » la dit en
+  quelques mots (« Vous travaillez beaucoup sur … En faire un projet ? ») avec « Créer le projet », « Plus
+  tard » et « Non ». « Créer le projet » ouvre le sujet : au bas de son fil, une ligne `*` de Jarvis dit
+  pourquoi, puis la grande carte « Créer un projet à partir de ce sujet » porte le nom, le dossier, ce qui
+  sera déplacé, et « Créer le projet », « Changer le dossier », « Plus tard ».
 
 ## Tranche `Projects/View`
 
@@ -380,7 +384,7 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
     carte.
 14. Un message écrit au sujet de Général (sans `T3>`) suit, après la création du projet, la tâche la plus
     récente au moment où il a été écrit.
-15. La proposition n'est montrée que dans le panneau de « Général » ; Jarvis ne la dit pas à voix haute et
+15. La proposition n'est montrée que dans « Général » (le panneau et le fil du sujet) ; Jarvis ne la dit pas à voix haute et
     l'orbe ne la signale pas.
 16. (Construit au chantier 33.) Un sujet fait à la main ne se renomme pas et ne se supprime pas encore (les
     archives ne sont pas construites) ; un sujet d'un projet supprimé n'est plus montré mais reste dans les réglages.
@@ -455,7 +459,8 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
   session) ; le scénario Playwright du nouveau sujet ouvre le fil de la tâche (fichier `NOTES.md`, journal
   déplié puis replié, contenu jamais montré) et celui de la session à la main vérifie « pas de journal ».
 - Finitions : le scénario Playwright du fil qui suit (fenêtre basse, fil remonté, « Nouvelles lignes ») ;
-  celui de la demande d'une session autorisée depuis sa carte d'« À traiter ».
+  celui de la demande d'une session autorisée depuis sa carte d'« À traiter » ; celui de la proposition passe
+  par la carte courte du panneau puis la grande carte du fil.
 
 ## Vérifications sur Windows
 

@@ -182,26 +182,15 @@
                    never creates it by itself (ADR 0026, section 6). *@
                 @foreach (var offer in Offers())
                 {
-                    <div class="pv-offer" data-offer="@offer.Subject" @key="@("offer:" + offer.Subject)">
+                    @* The panel says it in a few words (mock-up 4); the card that creates the project is in the thread
+                       of the subject, where its tasks and messages are. *@
+                    <div class="pv-offer pv-offer-small" data-offer-panel="@offer.Subject" @key="@("offer:" + offer.Subject)">
                         <p class="pv-label pv-offer-head">◇ @T["Offer_Head"]</p>
-                        <p class="pv-offer-title">@T["Offer_Title", offer.Name]</p>
-                        <p class="pv-offer-why">@T["Offer_Why", offer.Tasks, offer.Messages, options.OfferDays]</p>
-                        <label class="pv-offer-field">
-                            <span>@T["Offer_Name"]</span>
-                            <input type="text" class="pv-input-text" data-offer-name maxlength="60" autocomplete="off"
-                                   value="@OfferName(offer)" @oninput="change => offerNames[offer.Subject] = change.Value?.ToString() ?? string.Empty" />
-                        </label>
-                        <p class="pv-offer-folder" data-offer-folder>@T["Offer_Folder", offer.Folder]</p>
-                        <p class="pv-offer-why">@T["Offer_Moved"]</p>
-                        @if (offerProblem == offer.Subject)
-                        {
-                            <p class="pv-note pv-problem" role="alert" data-offer-problem>@T["Offer_Failed"]</p>
-                        }
+                        <p class="pv-offer-why">@T["Offer_Panel", offer.Name, offer.Tasks, offer.Messages, options.OfferDays]</p>
                         <div class="pv-offer-actions">
-                            <button type="button" class="pv-input-send" data-offer-create disabled="@string.IsNullOrWhiteSpace(OfferName(offer))" @onclick="() => CreateFromAsync(offer)">@T["Offer_Create"]</button>
-                            <button type="button" class="pv-offer-button" data-offer-folder-change @onclick="NewProjectAsync">@T["Offer_ChangeFolder"]</button>
-                            <button type="button" class="pv-offer-button" data-offer-later @onclick="() => LaterAsync(offer)">@T["Offer_Later"]</button>
-                            <button type="button" class="pv-offer-button" data-offer-refuse @onclick="() => RefuseAsync(offer)">@T["Offer_Refuse"]</button>
+                            <button type="button" class="pv-input-send" data-offer-open @onclick="() => State.Show(project.Id, offer.Subject)">@T["Offer_Open"]</button>
+                            <button type="button" class="pv-offer-button" data-offer-panel-later @onclick="() => LaterAsync(offer)">@T["Offer_Later"]</button>
+                            <button type="button" class="pv-offer-button" data-offer-panel-refuse @onclick="() => RefuseAsync(offer)">@T["Offer_No"]</button>
                         </div>
                     </div>
                 }
@@ -400,6 +389,35 @@
                                 <span class="pv-text">@Tag(message)@(message.Answer.Length == 0 && message.Pending ? "…" : message.Answer)</span>
                             </li>
                         }
+                    }
+                    @if (project.General && !whole && Offers().FirstOrDefault(item => item.Subject == subject.Key) is { } offer)
+                    {
+                        @* Jarvis offers, in the thread of the subject, to make a project of it (ADR 0026, section 6;
+                           mock-up 4). It never creates it by itself. *@
+                        <li class="pv-line" data-thread-line="Offer">
+                            <span class="pv-time">@Clock(Time.GetUtcNow())</span>
+                            <span class="pv-who">*</span>
+                            <span class="pv-text">@T["Offer_Line", offer.Messages, offer.Tasks, options.OfferDays]</span>
+                        </li>
+                        <li class="pv-offer pv-offer-big" data-offer="@offer.Subject" @key="@("offer:" + offer.Subject)">
+                            <p class="pv-label pv-offer-head">◇ @T["Offer_Big"]</p>
+                            <label class="pv-offer-field">
+                                <span>@T["Offer_Name"]</span>
+                                <input type="text" class="pv-input-text" data-offer-name maxlength="60" autocomplete="off"
+                                       value="@OfferName(offer)" @oninput="change => offerNames[offer.Subject] = change.Value?.ToString() ?? string.Empty" />
+                            </label>
+                            <p class="pv-offer-folder" data-offer-folder>@T["Offer_Folder", offer.Folder]</p>
+                            <p class="pv-offer-why">@T["Offer_Moved"]</p>
+                            @if (offerProblem == offer.Subject)
+                            {
+                                <p class="pv-note pv-problem" role="alert" data-offer-problem>@T["Offer_Failed"]</p>
+                            }
+                            <div class="pv-offer-actions">
+                                <button type="button" class="pv-input-send" data-offer-create disabled="@string.IsNullOrWhiteSpace(OfferName(offer))" @onclick="() => CreateFromAsync(offer)">@T["Offer_Create"]</button>
+                                <button type="button" class="pv-offer-button" data-offer-folder-change @onclick="NewProjectAsync">@T["Offer_ChangeFolder"]</button>
+                                <button type="button" class="pv-offer-button" data-offer-later @onclick="() => LaterAsync(offer)">@T["Offer_Later"]</button>
+                            </div>
+                        </li>
                     }
                     @foreach (var kept in Kept.Waiting.Where(kept => kept.Address.Project == project.Id && kept.Address.Subject == subject.Key))
                     {

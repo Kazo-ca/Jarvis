@@ -1327,3 +1327,14 @@
     border-color: var(--jarvis-amber);
     color: var(--jarvis-amber);
 }
+
+/* Work item 43: the offer in a few words in the panel, and its card in the thread of the subject (mock-up 4). */
+.pv-offer-small {
+    margin: 0.4rem 0;
+}
+
+.pv-offer-big {
+    align-self: stretch;
+    max-width: 36rem;
+    margin: 0.2rem 0 0.4rem 10.9rem;
+}
