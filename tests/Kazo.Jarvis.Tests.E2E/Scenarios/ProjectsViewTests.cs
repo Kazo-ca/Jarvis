@@ -376,12 +376,18 @@ public sealed class ProjectsViewTests : PageTest
         await PressAsync("#hand-session-work");
         await Orb.DblClickAsync();
         await View.Locator($"[data-rail='{General}']").ClickAsync();
-        var offer = View.Locator("[data-offer='kazo-bar']");
+
+        // The panel says it in a few words; its button leads to the card in the thread of the subject (mock-up 4).
+        var brief = View.Locator("[data-offer-panel='kazo-bar']");
+        await Expect(brief).ToContainTextAsync("kazo-bar");
+        await brief.Locator("[data-offer-open]").ClickAsync();
+        await Expect(View.Locator("[data-subject-thread='kazo-bar']")).ToHaveCountAsync(1);
+        var offer = View.Locator("[data-thread] [data-offer='kazo-bar']");
+        await Expect(View.Locator("[data-thread-line='Offer']")).ToHaveCountAsync(1);
         await Expect(offer.Locator("[data-offer-folder]")).ToContainTextAsync(Folder);
         await Expect(offer.Locator("[data-offer-name]")).ToHaveValueAsync("kazo-bar");
 
         // A message written in the thread of the subject before the project exists.
-        await View.Locator("[data-subject='kazo-bar']").ClickAsync();
         await WriteAsync("note pour le futur projet");
         var requests = View.Locator("[data-thread-message='request']");
         await Expect(requests.Last).ToContainTextAsync("note pour le futur projet");
@@ -402,9 +408,13 @@ public sealed class ProjectsViewTests : PageTest
         await RestoreAsync();
         await Orb.DblClickAsync();
         await View.Locator($"[data-rail='{General}']").ClickAsync();
+        await Expect(brief).ToHaveCountAsync(1);
+        await View.Locator("[data-subject='kazo-bar']").ClickAsync();
         await Expect(offer).ToHaveCountAsync(1);
         await offer.Locator("[data-offer-later]").ClickAsync();
         await Expect(offer).ToHaveCountAsync(0);
+        await Expect(brief).ToHaveCountAsync(0);
+        await Expect(View.Locator("[data-thread-line='Offer']")).ToHaveCountAsync(0);
         await Expect(View.Locator("[data-subject='kazo-bar']")).ToHaveCountAsync(1);
     }
 

@@ -310,8 +310,8 @@ Work item 40, after mock-up 2.
 - **Captures.** `design/screenshots/capture.cjs` switches to French, gives the user a name and adds two
   projects before taking the pictures.
 
-Not done (see "Finishing the view" for what came next): the large card of the offer in the thread of the subject (mock-up 4), the offer stays
-in the panel; the errors in "To handle", the view only knows what waits.
+Not done: the errors in "To handle", the view only knows what waits. What came next is in "Finishing the
+view".
 
 ## Finishing the view
 
@@ -326,6 +326,11 @@ Work items 41 to 44, what was left after work item 40.
   A click there is a click on the PC, the same channel as the confirmation window and the fan. The task that
   asks counts in "To handle" and in the badge of the rail even when its status does not say yet that it
   waits; a request no task asks (a tool of the conversation) has its own card.
+- **The offer in the thread of the subject** (work item 43, mock-up 4). The panel of "General" says it in a
+  few words ("You work a lot on … Make a project of it?") with "Create the project", "Later" and "No".
+  "Create the project" opens the subject: at the foot of its thread, a `*` line of Jarvis says why, then the
+  large card "Create a project from this subject" carries the name, the folder, what will be moved, and
+  "Create the project", "Change the folder", "Later".
 
 ## Slice `Projects/View`
 
@@ -374,7 +379,7 @@ To be confirmed by Benoit:
 13. "Later" means 7 days. "Change the folder" leads to the "Projects" page instead of a field in the card.
 14. A message written to the subject of General (with no `T3>`) follows, once the project is created, the
     task that was the newest when it was written.
-15. The offer is shown only in the panel of "General"; Jarvis does not say it aloud and the orb does not
+15. The offer is shown only in "General" (the panel and the thread of the subject); Jarvis does not say it aloud and the orb does not
     signal it.
 16. (Built in work item 33.) A subject made by hand cannot be renamed or removed yet (the archives are not
     built); a subject of a
@@ -451,7 +456,8 @@ To be confirmed by Benoit:
   subject opens the thread of the task (file `NOTES.md`, log unfolded then folded, content never shown) and the
   one of the session started by hand checks "no log".
 - Finishing: the Playwright scenario of the thread that follows (short window, thread scrolled up, "New
-  lines"); the one of the request of a session allowed from its card in "To handle".
+  lines"); the one of the request of a session allowed from its card in "To handle"; the one of the offer goes
+  through the short card of the panel, then the large card of the thread.
 
 ## Windows checks
 
