@@ -26,6 +26,8 @@ public static class ConfirmationSlice
         services.TryAddSingleton<IOpenConfirmations>(provider => provider.GetRequiredService<ConfirmationDesk>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<ConfirmationAnswerHeard>, ConfirmationDesk>(
             provider => provider.GetRequiredService<ConfirmationDesk>()));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<Kazo.Jarvis.Kernel.Messages.Conversation.CallStateChanged>, ConfirmationDesk>(
+            provider => provider.GetRequiredService<ConfirmationDesk>()));
 
         // After the models page (40): the permissions come last, with the log of the decisions (50).
         services.AddSingleton(new SettingsPage(PageKey, typeof(ConfirmationSettingsPage), typeof(ConfirmationSettingsPage), "Title", Order: 45));

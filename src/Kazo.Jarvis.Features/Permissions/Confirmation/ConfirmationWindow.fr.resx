@@ -27,6 +27,9 @@
   <data name="Question_Voice" xml:space="preserve">
     <value>Confirmez-vous ?</value>
   </data>
+  <data name="Question_Unlock" xml:space="preserve">
+    <value>Déverrouillez le téléphone pour approuver.</value>
+  </data>
   <data name="Question_Click" xml:space="preserve">
     <value>Approuvez ou refusez dans la fenêtre.</value>
   </data>

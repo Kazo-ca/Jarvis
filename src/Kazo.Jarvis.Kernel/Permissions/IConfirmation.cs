@@ -1,4 +1,5 @@
 using Kazo.Jarvis.Kernel.Assistant;
+using Kazo.Jarvis.Kernel.PhoneLink;
 
 namespace Kazo.Jarvis.Kernel.Permissions;
 
@@ -67,6 +68,18 @@ public interface IOpenConfirmations
     /// <param name="inApp">Whether the answer comes from the open app rather than from the notification.</param>
     /// <returns>Whether the answer was taken.</returns>
     bool AnswerFromPhone(Guid id, bool approved, string phone, bool inApp);
+
+    /// <summary>
+    /// The end of the unlock prompt of the phone of a call (ADR 0032, section 6): unlocked approves through the strong
+    /// channel <see cref="ConfirmationChannels.PhoneCall"/>, cancelled refuses, a failure is counted (three end the
+    /// call, the request stays open), unavailable leaves the request waiting. Ignored when <paramref name="id"/> is
+    /// no longer the open request.
+    /// </summary>
+    /// <param name="id">The request that was shown.</param>
+    /// <param name="result">How the prompt ended.</param>
+    /// <param name="phone">The paired phone, for the log.</param>
+    /// <returns>Whether the answer was taken.</returns>
+    bool AnswerFromCall(Guid id, PhoneUnlockResult result, string phone) => false;
 }
 
 /// <summary>The open request, as the confirmation window and the fan show it.</summary>
@@ -111,6 +124,12 @@ public static class ConfirmationChannels
     /// approves "Critical".
     /// </summary>
     public const string PhoneApp = "phone-app";
+
+    /// <summary>
+    /// The phone of a call, unlocked by its owner (ADR 0032, section 6): a strong channel, it approves "Sensitive" and
+    /// "Critical". During a call the voice alone no longer approves either.
+    /// </summary>
+    public const string PhoneCall = "phone-call";
 }
 
 /// <summary>The turn an action was asked in: it decides what Jarvis says aloud (ADR 0023, section 2).</summary>
