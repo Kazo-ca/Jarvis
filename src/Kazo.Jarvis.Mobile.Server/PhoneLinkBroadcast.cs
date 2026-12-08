@@ -38,6 +38,7 @@ public sealed class PhoneLinkBroadcast : IHostedService
         desk.CallChanged += SendCallAsync;
         notices.Notified += SendNoticeAsync;
         notices.Withdrawn += SendWithdrawAsync;
+        notices.ConfirmOnPhone += ConfirmOnPhoneAsync;
         if (rings is not null)
         {
             rings.Ringing += RingAsync;
@@ -55,6 +56,7 @@ public sealed class PhoneLinkBroadcast : IHostedService
         desk.CallChanged -= SendCallAsync;
         notices.Notified -= SendNoticeAsync;
         notices.Withdrawn -= SendWithdrawAsync;
+        notices.ConfirmOnPhone -= ConfirmOnPhoneAsync;
         if (rings is not null)
         {
             rings.Ringing -= RingAsync;
@@ -86,6 +88,12 @@ public sealed class PhoneLinkBroadcast : IHostedService
         Task.WhenAll(connections.All()
             .Where(entry => except is null || !string.Equals(entry.Phone, except, StringComparison.Ordinal))
             .Select(entry => hub.Clients.Client(entry.Connection).SendAsync(PhoneLinkContract.CancelRing, ring)));
+
+    // Only the phone of the call shows the unlock prompt (ADR 0032, section 6).
+    private Task ConfirmOnPhoneAsync(string phone, PhoneConfirmation confirmation) =>
+        Task.WhenAll(connections.All()
+            .Where(entry => string.Equals(entry.Phone, phone, StringComparison.Ordinal))
+            .Select(entry => hub.Clients.Client(entry.Connection).SendAsync(PhoneLinkContract.ConfirmOnPhone, confirmation)));
 
     // Each phone is told whether the call is on it (ADR 0029, section 4).
     private Task SendCallAsync() =>

@@ -59,6 +59,7 @@ public static class MauiProgram
 
         // ADR 0032: Jarvis calls the phone; the kept link rings it even when the screen is closed.
         builder.Services.AddSingleton<IIncomingCall, AndroidIncomingCall>();
+        builder.Services.AddSingleton<IPhoneUnlock, AndroidPhoneUnlock>();
         builder.Services.AddSingleton<SignalRPcLink>();
         builder.Services.AddSingleton<IPcLink>(provider => provider.GetRequiredService<SignalRPcLink>());
         builder.Services.AddJarvisMobileUi();

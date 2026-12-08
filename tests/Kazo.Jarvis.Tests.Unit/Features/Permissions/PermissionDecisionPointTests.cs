@@ -179,6 +179,8 @@ public sealed class PermissionDecisionPointTests
     [TestCase(ActionClass.Sensitive, ConfirmationChannels.Phone)]
     [TestCase(ActionClass.Sensitive, ConfirmationChannels.PhoneApp)]
     [TestCase(ActionClass.Critical, ConfirmationChannels.PhoneApp)]
+    [TestCase(ActionClass.Sensitive, ConfirmationChannels.PhoneCall)]
+    [TestCase(ActionClass.Critical, ConfirmationChannels.PhoneCall)]
     public async Task An_agreement_through_an_accepted_channel_allows_the_call_and_the_channel_is_logged(ActionClass actionClass, string channel)
     {
         var asked = WithConfirmation(new ConfirmationOutcome(ConfirmationAnswer.Approved, channel));

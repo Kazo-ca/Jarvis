@@ -112,4 +112,25 @@ The orb of the PC already looks "interaction required" while the phone rings: th
 
 - A request due during a call already in progress is not stated at the next rest: the phone does not ring (work item
   2) and the request card stays on the phone.
-- Approving during the call by unlocking the phone (work item 5).
+
+## Work item 5: unlocking during the call (`stage5/5-phone-unlock`)
+
+| Piece | Role |
+| --- | --- |
+| `ConfirmationChannels.PhoneCall` (`phone-call`, kernel) | Strong channel: the phone of the call, unlocked; the decision point accepts it for "Sensitive" and "Critical" |
+| `IOpenConfirmations.AnswerFromCall` (kernel) | End of the prompt: unlocked approves, cancelled refuses, a failure is counted, unavailable leaves it waiting |
+| `ConfirmationOnPhoneRequested` (kernel) | Published by `ConfirmationDesk` when a request opens during a call from a phone, or such a call starts while a request is open |
+| `ConfirmationDesk` | Follows `CallStateChanged`; during the call the voice no longer approves (`Listens` false), the question says "Unlock the phone to approve."; three failures publish `CallEndRequested`, the request stays open |
+| `PhoneNoticeDesk`, `PhoneLinkBroadcast`, `PhoneLinkHub` | `ConfirmOnPhone` to the phone of the call only; `ConfirmResult(id, result)` back |
+| `IPhoneUnlock` (`Mobile.UI`) | Native contract; browser: unavailable; simulated in the Web host (`SimulatedPhoneUnlock`) |
+| `AndroidPhoneUnlock` (Android) | The system `BiometricPrompt`: strong biometric or the phone's code from Android 11, `setDeviceCredentialAllowed` on Android 10, biometric only on Android 9; one attempt per prompt |
+| `SignalRPcLink` | Receives `ConfirmOnPhone`, shows the prompt, sends `ConfirmResult`; after a failure the prompt comes back while the call is on this phone |
+
+### Provisional choices of work item 5
+
+- A wrong finger or face closes the prompt and counts one failure; Android's lockout (too many tries) also counts
+  one failure.
+- Without a screen in front (app in the background, car), the prompt does not show: the action waits for the PC or
+  the app.
+- A phone without a lock code cannot approve during the call.
+- A prompt already open is not closed when the request closes elsewhere: its result arrives too late and is ignored.

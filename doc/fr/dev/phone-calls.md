@@ -111,4 +111,25 @@ L'orbe du PC a déjà l'aspect « interaction requise » pendant la sonnerie : l
 
 - Une demande due pendant un appel déjà en cours n'est pas exposée au prochain repos : le téléphone ne sonne pas
   (chantier 2) et la carte de demande reste sur le téléphone.
-- Approuver pendant l'appel avec le déverrouillage du téléphone (chantier 5).
+
+## Chantier 5 : déverrouillage pendant l'appel (`stage5/5-phone-unlock`)
+
+| Pièce | Rôle |
+| --- | --- |
+| `ConfirmationChannels.PhoneCall` (`phone-call`, noyau) | Canal fort : le téléphone de l'appel, déverrouillé ; le point de décision l'accepte pour « Sensible » et « Critique » |
+| `IOpenConfirmations.AnswerFromCall` (noyau) | Fin de l'invite : déverrouillé approuve, annulé refuse, échec compté, indisponible laisse attendre |
+| `ConfirmationOnPhoneRequested` (noyau) | Publié par `ConfirmationDesk` quand une demande s'ouvre pendant un appel depuis un téléphone, ou qu'un tel appel commence avec une demande ouverte |
+| `ConfirmationDesk` | Suit `CallStateChanged` ; pendant l'appel, la voix n'approuve plus (`Listens` faux), la question dit « Déverrouillez le téléphone pour approuver. » ; trois échecs publient `CallEndRequested`, la demande reste ouverte |
+| `PhoneNoticeDesk`, `PhoneLinkBroadcast`, `PhoneLinkHub` | `ConfirmOnPhone` au seul téléphone de l'appel ; `ConfirmResult(id, résultat)` en retour |
+| `IPhoneUnlock` (`Mobile.UI`) | Contrat natif ; navigateur : indisponible ; simulé dans l'hôte Web (`SimulatedPhoneUnlock`) |
+| `AndroidPhoneUnlock` (Android) | `BiometricPrompt` du système : biométrie forte ou code du téléphone dès Android 11, `setDeviceCredentialAllowed` sur Android 10, biométrie seule sur Android 9 ; une tentative par invite |
+| `SignalRPcLink` | Reçoit `ConfirmOnPhone`, montre l'invite, envoie `ConfirmResult` ; après un échec, l'invite revient tant que l'appel est sur ce téléphone |
+
+### Choix provisoires du chantier 5
+
+- Une mauvaise empreinte ou un mauvais visage ferme l'invite et compte un échec ; le verrouillage d'Android
+  (trop d'essais) compte aussi un échec.
+- Sans écran devant (appli en arrière-plan, voiture), l'invite ne s'affiche pas : l'action attend le PC ou l'appli.
+- Un téléphone sans code de verrouillage ne peut pas approuver pendant l'appel.
+- L'invite déjà ouverte n'est pas fermée quand la demande se ferme ailleurs : son résultat arrive trop tard et est
+  ignoré.
