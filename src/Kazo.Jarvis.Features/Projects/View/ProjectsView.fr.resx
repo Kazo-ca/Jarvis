@@ -393,4 +393,16 @@
   <data name="Thread_New" xml:space="preserve">
     <value>Nouvelles lignes</value>
   </data>
+  <data name="Allow" xml:space="preserve">
+    <value>Autoriser</value>
+  </data>
+  <data name="Refuse" xml:space="preserve">
+    <value>Refuser</value>
+  </data>
+  <data name="Decision" xml:space="preserve">
+    <value>Votre accord est requis</value>
+  </data>
+  <data name="Decision_From" xml:space="preserve">
+    <value>Demandé par {0}</value>
+  </data>
 </root>

@@ -310,8 +310,7 @@ Work item 40, after mock-up 2.
 - **Captures.** `design/screenshots/capture.cjs` switches to French, gives the user a name and adds two
   projects before taking the pictures.
 
-Not done: "Allow" and "Refuse" right on a card of "To handle" (they are on the panel of the fan and in the
-confirmation window); the large card of the offer in the thread of the subject (mock-up 4), the offer stays
+Not done (see "Finishing the view" for what came next): the large card of the offer in the thread of the subject (mock-up 4), the offer stays
 in the panel; the errors in "To handle", the view only knows what waits.
 
 ## Finishing the view
@@ -322,6 +321,11 @@ Work items 41 to 44, what was left after work item 40.
   new line scrolls it down as long as the user is at the bottom; if they scrolled up to read, the thread does
   not move and a "New lines" button shows at the foot of the thread, which brings them back down. A small
   script (`ProjectsView.razor.js`) watches the list: no timer, nothing per frame.
+- **Allow and Refuse in "To handle"** (work item 42). The open request for agreement (ADR 0023) has its
+  buttons on the card of the task that asks it, with the sentence of the request, and that card comes first.
+  A click there is a click on the PC, the same channel as the confirmation window and the fan. The task that
+  asks counts in "To handle" and in the badge of the rail even when its status does not say yet that it
+  waits; a request no task asks (a tool of the conversation) has its own card.
 
 ## Slice `Projects/View`
 
@@ -447,7 +451,7 @@ To be confirmed by Benoit:
   subject opens the thread of the task (file `NOTES.md`, log unfolded then folded, content never shown) and the
   one of the session started by hand checks "no log".
 - Finishing: the Playwright scenario of the thread that follows (short window, thread scrolled up, "New
-  lines").
+  lines"); the one of the request of a session allowed from its card in "To handle".
 
 ## Windows checks
 
