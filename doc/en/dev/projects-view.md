@@ -273,8 +273,8 @@ Work item 38, after mock-up 3.
   Windows session. The input is one field: the microphone ("Speak") on the left, the agent that answers and
   "Send" on the right.
 
-Not done, for lack of data: the repository next to the folder, the branch and the PR of a subject. Jarvis does
-not read Git yet; a kernel contract would be needed for that.
+Not done: the PR of a subject, which exists only on GitHub (ADR 0033). The repository and the branch are done
+in work item 44 ("Finishing the view").
 
 Provisional choices: a blank name takes the one of the Windows session; an hour of silence makes a time line;
 the pill of the agent carries the name of the project, because a single "Project" agent serves every project
@@ -331,6 +331,11 @@ Work items 41 to 44, what was left after work item 40.
   "Create the project" opens the subject: at the foot of its thread, a `*` line of Jarvis says why, then the
   large card "Create a project from this subject" carries the name, the folder, what will be moved, and
   "Create the project", "Change the folder", "Later".
+- **Repository and branch** (work item 44, mock-up 3). The task board already knows the repository (the
+  `origin` of the folder of a session, read in `.git` without running Git) and the branch of each task. The
+  panel shows beside the folder the repository most tasks of the project work in (`owner/name` on GitHub).
+  The centre says "Branch" and its name under the title of the subject. In the panel, a subject carries its
+  branch on the right when its name does not already say it (a renamed subject, a subject of "General").
 
 ## Slice `Projects/View`
 
@@ -457,7 +462,8 @@ To be confirmed by Benoit:
   one of the session started by hand checks "no log".
 - Finishing: the Playwright scenario of the thread that follows (short window, thread scrolled up, "New
   lines"); the one of the request of a session allowed from its card in "To handle"; the one of the offer goes
-  through the short card of the panel, then the large card of the thread.
+  through the short card of the panel, then the large card of the thread. Unit: `ProjectsOverviewTests`
+  (repository of a project, branch of a subject).
 
 ## Windows checks
 

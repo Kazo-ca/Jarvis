@@ -275,8 +275,8 @@ Chantier 38, d'après la maquette 3.
   Windows. La saisie est un seul champ : le micro (« Parler ») à gauche, l'agent qui répond et « Envoyer » à
   droite.
 
-Pas fait, faute de donnée : le dépôt à côté du dossier, la branche et la PR d'un sujet. Jarvis ne lit pas
-encore Git ; il faudrait un contrat du noyau pour cela.
+Pas fait : la PR d'un sujet, qui n'existe que sur GitHub (ADR 0033). Le dépôt et la branche sont faits au
+chantier 44 (« Finitions de la vue »).
 
 Choix provisoires : le nom vide prend celui de la session Windows ; une heure de silence fait une ligne
 d'heure ; la pastille de l'agent porte le nom du projet, parce qu'un seul agent « Projet » sert tous les
@@ -335,6 +335,11 @@ Chantiers 41 à 44, ce qui restait après le chantier 40.
   tard » et « Non ». « Créer le projet » ouvre le sujet : au bas de son fil, une ligne `*` de Jarvis dit
   pourquoi, puis la grande carte « Créer un projet à partir de ce sujet » porte le nom, le dossier, ce qui
   sera déplacé, et « Créer le projet », « Changer le dossier », « Plus tard ».
+- **Dépôt et branche** (chantier 44, maquette 3). Le tableau des tâches connaît déjà le dépôt (le `origin`
+  du dossier d'une session, lu dans `.git` sans lancer Git) et la branche de chaque tâche. Le panneau montre
+  à côté du dossier le dépôt où travaillent la plupart des tâches du projet (`propriétaire/nom` sur GitHub).
+  Le centre dit « Branche » et son nom sous le titre du sujet. Dans le panneau, un sujet porte sa branche à
+  droite quand son nom ne la dit pas déjà (sujet renommé, sujet de « Général »).
 
 ## Tranche `Projects/View`
 
@@ -460,7 +465,8 @@ elle passe par `IProjectCatalog`, `ITaskBoard` et `SettingsWindowRequested`.
   déplié puis replié, contenu jamais montré) et celui de la session à la main vérifie « pas de journal ».
 - Finitions : le scénario Playwright du fil qui suit (fenêtre basse, fil remonté, « Nouvelles lignes ») ;
   celui de la demande d'une session autorisée depuis sa carte d'« À traiter » ; celui de la proposition passe
-  par la carte courte du panneau puis la grande carte du fil.
+  par la carte courte du panneau puis la grande carte du fil. Unitaires : `ProjectsOverviewTests` (dépôt d'un
+  projet, branche d'un sujet).
 
 ## Vérifications sur Windows
 

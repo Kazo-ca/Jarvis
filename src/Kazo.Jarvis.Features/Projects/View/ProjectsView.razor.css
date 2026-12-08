@@ -1338,3 +1338,23 @@
     max-width: 36rem;
     margin: 0.2rem 0 0.4rem 10.9rem;
 }
+
+/* Work item 44: the repository beside the folder of the panel, and the branch of a subject (mock-up 3). */
+.pv-panel-repo {
+    color: var(--jarvis-text-muted);
+}
+
+.pv-subject-name {
+    display: flex;
+    align-items: baseline;
+}
+
+.pv-subject-tag {
+    flex: none;
+    margin-left: auto;
+    padding-left: 0.5rem;
+    color: var(--jarvis-text-muted);
+    font-family: var(--jarvis-font-mono);
+    font-size: 0.6rem;
+    font-weight: 400;
+}

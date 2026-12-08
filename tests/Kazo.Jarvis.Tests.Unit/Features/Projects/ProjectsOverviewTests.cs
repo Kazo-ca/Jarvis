@@ -96,6 +96,35 @@ public sealed class ProjectsOverviewTests
         });
     }
 
+    [Test]
+    public void A_project_shows_the_repository_most_of_its_tasks_work_in_and_a_subject_its_branch()
+    {
+        const string repository = "github.com/kazo-ca/jarvis";
+        var overview = ProjectsOverview.From(
+        [
+            Task("a", "Lire l'image", WorkTaskStatus.Done, 0, 1, project: repository, topic: "branch:vue-projets", folder: Jarvis),
+            Task("b", "Créer une maquette", WorkTaskStatus.Working, 1, 3, project: repository, topic: "branch:vue-projets", folder: Jarvis),
+            Task("c", "Une copie", WorkTaskStatus.Working, 1, 3, project: "github.com/someone/fork", topic: "branch:essai", folder: Jarvis + @"\copie"),
+            Task("d", "Sur main", WorkTaskStatus.Working, 1, 3, project: repository, folder: Jarvis),
+            Task("e", "Hors de Git", WorkTaskStatus.Working, 1, 3, project: "bar", topic: "branch:bar-pied", folder: @"C:\dev\bar"),
+            Task("f", "Hors de Git aussi", WorkTaskStatus.Working, 1, 3, project: "notes", folder: @"C:\dev\notes"),
+        ], new Catalog(new ProjectDefinition("kazo-jarvis", "Kazo.Jarvis", Jarvis), new ProjectDefinition("vide", "Vide", @"C:\devide")));
+
+        var project = overview.Find("kazo-jarvis")!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(project.Repository, Is.EqualTo(repository), "The repository most of its tasks work in.");
+            Assert.That(ProjectsOverview.RepositoryName(project.Repository!), Is.EqualTo("kazo-ca/jarvis"));
+            Assert.That(ProjectsOverview.RepositoryName("gitlab.com/a/b"), Is.EqualTo("gitlab.com/a/b"));
+            Assert.That(overview.Find("vide")!.Repository, Is.Null, "No session, no repository.");
+            Assert.That(overview.General.Repository, Is.Null);
+            Assert.That(project.Subjects.Single(subject => subject.Key == "branch:vue-projets").Branch, Is.EqualTo("vue-projets"));
+            Assert.That(project.Subjects.Single(subject => subject.Key == TaskKeys.Inbox).Branch, Is.Null, "The main branch is no subject branch.");
+            Assert.That(overview.General.Subjects.Single(subject => subject.Key == "bar").Branch, Is.EqualTo("bar-pied"), "In General, the branch all its tasks share.");
+            Assert.That(overview.General.Subjects.Single(subject => subject.Key == "notes").Branch, Is.Null);
+        });
+    }
+
     internal static WorkTask Task(string id, string title, WorkTaskStatus status, int created, int updated, string project = TaskKeys.Inbox, string topic = TaskKeys.Inbox, string? folder = null, string? parent = null, string? summary = null) =>
         new(id, parent, project, topic, title, summary, new TaskOperator(TaskOperator.ClaudeCode), TaskSource.Hook, status, Start.AddMinutes(created), Start.AddMinutes(updated), folder);
 
