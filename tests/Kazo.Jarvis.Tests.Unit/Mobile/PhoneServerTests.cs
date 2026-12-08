@@ -214,6 +214,34 @@ public sealed class PhoneServerTests
     }
 
     [Test]
+    public async Task A_pairing_forgotten_as_the_link_connects_is_not_saved_back_by_the_addresses_of_the_PC()
+    {
+        await OpenAsync();
+        var token = await services.GetRequiredService<PhoneRegistry>().AddAsync("Pixel");
+        var store = new MemoryStore { Pc = new PairedPc(Local, token, server.Status.Fingerprint, "PC") };
+        await using var link = new SignalRPcLink(store, TimeProvider.System, NullLogger<SignalRPcLink>.Instance, new NoMicrophone(), new NoSpeaker());
+
+        // The user forgets the PC the very moment the link says "connected": the addresses the PC sent in the same
+        // snapshot are learned afterwards, and must not bring the pairing back.
+        var forgotten = 0;
+        link.Changed += () =>
+        {
+            if (link.Status == PcLinkStatus.Connected && Interlocked.Exchange(ref forgotten, 1) == 0)
+            {
+                store.ForgetAsync().AsTask().GetAwaiter().GetResult();
+            }
+        };
+
+        await link.StartAsync();
+        await WaitUntilAsync(() => Volatile.Read(ref forgotten) == 1);
+        await WaitUntilAsync(() => link.Status == PcLinkStatus.NotPaired);
+        await Task.Delay(500);
+
+        Assert.That(store.Pc, Is.Null, "The pairing stays forgotten.");
+        Assert.That(link.Status, Is.EqualTo(PcLinkStatus.NotPaired));
+    }
+
+    [Test]
     public async Task The_log_of_the_PC_tells_a_whole_try_and_the_phone_adds_its_own_lines()
     {
         await OpenAsync();

@@ -1,3 +1,4 @@
+using Kazo.Jarvis.Kernel.Desktop;
 using Kazo.Jarvis.Kernel.Settings;
 
 namespace Kazo.Jarvis.Features.ClaudeCode.Announcements;
@@ -5,9 +6,10 @@ namespace Kazo.Jarvis.Features.ClaudeCode.Announcements;
 /// <summary>
 /// When nothing is said (ADR 0021, section 9): during the quiet hours of the settings, and during the quiet
 /// period the user accepted for once (« je vais dormir »). That period is kept in memory only: it changes no
-/// setting, ends by itself, and ends when Jarvis closes.
+/// setting, ends by itself, and ends when Jarvis closes. Since ADR 0032 (section 4) it is the one silence of the whole
+/// of Jarvis, offered to the other slices as <see cref="IQuietTime"/>.
 /// </summary>
-public sealed class QuietTime
+public sealed class QuietTime : IQuietTime
 {
     /// <summary>The length of the quiet period Jarvis offers.</summary>
     public const int DefaultHours = 8;
@@ -29,10 +31,10 @@ public sealed class QuietTime
         this.time = time;
     }
 
-    /// <summary>Raised after a quiet period started or was ended by the user; on any thread.</summary>
+    /// <inheritdoc/>
     public event Action? Changed;
 
-    /// <summary>When the quiet period of the moment ends, or <see langword="null"/> when there is none.</summary>
+    /// <inheritdoc/>
     public DateTimeOffset? PeriodEnd
     {
         get
@@ -44,10 +46,10 @@ public sealed class QuietTime
         }
     }
 
-    /// <summary>Whether quiet hours are set.</summary>
+    /// <inheritdoc/>
     public bool HasHours => settings.Read(ClaudeAnnouncementsOptions.Section).QuietHours is { Count: > 0 };
 
-    /// <summary>Whether nothing is said now.</summary>
+    /// <inheritdoc/>
     public bool IsQuiet =>
         PeriodEnd is not null
         || settings.Read(ClaudeAnnouncementsOptions.Section).IsQuiet(TimeOnly.FromDateTime(time.GetLocalNow().DateTime));
