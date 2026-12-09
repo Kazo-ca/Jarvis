@@ -7,6 +7,7 @@ using Kazo.Jarvis.Features.Mobile.Calls;
 using Kazo.Jarvis.Features.Mobile.Link;
 using Kazo.Jarvis.Features.Mobile.Pairing;
 using Kazo.Jarvis.Kernel.Assistant;
+using Kazo.Jarvis.Kernel.Messages.Permissions;
 using Kazo.Jarvis.Kernel.Messages.Phone;
 using Kazo.Jarvis.Kernel.Messaging;
 using Kazo.Jarvis.Kernel.Permissions;
@@ -67,6 +68,7 @@ public sealed class PhoneServerTests
             .AddSingleton<IAssistantStateReader, IdleState>()
             .AddSingleton<PhoneLinkDesk>()
             .AddSingleton<PhoneVoiceDesk>()
+            .AddSingleton<IOpenConfirmations>(_ => request)
             .AddSingleton<PhoneNoticeDesk>()
             .AddSingleton<PhoneRegistry>()
             .AddSingleton<IPairedPhones>(provider => provider.GetRequiredService<PhoneRegistry>())
@@ -257,6 +259,37 @@ public sealed class PhoneServerTests
         Assert.That(pixelRinger.Stopped, Is.Empty);
         Assert.That(galaxyRinger.Accepted, Is.Empty);
         await WaitUntilAsync(() => pixel.IncomingCall is null && galaxy.IncomingCall is null);
+    }
+
+    [Test]
+    public async Task During_a_call_only_the_phone_of_the_call_shows_the_unlock_prompt_and_its_result_reaches_the_request()
+    {
+        await OpenAsync();
+        var registry = services.GetRequiredService<PhoneRegistry>();
+        var pixelUnlock = new RecordingUnlock();
+        var galaxyUnlock = new RecordingUnlock();
+        await using var pixel = new SignalRPcLink(
+            new MemoryStore { Pc = new PairedPc(Local, await registry.AddAsync("Pixel"), server.Status.Fingerprint, "PC") },
+            TimeProvider.System, NullLogger<SignalRPcLink>.Instance, new NoMicrophone(), new NoSpeaker(), unlock: pixelUnlock);
+        await using var galaxy = new SignalRPcLink(
+            new MemoryStore { Pc = new PairedPc(Local, await registry.AddAsync("Galaxy"), server.Status.Fingerprint, "PC") },
+            TimeProvider.System, NullLogger<SignalRPcLink>.Instance, new NoMicrophone(), new NoSpeaker(), unlock: galaxyUnlock);
+        await pixel.StartAsync();
+        await galaxy.StartAsync();
+        await WaitUntilAsync(() => pixel.Status == PcLinkStatus.Connected && galaxy.Status == PcLinkStatus.Connected);
+        var open = request.Open();
+        var pixelId = registry.Phones.Single(phone => phone.Name == "Pixel").Id;
+
+        await services.GetRequiredService<PhoneNoticeDesk>().HandleAsync(
+            new ConfirmationOnPhoneRequested(open.Id, pixelId, open.Summary, false), CancellationToken.None);
+
+        await WaitUntilAsync(() => request.Unlocks.Count == 1);
+        Assert.Multiple(() =>
+        {
+            Assert.That(pixelUnlock.Shown.Single().Id, Is.EqualTo(open.Id));
+            Assert.That(galaxyUnlock.Shown, Is.Empty, "ADR 0032, section 6: only the phone of the call.");
+            Assert.That(request.Unlocks.Single(), Is.EqualTo((open.Id, PhoneUnlockResult.Unlocked, "Pixel")));
+        });
     }
 
     [Test]
@@ -644,6 +677,19 @@ public sealed class PhoneServerTests
         public ValueTask DisposeAsync() => Connection.DisposeAsync();
     }
 
+    private sealed class RecordingUnlock : IPhoneUnlock
+    {
+        public ConcurrentQueue<PhoneConfirmation> Shown { get; } = new();
+
+        public Task<NativeAvailability> CheckAsync(CancellationToken cancellationToken = default) => Task.FromResult(NativeAvailability.Available);
+
+        public Task<PhoneUnlockResult> UnlockAsync(PhoneConfirmation confirmation, CancellationToken cancellationToken = default)
+        {
+            Shown.Enqueue(confirmation);
+            return Task.FromResult(PhoneUnlockResult.Unlocked);
+        }
+    }
+
     private sealed class RecordingIncomingCall : IIncomingCall
     {
         public event Action<Guid, bool>? Answered;
@@ -682,6 +728,14 @@ public sealed class PhoneServerTests
         public void Click(Guid id, bool approved) => throw new NotSupportedException();
 
         public bool AnswerFromPhone(Guid id, bool approved, string phone, bool inApp) => throw new NotSupportedException();
+
+        public ConcurrentQueue<(Guid Id, PhoneUnlockResult Result, string Phone)> Unlocks { get; } = new();
+
+        public bool AnswerFromCall(Guid id, PhoneUnlockResult result, string phone)
+        {
+            Unlocks.Enqueue((id, result, phone));
+            return Current?.Id == id;
+        }
     }
 
     private sealed class SilentBus : IMessageBus

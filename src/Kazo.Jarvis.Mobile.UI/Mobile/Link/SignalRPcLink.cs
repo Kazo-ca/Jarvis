@@ -38,6 +38,9 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     private readonly PhoneJournal? journal;
     private readonly IPhoneNotifications? notifications;
     private readonly IIncomingCall? incomingCall;
+    private readonly IPhoneUnlock? unlock;
+    private readonly Lock unlockGate = new();
+    private Guid? unlocking;
     private readonly Lock gate = new();
     private readonly CancellationTokenSource stopping = new();
     private readonly SemaphoreSlim turn = new(1, 1);
@@ -65,6 +68,7 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
     /// </param>
     /// <param name="journal">The journal of the phone, whose lines are sent to the PC while it is reached.</param>
     /// <param name="incomingCall">How the phone rings for a call from Jarvis (ADR 0032); none in a host without it.</param>
+    /// <param name="unlock">The unlock prompt that approves an action during a call (ADR 0032, section 6); none in a host without it.</param>
     public SignalRPcLink(
         IPairedPcStore store,
         TimeProvider time,
@@ -74,8 +78,10 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
         IPhoneNotifications? notifications = null,
         IHostApplicationLifetime? lifetime = null,
         PhoneJournal? journal = null,
-        IIncomingCall? incomingCall = null)
+        IIncomingCall? incomingCall = null,
+        IPhoneUnlock? unlock = null)
     {
+        this.unlock = unlock;
         this.journal = journal;
         this.incomingCall = incomingCall;
         if (incomingCall is not null)
@@ -654,6 +660,7 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
         connection.On<Guid>(PhoneLinkContract.Withdraw, id => IfCurrent(connection, () => Withdraw(id)));
         connection.On<PhoneRing>(PhoneLinkContract.Ring, ring => IfCurrent(connection, () => RingHere(ring)));
         connection.On<Guid>(PhoneLinkContract.CancelRing, id => IfCurrent(connection, () => StopRinging(id)));
+        connection.On<PhoneConfirmation>(PhoneLinkContract.ConfirmOnPhone, confirmation => _ = GuardAsync(PhoneLinkContract.ConfirmOnPhone, () => UnlockAsync(confirmation)));
         connection.Reconnecting += error =>
         {
             LogLinkLost(error, "trying again at once");
@@ -970,6 +977,52 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
         }
     }
 
+    // ADR 0032, section 6: during a call, an action is approved by unlocking the phone. One attempt per prompt; after a
+    // failure the prompt comes back while the call goes on here (the PC ends the call after three).
+    private async Task UnlockAsync(PhoneConfirmation confirmation)
+    {
+        lock (unlockGate)
+        {
+            if (unlocking == confirmation.Id)
+            {
+                return;
+            }
+
+            unlocking = confirmation.Id;
+        }
+
+        try
+        {
+            while (true)
+            {
+                var result = unlock is null
+                    ? PhoneUnlockResult.Unavailable
+                    : await unlock.UnlockAsync(confirmation, stopping.Token).ConfigureAwait(false);
+                var taken = false;
+                if (Status == PcLinkStatus.Connected && current is { } attempt)
+                {
+                    taken = await attempt.Connection.InvokeAsync<bool>(PhoneLinkContract.ConfirmResult, confirmation.Id, result, stopping.Token).ConfigureAwait(false);
+                }
+
+                LogUnlock(confirmation.Id, result, taken);
+                if (result != PhoneUnlockResult.Failed || !taken || !Call.Active || !Call.OnThisPhone)
+                {
+                    return;
+                }
+            }
+        }
+        finally
+        {
+            lock (unlockGate)
+            {
+                if (unlocking == confirmation.Id)
+                {
+                    unlocking = null;
+                }
+            }
+        }
+    }
+
     // Jarvis calls (ADR 0032, section 2): the screen shows the call and the phone rings.
     private void RingHere(PhoneRing ring)
     {
@@ -1086,6 +1139,9 @@ public sealed partial class SignalRPcLink : IPcLink, IAsyncDisposable
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Calls: Jarvis calls ({Ring}, request {Request}, critical: {Critical}); the phone rings")]
     private partial void LogRing(Guid ring, Guid request, bool critical);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Link: unlock prompt for {Request} ended {Result}; taken by the PC: {Taken}")]
+    private partial void LogUnlock(Guid request, PhoneUnlockResult result, bool taken);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Calls: {Ring} stops ringing (taken elsewhere, closed or over)")]
     private partial void LogRingCancelled(Guid ring);

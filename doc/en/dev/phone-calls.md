@@ -83,9 +83,57 @@ Unit tests (`PhoneServerTests`: the native ringing of the phone and the others s
 E2E (`MobileTests`: decline and accept). The Android code is only compiled by CI; **it never ran on a phone**: to check
 at the acceptance (work item 7), locked screen, car and headset included.
 
+## Work item 4: Jarvis states the request (`stage5/4-call-exposes-request`)
+
+| Piece | Role |
+| --- | --- |
+| `CallDesk` (`Conversation/Dialogue`) | Listens to `CallAnswered`; when the phone that just took the call opens the call mode (within a minute), the first sentence is the open request; otherwise "Oui, Monsieur ?" / "Yes, sir?", without the model |
+| `AnnouncementSubmitted.Device` (kernel) | The first sentence is an announcement turn said on the calling phone, not on the PC |
+| `CallListener` | After the first sentence of a call, Jarvis listens to the phone, as after an answer |
+
+The sentence of the request: "Sir, the session "X" needs your approval: <summary>. Please answer on the phone, with
+Approve or Refuse." The requests of `IOpenConfirmations` are all "Sensitive" or "Critical": during a call they are
+never approved by voice (ADR 0032, section 6), hence the answer on the phone (the request card of the home page,
+channel `phone-app`). Unlocking comes with work item 5.
+
+The orb of the PC already looks "interaction required" while the phone rings: the open request gives it that look
+(`InteractionOpened`, ADR 0023) from start to end, ringing included. The call in progress shows on both orbs through
+`CallStateChanged` (stage 4).
+
+### Provisional choices of work item 4
+
+- The greeting and the request are said at rest only; if Jarvis is already speaking, the call listens at once, without
+  a sentence.
+- Only the call started from the phone greets; the "Call" button of the PC does not change.
+- The first sentence is not written in the conversation.
+- The project of the request is not said: the confirmation request does not carry it (only the session).
+
 ### Not done yet
 
-Jarvis does not state the request on an accepted call yet (work item 4).
+- A request due during a call already in progress is not stated at the next rest: the phone does not ring (work item
+  2) and the request card stays on the phone.
+
+## Work item 5: unlocking during the call (`stage5/5-phone-unlock`)
+
+| Piece | Role |
+| --- | --- |
+| `ConfirmationChannels.PhoneCall` (`phone-call`, kernel) | Strong channel: the phone of the call, unlocked; the decision point accepts it for "Sensitive" and "Critical" |
+| `IOpenConfirmations.AnswerFromCall` (kernel) | End of the prompt: unlocked approves, cancelled refuses, a failure is counted, unavailable leaves it waiting |
+| `ConfirmationOnPhoneRequested` (kernel) | Published by `ConfirmationDesk` when a request opens during a call from a phone, or such a call starts while a request is open |
+| `ConfirmationDesk` | Follows `CallStateChanged`; during the call the voice no longer approves (`Listens` false), the question says "Unlock the phone to approve."; three failures publish `CallEndRequested`, the request stays open |
+| `PhoneNoticeDesk`, `PhoneLinkBroadcast`, `PhoneLinkHub` | `ConfirmOnPhone` to the phone of the call only; `ConfirmResult(id, result)` back |
+| `IPhoneUnlock` (`Mobile.UI`) | Native contract; browser: unavailable; simulated in the Web host (`SimulatedPhoneUnlock`) |
+| `AndroidPhoneUnlock` (Android) | The system `BiometricPrompt`: strong biometric or the phone's code from Android 11, `setDeviceCredentialAllowed` on Android 10, biometric only on Android 9; one attempt per prompt |
+| `SignalRPcLink` | Receives `ConfirmOnPhone`, shows the prompt, sends `ConfirmResult`; after a failure the prompt comes back while the call is on this phone |
+
+### Provisional choices of work item 5
+
+- A wrong finger or face closes the prompt and counts one failure; Android's lockout (too many tries) also counts
+  one failure.
+- Without a screen in front (app in the background, car), the prompt does not show: the action waits for the PC or
+  the app.
+- A phone without a lock code cannot approve during the call.
+- A prompt already open is not closed when the request closes elsewhere: its result arrives too late and is ignored.
 
 ## Work item 6: the call log (`stage5/6-call-log`)
 
@@ -131,5 +179,6 @@ while it is open. Each line written or erased gives a `Call log: …` line in th
 
 ### Not done yet
 
-The actions asked during the call and their answer (`CallRecord.Actions`) stay empty until work item 5; the length of a
-call from Jarvis waits for work item 4, which makes the phone that accepted talk.
+The actions asked during the call and their answer (`CallRecord.Actions`) stay empty: work item 5 publishes no kernel
+message with the outcome of a request; one is needed (for instance "request closed, with its outcome and channel") for
+the log to write them.

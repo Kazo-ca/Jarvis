@@ -29,6 +29,7 @@ public static class PhoneLinkSlice
         services.TryAddSingleton<PhoneNoticeDesk>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<Kazo.Jarvis.Kernel.Messages.Assistant.TurnStarted>, PhoneNoticeDesk>(Notices));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<AnnouncementToSay>, PhoneNoticeDesk>(Notices));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IEventHandler<Kazo.Jarvis.Kernel.Messages.Permissions.ConfirmationOnPhoneRequested>, PhoneNoticeDesk>(Notices));
         return services;
     }
 

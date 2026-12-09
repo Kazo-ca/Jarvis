@@ -17,7 +17,7 @@ namespace Kazo.Jarvis.Features.Mobile.Link;
 /// <c>Kazo.Jarvis.Mobile.Server</c> carries both to every connected phone. An answer from a phone comes back through
 /// <see cref="Answer"/>.
 /// </summary>
-public sealed partial class PhoneNoticeDesk : IEventHandler<TurnStarted>, IEventHandler<AnnouncementToSay>, IDisposable
+public sealed partial class PhoneNoticeDesk : IEventHandler<TurnStarted>, IEventHandler<AnnouncementToSay>, IEventHandler<Kazo.Jarvis.Kernel.Messages.Permissions.ConfirmationOnPhoneRequested>, IDisposable
 {
     /// <summary>How often the desk checks whether the delay is reached.</summary>
     public static readonly TimeSpan CheckEvery = TimeSpan.FromSeconds(15);
@@ -143,6 +143,35 @@ public sealed partial class PhoneNoticeDesk : IEventHandler<TurnStarted>, IEvent
         var taken = confirmations.AnswerFromPhone(id, approved, phone, inApp);
         LogAnswer(id, phone, approved, inApp, taken);
         return taken;
+    }
+
+    /// <summary>Raised when the phone of a call must show its unlock prompt for the open request (ADR 0032, section 6).</summary>
+    public event Func<string, PhoneConfirmation, Task>? ConfirmOnPhone;
+
+    /// <summary>The end of the unlock prompt of the phone of a call (ADR 0032, section 6).</summary>
+    /// <param name="id">The request shown on the phone.</param>
+    /// <param name="result">How the prompt ended.</param>
+    /// <param name="phone">The name of the phone, for the log.</param>
+    /// <returns>Whether the PC took it.</returns>
+    public bool AnswerUnlock(Guid id, PhoneUnlockResult result, string phone)
+    {
+        if (confirmations is null)
+        {
+            LogNoConfirmations(id, phone);
+            return false;
+        }
+
+        return confirmations.AnswerFromCall(id, result, phone);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask HandleAsync(Kazo.Jarvis.Kernel.Messages.Permissions.ConfirmationOnPhoneRequested message, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        if (ConfirmOnPhone is { } send)
+        {
+            await send(message.Phone, new PhoneConfirmation(message.Id, message.Summary, message.Critical)).ConfigureAwait(false);
+        }
     }
 
     /// <inheritdoc />

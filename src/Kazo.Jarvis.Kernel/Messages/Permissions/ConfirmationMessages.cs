@@ -27,3 +27,14 @@ public sealed record ConfirmationQuestionSaid(Guid Id, TurnId Turn, bool Listen)
 /// <param name="Id">The identifier of the request.</param>
 /// <param name="Text">The transcription, or <see langword="null"/> when nothing was heard: the request stays open.</param>
 public sealed record ConfirmationAnswerHeard(Guid Id, string? Text) : IEvent;
+
+/// <summary>
+/// The open request is to be approved on the phone of the call (ADR 0032, section 6): published by the confirmation
+/// slice when a request opens during a call from a phone, or a call from a phone starts while one is open. The
+/// phone link sends it to that phone, which shows its unlock prompt.
+/// </summary>
+/// <param name="Id">The identifier of the request.</param>
+/// <param name="Phone">The paired phone of the call.</param>
+/// <param name="Summary">The sentence of the request.</param>
+/// <param name="Critical">Whether it is security home automation.</param>
+public sealed record ConfirmationOnPhoneRequested(Guid Id, string Phone, string Summary, bool Critical) : IEvent;

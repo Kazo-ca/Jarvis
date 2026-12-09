@@ -6,7 +6,9 @@ using Kazo.Jarvis.Kernel.Localization;
 using Kazo.Jarvis.Kernel.Messages.Assistant;
 using Kazo.Jarvis.Kernel.Messages.Permissions;
 using Kazo.Jarvis.Kernel.Messaging;
+using Kazo.Jarvis.Kernel.Messages.Conversation;
 using Kazo.Jarvis.Kernel.Permissions;
+using Kazo.Jarvis.Kernel.PhoneLink;
 using Kazo.Jarvis.Tests.Unit.Adapters;
 using Kazo.Jarvis.Tests.Unit.Features.Settings;
 using Microsoft.Extensions.DependencyInjection;
@@ -102,6 +104,82 @@ public sealed class ConfirmationDeskTests
             Assert.That(dialogs.IsOpen(ConfirmationDesk.DialogKey), Is.False);
             Assert.That(desk.Current, Is.Null);
         });
+    }
+
+    [Test]
+    public async Task During_a_call_from_a_phone_the_voice_no_longer_approves_and_the_phone_is_asked_to_unlock()
+    {
+        await desk.HandleAsync(new CallStateChanged(true, "pixel-1"), CancellationToken.None);
+        var asking = Ask(ActionClass.Sensitive, Spoken, "Jarvis veut écrire la note « lait ».");
+        var open = await OpenAsync();
+        await Eventually(() => Published<ConfirmationOnPhoneRequested>().Length == 1 && Published<ConfirmationQuestionToSay>().Length == 1);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(open.Listens, Is.False, "ADR 0032, section 6: the call may be heard by someone else.");
+            Assert.That(Published<ConfirmationOnPhoneRequested>().Single(), Is.EqualTo(new ConfirmationOnPhoneRequested(open.Id, "pixel-1", "Jarvis veut écrire la note « lait ».", false)));
+            Assert.That(Published<ConfirmationQuestionToSay>().Single().Text, Is.EqualTo("Jarvis veut écrire la note « lait ». Déverrouillez le téléphone pour approuver."));
+        });
+
+        await Bus.PublishAsync(new ConfirmationAnswerHeard(open.Id, "oui"));
+        Assert.That(asking.IsCompleted, Is.False, "A spoken yes is rejected during a call.");
+
+        Assert.That(desk.AnswerFromCall(open.Id, PhoneUnlockResult.Unlocked, "Pixel"), Is.True);
+        Assert.That(await asking, Is.EqualTo(new ConfirmationOutcome(ConfirmationAnswer.Approved, ConfirmationChannels.PhoneCall)));
+    }
+
+    [Test]
+    public async Task Closing_the_unlock_prompt_refuses_the_action()
+    {
+        await desk.HandleAsync(new CallStateChanged(true, "pixel-1"), CancellationToken.None);
+        var asking = Ask(ActionClass.Critical, ActionContext.None);
+        var open = await OpenAsync();
+
+        desk.AnswerFromCall(open.Id, PhoneUnlockResult.Cancelled, "Pixel");
+
+        Assert.That(await asking, Is.EqualTo(new ConfirmationOutcome(ConfirmationAnswer.Refused, ConfirmationChannels.PhoneCall)));
+    }
+
+    [Test]
+    public async Task Three_failed_unlocks_end_the_call_and_the_request_stays_open()
+    {
+        await desk.HandleAsync(new CallStateChanged(true, "pixel-1"), CancellationToken.None);
+        var asking = Ask(ActionClass.Sensitive, ActionContext.None);
+        var open = await OpenAsync();
+
+        desk.AnswerFromCall(open.Id, PhoneUnlockResult.Failed, "Pixel");
+        desk.AnswerFromCall(open.Id, PhoneUnlockResult.Failed, "Pixel");
+        var afterTwo = Published<CallEndRequested>().Length;
+        desk.AnswerFromCall(open.Id, PhoneUnlockResult.Failed, "Pixel");
+        desk.AnswerFromCall(open.Id, PhoneUnlockResult.Unavailable, "Pixel");
+
+        await Eventually(() => Published<CallEndRequested>().Length == 1);
+        Assert.Multiple(() =>
+        {
+            Assert.That(afterTwo, Is.Zero);
+            Assert.That(asking.IsCompleted, Is.False, "The request stays open, still notified.");
+            Assert.That(desk.Current?.Id, Is.EqualTo(open.Id));
+        });
+
+        desk.Click(open.Id, false);
+        await asking;
+    }
+
+    [Test]
+    public async Task A_call_from_a_phone_that_starts_while_a_request_is_open_asks_that_phone()
+    {
+        var asking = Ask(ActionClass.Sensitive, ActionContext.None);
+        var open = await OpenAsync();
+        Assert.That(Published<ConfirmationOnPhoneRequested>(), Is.Empty);
+
+        await desk.HandleAsync(new CallStateChanged(true, "pixel-1"), CancellationToken.None);
+        await desk.HandleAsync(new CallStateChanged(true, "pixel-1"), CancellationToken.None);
+
+        await Eventually(() => Published<ConfirmationOnPhoneRequested>().Length == 1);
+        await desk.HandleAsync(new CallStateChanged(false, null), CancellationToken.None);
+        Assert.That(desk.AnswerFromCall(Guid.NewGuid(), PhoneUnlockResult.Unlocked, "Pixel"), Is.False, "Only the open request.");
+        desk.Click(open.Id, false);
+        await asking;
     }
 
     [Test]

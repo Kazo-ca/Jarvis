@@ -201,7 +201,8 @@ public sealed partial class PermissionDecisionPoint : IPermissionDecision
         // ADR 0023, section 4: "Critical" is approved by a strong channel only, whatever the confirmation slice
         // answered: a click on the PC, or the open app of a paired phone (ADR 0030, section 4). The voice and the
         // notification of a phone are enough for "Sensitive".
-        var accepted = outcome.Channel is ConfirmationChannels.Click or ConfirmationChannels.PhoneApp
+        // ADR 0032, section 6: the phone of a call, unlocked, is strong too.
+        var accepted = outcome.Channel is ConfirmationChannels.Click or ConfirmationChannels.PhoneApp or ConfirmationChannels.PhoneCall
             || (outcome.Channel is ConfirmationChannels.Voice or ConfirmationChannels.Phone && actionClass == ActionClass.Sensitive);
         return outcome.Answer switch
         {

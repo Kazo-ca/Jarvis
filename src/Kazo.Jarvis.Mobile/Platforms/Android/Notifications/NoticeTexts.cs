@@ -24,6 +24,8 @@ internal static class NoticeTexts
 
     public static string Decline => French ? "Refuser" : "Decline";
 
+    public static string UnlockTitle => French ? "Approuver l'action de Jarvis" : "Approve the action of Jarvis";
+
     public static string Approve => French ? "Approuver" : "Approve";
 
     public static string Refuse => French ? "Refuser" : "Refuse";

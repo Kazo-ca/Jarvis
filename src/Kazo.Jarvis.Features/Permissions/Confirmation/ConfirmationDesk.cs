@@ -4,9 +4,11 @@ using Kazo.Jarvis.Kernel.Assistant;
 using Kazo.Jarvis.Kernel.Desktop;
 using Kazo.Jarvis.Kernel.Localization;
 using Kazo.Jarvis.Kernel.Messages.Assistant;
+using Kazo.Jarvis.Kernel.Messages.Conversation;
 using Kazo.Jarvis.Kernel.Messages.Permissions;
 using Kazo.Jarvis.Kernel.Messaging;
 using Kazo.Jarvis.Kernel.Permissions;
+using Kazo.Jarvis.Kernel.PhoneLink;
 using Microsoft.Extensions.Logging;
 
 namespace Kazo.Jarvis.Features.Permissions.Confirmation;
@@ -17,8 +19,13 @@ namespace Kazo.Jarvis.Features.Permissions.Confirmation;
 /// announce that an interaction is required (typed turn), then waits for a click, a recognized spoken answer or an
 /// interruption. It waits as long as it takes: Jarvis never decides in place of the user, so there is no timeout.
 /// Only a human answer through a channel the class accepts approves.
+/// <para>
+/// During a call from a phone (ADR 0032, section 6) the voice no longer approves: the request goes to that phone
+/// (<see cref="ConfirmationOnPhoneRequested"/>), whose unlock prompt answers through the strong channel
+/// <see cref="ConfirmationChannels.PhoneCall"/>. Three failed unlocks end the call; the request stays open.
+/// </para>
 /// </summary>
-public sealed partial class ConfirmationDesk : IConfirmation, IOpenConfirmations, IEventHandler<ConfirmationAnswerHeard>, IDisposable
+public sealed partial class ConfirmationDesk : IConfirmation, IOpenConfirmations, IEventHandler<ConfirmationAnswerHeard>, IEventHandler<CallStateChanged>, IDisposable
 {
     /// <summary>Key of the confirmation window: one window at a time.</summary>
     public const string DialogKey = "Permissions.Confirmation";
@@ -33,6 +40,7 @@ public sealed partial class ConfirmationDesk : IConfirmation, IOpenConfirmations
     private readonly SemaphoreSlim oneAtATime = new(1, 1);
     private readonly Lock gate = new();
     private Pending? current;
+    private string? callPhone;
 
     /// <summary>Creates the desk.</summary>
     /// <param name="bus">Where the condition and the question go.</param>
@@ -85,9 +93,15 @@ public sealed partial class ConfirmationDesk : IConfirmation, IOpenConfirmations
 
         var spoken = language.Current;
         var inTurn = request.Context.Turn != TurnId.None;
+        string? phone;
+        lock (gate)
+        {
+            phone = callPhone;
+        }
 
         // ADR 0023, section 3: a spoken answer only for "Sensitive", in a spoken turn, the microphone not muted.
-        var listen = inTurn && request.Context.Spoken && request.Class == ActionClass.Sensitive && !state.Current.MicrophoneMuted;
+        // ADR 0032, section 6: never during a call from a phone, which may be heard or taken by someone else.
+        var listen = phone is null && inTurn && request.Context.Spoken && request.Class == ActionClass.Sensitive && !state.Current.MicrophoneMuted;
         var summary = string.IsNullOrWhiteSpace(request.Summary) ? Text("GeneralSummary", spoken, request.Tool) : request.Summary.Trim();
         var pending = new Pending(new OpenConfirmation(Guid.NewGuid(), request, summary, listen), spoken);
         lock (gate)
@@ -108,10 +122,15 @@ public sealed partial class ConfirmationDesk : IConfirmation, IOpenConfirmations
                 // that an interaction is required; the window says the rest (ADR 0023, section 2).
                 var question = request.Context.Spoken
                     ? summary + " " + Text(
-                        request.Class == ActionClass.Critical ? "Question_Critical" : listen ? "Question_Voice" : "Question_Click",
+                        phone is not null ? "Question_Unlock" : request.Class == ActionClass.Critical ? "Question_Critical" : listen ? "Question_Voice" : "Question_Click",
                         spoken)
                     : Text("Announcement", spoken);
                 await bus.PublishAsync(new ConfirmationQuestionToSay(id, request.Context.Turn, question, listen), CancellationToken.None).ConfigureAwait(false);
+            }
+
+            if (phone is not null)
+            {
+                await AskOnPhoneAsync(pending.View, phone).ConfigureAwait(false);
             }
 
             using var interrupted = cancellationToken.Register(() => pending.Answer.TrySetResult(new ConfirmationOutcome(ConfirmationAnswer.Interrupted, null)));
@@ -162,6 +181,65 @@ public sealed partial class ConfirmationDesk : IConfirmation, IOpenConfirmations
 
         LogPhoneAnswer(id, phone, approved, inApp);
         return pending.Answer.TrySetResult(new ConfirmationOutcome(approved ? ConfirmationAnswer.Approved : ConfirmationAnswer.Refused, inApp ? ConfirmationChannels.PhoneApp : ConfirmationChannels.Phone));
+    }
+
+    /// <inheritdoc />
+    public bool AnswerFromCall(Guid id, PhoneUnlockResult result, string phone)
+    {
+        Pending? pending;
+        lock (gate)
+        {
+            pending = current;
+        }
+
+        if (pending is null || pending.View.Id != id)
+        {
+            LogPhoneTooLate(id, phone);
+            return false;
+        }
+
+        LogUnlock(id, phone, result);
+        switch (result)
+        {
+            case PhoneUnlockResult.Unlocked:
+                return pending.Answer.TrySetResult(new ConfirmationOutcome(ConfirmationAnswer.Approved, ConfirmationChannels.PhoneCall));
+            case PhoneUnlockResult.Cancelled:
+                // ADR 0032, section 6: closing the prompt refuses the action; it is not a failure.
+                return pending.Answer.TrySetResult(new ConfirmationOutcome(ConfirmationAnswer.Refused, ConfirmationChannels.PhoneCall));
+            case PhoneUnlockResult.Failed:
+                if (Interlocked.Increment(ref pending.Failures) >= PhoneLinkContract.MostUnlockFailures)
+                {
+                    // US5.6: three failures end the call; the request stays open, still notified.
+                    LogTooManyFailures(id, phone);
+                    _ = bus.PublishAsync(new CallEndRequested(), CancellationToken.None).AsTask();
+                }
+
+                return true;
+            default:
+                // No prompt could be shown (the car): the action waits for the phone or the PC.
+                return true;
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask HandleAsync(CallStateChanged message, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        Pending? pending;
+        string? phone = message.Active ? message.Device : null;
+        bool started;
+        lock (gate)
+        {
+            started = phone is not null && phone != callPhone;
+            callPhone = phone;
+            pending = current;
+        }
+
+        // A call from a phone starts while a request is open (Jarvis called for it): that phone can approve it.
+        if (started && pending is not null)
+        {
+            await AskOnPhoneAsync(pending.View, phone!).ConfigureAwait(false);
+        }
     }
 
     /// <inheritdoc />
@@ -255,6 +333,21 @@ public sealed partial class ConfirmationDesk : IConfirmation, IOpenConfirmations
         }
     }
 
+    private ValueTask AskOnPhoneAsync(OpenConfirmation view, string phone)
+    {
+        LogOnPhone(view.Id, phone);
+        return bus.PublishAsync(new ConfirmationOnPhoneRequested(view.Id, phone, view.Summary, view.Request.Class == ActionClass.Critical), CancellationToken.None);
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Confirmation {Id}: to approve by unlocking the phone {Phone} of the call.")]
+    private partial void LogOnPhone(Guid id, string phone);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Confirmation {Id}: the unlock prompt of the phone {Phone} ended: {Result}.")]
+    private partial void LogUnlock(Guid id, string phone, PhoneUnlockResult result);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Confirmation {Id}: three failed unlocks on the phone {Phone}; the call ends, the request stays open.")]
+    private partial void LogTooManyFailures(Guid id, string phone);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Confirmation {Id} opened for {Tool} (class {Class}); said aloud: {Said}, spoken answer accepted: {Listens}.")]
     private partial void LogOpened(Guid id, string tool, ActionClass @class, bool said, bool listens);
 
@@ -275,6 +368,10 @@ public sealed partial class ConfirmationDesk : IConfirmation, IOpenConfirmations
 
     private sealed record Pending(OpenConfirmation View, AssistantLanguage Language)
     {
+#pragma warning disable SA1401, CA1051 // Counted with Interlocked.
+        public int Failures;
+#pragma warning restore SA1401, CA1051
+
         public TaskCompletionSource<ConfirmationOutcome> Answer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 }

@@ -152,11 +152,49 @@ public static class PhoneLinkContract
     /// <summary>Phone → PC: "Decline" (ADR 0032, section 2). Argument: the identifier of the call. Returns whether it was still ringing.</summary>
     public const string DeclineCall = "DeclineCall";
 
+    /// <summary>
+    /// PC → the phone of the call: approve the open request by unlocking the phone (ADR 0032, section 6), a
+    /// <see cref="PhoneConfirmation"/>. The phone shows the unlock prompt of Android and answers
+    /// <see cref="ConfirmResult"/>.
+    /// </summary>
+    public const string ConfirmOnPhone = "ConfirmOnPhone";
+
+    /// <summary>
+    /// Phone → PC: how the unlock prompt ended (ADR 0032, section 6). Arguments: the identifier of the request and a
+    /// <see cref="PhoneUnlockResult"/>. Returns <see langword="false"/> when the request is no longer open.
+    /// </summary>
+    public const string ConfirmResult = "ConfirmResult";
+
+    /// <summary>How many failed unlocks end the call (ADR 0032, section 6; US5.6).</summary>
+    public const int MostUnlockFailures = 3;
+
     /// <summary>How long the phones ring before the call is missed. Provisional (ADR 0032, section 2).</summary>
     public static readonly TimeSpan RingTime = TimeSpan.FromSeconds(30);
 
     /// <summary>The length of a block of the utterance stream. Provisional (work item stage4/3-phone-voice).</summary>
     public const int UtteranceBlockMilliseconds = 100;
+}
+
+/// <summary>An action to approve by unlocking the phone during a call (ADR 0032, section 6).</summary>
+/// <param name="Id">The identifier of the open request.</param>
+/// <param name="Summary">The sentence of the request, shown in the unlock prompt.</param>
+/// <param name="Critical">Whether it is security home automation.</param>
+public sealed record PhoneConfirmation(Guid Id, string Summary, bool Critical);
+
+/// <summary>How the unlock prompt of the phone ended (ADR 0032, section 6).</summary>
+public enum PhoneUnlockResult
+{
+    /// <summary>The phone was unlocked: a strong approval (<c>phone-call</c>).</summary>
+    Unlocked,
+
+    /// <summary>A wrong fingerprint, face or PIN: three end the call; the request stays open.</summary>
+    Failed,
+
+    /// <summary>The user closed the prompt: the action is refused.</summary>
+    Cancelled,
+
+    /// <summary>No prompt could be shown (screen out of reach, browser): the action waits.</summary>
+    Unavailable,
 }
 
 /// <summary>

@@ -189,6 +189,20 @@ public sealed partial class PhoneLinkHub : Hub
         return taken;
     }
 
+    /// <summary>The end of the unlock prompt shown for the open request during a call (ADR 0032, section 6).</summary>
+    /// <param name="id">The request shown on the phone.</param>
+    /// <param name="result">How the prompt ended.</param>
+    /// <returns>Whether the PC took it; <see langword="false"/> when the request is no longer open.</returns>
+    [HubMethodName(PhoneLinkContract.ConfirmResult)]
+    public bool ConfirmResult(Guid id, PhoneUnlockResult result)
+    {
+        EnsurePaired();
+        var phone = (PhoneIdentity)Context.Items[nameof(IPairedPhones)]!;
+        var taken = notices.AnswerUnlock(id, result, phone.Name);
+        LogAsked(Phone, PhoneLinkContract.ConfirmResult, $"{id} {result}: {(taken ? "taken" : "no longer open")}");
+        return taken;
+    }
+
     /// <summary>"Accept" on a phone that rings (ADR 0032, section 2): the first phone takes the call.</summary>
     /// <param name="ring">The call shown on the phone.</param>
     /// <returns>Whether this phone took it; <see langword="false"/> when another one did, or it is over.</returns>
