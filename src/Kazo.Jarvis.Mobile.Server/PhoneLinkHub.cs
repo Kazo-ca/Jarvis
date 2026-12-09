@@ -25,6 +25,7 @@ public sealed partial class PhoneLinkHub : Hub
     private readonly PhoneNoticeDesk notices;
     private readonly IPhoneServer? server;
     private readonly PhoneRingDesk? rings;
+    private readonly PhoneCallLog? callLog;
 
     /// <summary>Creates the hub for one call.</summary>
     /// <param name="desk">The PC side of the link.</param>
@@ -36,8 +37,10 @@ public sealed partial class PhoneLinkHub : Hub
     /// <param name="logger">Logs who connects, what is asked and what the phone itself reports; never a token.</param>
     /// <param name="server">The phone server, whose addresses the phone learns (US4.11); none in a test.</param>
     /// <param name="rings">The calls from Jarvis, which take "Accept" and "Decline" (ADR 0032); none in a host without them.</param>
-    public PhoneLinkHub(PhoneLinkDesk desk, IPairedPhones phones, PhoneVoiceDesk voice, PhoneConnections connections, PhoneVoiceChannel channel, PhoneNoticeDesk notices, ILogger<PhoneLinkHub>? logger = null, IPhoneServer? server = null, PhoneRingDesk? rings = null)
+    /// <param name="callLog">The call log, read by the "Calls" screen of the app (ADR 0032, section 7); none in a host without it.</param>
+    public PhoneLinkHub(PhoneLinkDesk desk, IPairedPhones phones, PhoneVoiceDesk voice, PhoneConnections connections, PhoneVoiceChannel channel, PhoneNoticeDesk notices, ILogger<PhoneLinkHub>? logger = null, IPhoneServer? server = null, PhoneRingDesk? rings = null, PhoneCallLog? callLog = null)
     {
+        this.callLog = callLog;
         this.rings = rings;
         this.server = server;
         this.notices = notices;
@@ -222,6 +225,18 @@ public sealed partial class PhoneLinkHub : Hub
         var taken = rings is not null && await rings.DeclineAsync(ring, phone).ConfigureAwait(false);
         LogAsked(phone, PhoneLinkContract.DeclineCall, $"{ring}: {(taken ? "declined" : "no longer ringing")}");
         return taken;
+    }
+
+    /// <summary>A page of the call log for the "Calls" screen of the app (ADR 0032, section 7).</summary>
+    /// <param name="page">The page, 0 for the most recent calls.</param>
+    /// <returns>At most <see cref="PhoneLinkContract.CallLogPageSize"/> calls, most recent first.</returns>
+    [HubMethodName(PhoneLinkContract.GetCallLog)]
+    public async Task<PhoneCallLogPage> GetCallLog(int page)
+    {
+        var phone = Phone;
+        var read = callLog is null ? PhoneCallLogPage.Empty : await callLog.PageAsync(page, Context.ConnectionAborted).ConfigureAwait(false);
+        LogAsked(phone, PhoneLinkContract.GetCallLog, $"page {page}: {read.Calls.Count} call(s){(read.More ? ", more follow" : string.Empty)}");
+        return read;
     }
 
     /// <summary>

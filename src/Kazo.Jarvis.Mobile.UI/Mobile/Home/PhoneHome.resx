@@ -43,4 +43,7 @@
   <data name="IncomingAccept" xml:space="preserve"><value>Accept</value></data>
   <data name="IncomingDecline" xml:space="preserve"><value>Decline</value></data>
   <data name="IncomingNotTaken" xml:space="preserve"><value>The call is gone: another phone took it, it is over, or the PC is not reached.</value></data>
+  <data name="Calls" xml:space="preserve">
+    <value>Calls</value>
+  </data>
 </root>

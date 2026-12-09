@@ -23,6 +23,12 @@ public sealed record PhoneCallOptions
     /// <summary>The longest delay between two calls of the same request.</summary>
     public const int MaxRetryDelayMinutes = 30;
 
+    /// <summary>
+    /// The key of the « Appels » page of the settings window (ADR 0032, section 7), so that the conversation window
+    /// opens it without knowing the slice of the calls.
+    /// </summary>
+    public const string LogPageKey = "Mobile.CallLog";
+
     /// <summary>The section.</summary>
     public static SettingsSection<PhoneCallOptions> Section { get; } = new("Mobile.Calls", () => new PhoneCallOptions(), Validate);
 

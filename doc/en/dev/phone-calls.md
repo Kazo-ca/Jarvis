@@ -134,3 +134,51 @@ The orb of the PC already looks "interaction required" while the phone rings: th
   the app.
 - A phone without a lock code cannot approve during the call.
 - A prompt already open is not closed when the request closes elsewhere: its result arrives too late and is ignored.
+
+## Work item 6: the call log (`stage5/6-call-log`)
+
+Slice `Mobile/Calls`, from [ADR 0032, section 7](adr/0032-jarvis-calls-the-phone.md#7-the-call-log-us58).
+
+| Piece | Role |
+| --- | --- |
+| `PhoneCallLog` | Listens to `CallRingStarted`, `CallAnswered`, `CallDeclined`, `CallMissed` and `CallStateChanged`; writes one line per call; erases one line or all; erases lines older than 90 days at start-up then every day |
+| `CallRecord` | A line of the `Mobile.Calls` collection of `jarvis.db`: start, direction, outcome, reason of a missed call, phone (identity and name), phones that rang, length, request (identifier, title, summary), attempt, actions asked |
+| `CallLogPage` | "Calls" page of the settings window (`PhoneCallOptions.LogPageKey`, right after "Phones"), also opened by the "Calls" button of the conversation window |
+| `CallDirection`, `CallOutcome`, `CallAction`, `PhoneCallLogEntry`, `PhoneCallLogPage` (kernel, `Kernel/PhoneLink`) | What travels to the phone |
+| `GetCallLog(page)` (`PhoneLinkContract`) | Hub message: a page of `CallLogPageSize` (30) calls, most recent first |
+| `IPairedPhones.NameOf` (kernel) | The name the phone gave at pairing, kept in the line: the log outlives the pairing |
+| `PhoneCallsScreen` (`Kazo.Jarvis.Mobile.UI`, `Mobile/Calls`) | "Calls" screen of the app, opened by the icon next to the settings; read through `IPcLink.GetCallLogAsync` |
+
+### What is written
+
+| What happens | Line |
+| --- | --- |
+| `CallAnswered` | "Jarvis called", answered, phone that took the call. Written at once, without length; when that phone talks with Jarvis (`CallStateChanged` active on it, work item 4) then hangs up, the line is written again with the length |
+| `CallDeclined` | "Jarvis called", declined, phone that declined |
+| `CallMissed` `NoAnswer` or `RequestClosed` | "Jarvis called", missed, with the reason |
+| `CallMissed` `Unreachable` | "Jarvis called", no phone reached (nothing rang) |
+| `CallStateChanged` active on a phone, then inactive | "You called", answered, with the length; written when the call ends |
+
+A call from Jarvis starts when the phones began to ring. The summary of the request comes from `IOpenConfirmations`
+while it is open. Each line written or erased gives a `Call log: …` line in the PC log, without the request summary.
+
+### Paired phones only (US5.9)
+
+`GetCallLog` goes through the same hub: a connection without a known token is closed before it can ask. The test
+`PhoneServerTests.Only_a_paired_phone_reads_the_call_log` proves it on the real HTTPS server.
+
+### Provisional choices of work item 6
+
+- Kept 90 days (ADR 0032), erased at start-up then every 24 hours.
+- The "Calls" page is a page of the settings window, opened from the conversation window by a "Calls" button: the
+  conversation window has no pages of its own.
+- The app screen is read-only: lines are erased on the PC (a single hub message added, as the ADR says).
+- A "Call" mode call on the PC (no phone) is not written: it is not a call with the phone.
+- The length of a call is the talk time (from accepting to hanging up), not the ringing.
+- No clickable link to the conversation: the start and length of the line give its period.
+
+### Not done yet
+
+The actions asked during the call and their answer (`CallRecord.Actions`) stay empty: work item 5 publishes no kernel
+message with the outcome of a request; one is needed (for instance "request closed, with its outcome and channel") for
+the log to write them.
