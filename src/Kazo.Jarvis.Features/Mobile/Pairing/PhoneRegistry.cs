@@ -50,6 +50,9 @@ public sealed partial class PhoneRegistry : IPairedPhones
     public IReadOnlyList<PairedPhoneEntry> Phones => settings.Read(PairedPhonesOptions.Section).Phones;
 
     /// <inheritdoc />
+    public string? NameOf(string id) => Phones.FirstOrDefault(phone => string.Equals(phone.Id, id, StringComparison.Ordinal))?.Name;
+
+    /// <inheritdoc />
     public async ValueTask<PhoneIdentity?> FindAsync(string? token, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrEmpty(token))

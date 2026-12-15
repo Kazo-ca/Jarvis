@@ -1,0 +1,141 @@
+@using System.Globalization
+@implements IDisposable
+@inject IPcLink Link
+@inject IStringLocalizer<PhoneCallsScreen> T
+
+@* The "Calls" screen of the app (ADR 0032, section 7; US5.8): the call log of the PC, read through the link with
+   GetCallLog, most recent first, one page at a time. Read-only here: a line is erased on the PC (provisional). *@
+<section class="phone-calls" data-phone-calls data-loaded="@(loaded ? "true" : "false")">
+    <header class="phone-calls-header">
+        <button type="button" class="phone-calls-button" data-phone-calls-back @onclick="Close">@T["Back"]</button>
+        <h1 class="phone-calls-title">@T["Title"]</h1>
+        <button type="button" class="phone-calls-button" data-phone-calls-refresh disabled="@loading" @onclick="ReloadAsync">@T["Refresh"]</button>
+    </header>
+
+    @if (problem)
+    {
+        <p class="phone-calls-problem" role="alert" data-phone-calls-problem>@T["NotReached"]</p>
+    }
+    else if (loaded && calls.Count == 0)
+    {
+        <p class="phone-calls-none" data-phone-calls-none>@T["None"]</p>
+    }
+
+    <ol class="phone-calls-list" data-phone-calls-list>
+        @foreach (var call in calls)
+        {
+            <li class="phone-call" @key="call.Id" data-phone-call="@call.Id" data-call-direction="@call.Direction" data-call-outcome="@call.Outcome">
+                <p class="phone-call-head">
+                    <span class="phone-call-direction">@T["Direction_" + call.Direction]</span>
+                    <span class="phone-call-outcome" data-phone-call-outcome>@T["Outcome_" + call.Outcome]</span>
+                    @if (call.Duration is { } duration)
+                    {
+                        <span class="phone-call-duration" data-phone-call-duration>@Length(duration)</span>
+                    }
+                </p>
+                <p class="phone-call-meta">
+                    <time datetime="@call.At.ToString("o", CultureInfo.InvariantCulture)">@call.At.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</time>
+                    @if (call.Phone is { } phone)
+                    {
+                        <span data-phone-call-phone>@phone</span>
+                    }
+                </p>
+                @if (call.Request is { Length: > 0 } request)
+                {
+                    <p class="phone-call-request" data-phone-call-request>@request</p>
+                }
+                @if (call.Actions.Count > 0)
+                {
+                    <ul class="phone-call-actions">
+                        @foreach (var action in call.Actions)
+                        {
+                            <li>@T[action.Allowed ? "ActionAllowed" : "ActionRefused", action.Text]</li>
+                        }
+                    </ul>
+                }
+            </li>
+        }
+    </ol>
+
+    @if (more)
+    {
+        <button type="button" class="phone-calls-button phone-calls-more" data-phone-calls-more disabled="@loading" @onclick="MoreAsync">@T["More"]</button>
+    }
+</section>
+
+@code {
+    private readonly List<PhoneCallLogEntry> calls = [];
+    private int nextPage;
+    private bool more;
+    private bool loaded;
+    private bool loading;
+    private bool problem;
+    private PcLinkStatus status;
+
+    /// <summary>Called when the user goes back.</summary>
+    [Parameter]
+    public EventCallback Closed { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        status = Link.Status;
+        Link.Changed += OnLinkChanged;
+        await ReloadAsync();
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => Link.Changed -= OnLinkChanged;
+
+    private static string Length(TimeSpan duration) =>
+        duration.TotalHours >= 1
+            ? duration.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture)
+            : duration.ToString(@"m\:ss", CultureInfo.InvariantCulture);
+
+    private async Task ReloadAsync()
+    {
+        calls.Clear();
+        nextPage = 0;
+        await MoreAsync();
+    }
+
+    private async Task MoreAsync()
+    {
+        loading = true;
+        try
+        {
+            var page = await Link.GetCallLogAsync(nextPage);
+            problem = page is null;
+            if (page is not null)
+            {
+                calls.AddRange(page.Calls.Where(call => calls.All(known => known.Id != call.Id)));
+                more = page.More;
+                nextPage++;
+            }
+
+            loaded = true;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    // The PC reached again after the screen opened unreached: the log is read again.
+    private void OnLinkChanged()
+    {
+        var now = Link.Status;
+        var cameBack = now == PcLinkStatus.Connected && status != PcLinkStatus.Connected;
+        status = now;
+        if (cameBack && problem)
+        {
+            _ = InvokeAsync(async () =>
+            {
+                await ReloadAsync();
+                StateHasChanged();
+            });
+        }
+    }
+
+    private Task Close() => Closed.InvokeAsync();
+}

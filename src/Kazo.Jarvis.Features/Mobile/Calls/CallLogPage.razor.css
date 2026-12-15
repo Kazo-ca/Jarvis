@@ -1,0 +1,89 @@
+.call-log-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin: 0 0 0.8rem;
+}
+
+.call-log-button {
+    padding: 0.35rem 1rem;
+    border: 1px solid var(--jarvis-line);
+    background: var(--jarvis-input);
+    color: var(--jarvis-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.call-log-danger {
+    border-color: var(--jarvis-red);
+    color: var(--jarvis-red);
+}
+
+.call-log-confirm,
+.call-log-problem {
+    color: var(--jarvis-red);
+}
+
+.call-log {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.call-log-entry {
+    padding: 0.5rem 0.7rem;
+    border-left: 3px solid var(--jarvis-green);
+    background: var(--jarvis-input);
+}
+
+.call-log-entry[data-call-outcome="Missed"],
+.call-log-entry[data-call-outcome="Unreachable"] {
+    border-left-color: var(--jarvis-red);
+}
+
+.call-log-entry[data-call-outcome="Declined"] {
+    border-left-color: var(--jarvis-line);
+}
+
+.call-log-head,
+.call-log-what,
+.call-log-request {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 1rem;
+    margin: 0;
+}
+
+.call-log-delete {
+    margin-left: auto;
+    padding: 0.15rem 0.6rem;
+    font-size: 0.85em;
+}
+
+.call-log-what,
+.call-log-none,
+.call-log-actions {
+    color: var(--jarvis-text-muted);
+    font-size: 0.9em;
+}
+
+.call-log-outcome,
+.call-log-requester {
+    color: var(--jarvis-text);
+    font-weight: 600;
+}
+
+.call-log-request {
+    margin-top: 0.3rem;
+    overflow-wrap: anywhere;
+}
+
+.call-log-actions {
+    margin: 0.3rem 0 0;
+    padding-left: 1.2rem;
+}

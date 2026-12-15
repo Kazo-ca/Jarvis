@@ -98,6 +98,15 @@ public static class PhoneLinkContract
     /// <summary>The most lines of one <see cref="ReportLog"/>.</summary>
     public const int MostLogLines = 50;
 
+    /// <summary>
+    /// Phone to PC: read the call log for the "Calls" screen (ADR 0032, section 7). Argument: the page, 0 for the most
+    /// recent calls. Returns a <see cref="PhoneCallLogPage"/> of at most <see cref="CallLogPageSize"/> calls.
+    /// </summary>
+    public const string GetCallLog = "GetCallLog";
+
+    /// <summary>The most calls of one <see cref="GetCallLog"/> page.</summary>
+    public const int CallLogPageSize = 30;
+
     /// <summary>The longest line of a <see cref="ReportLog"/>; the rest is cut.</summary>
     public const int LongestLogLine = 2000;
 

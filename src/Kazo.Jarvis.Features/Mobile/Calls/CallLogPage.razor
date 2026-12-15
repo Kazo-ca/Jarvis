@@ -1,0 +1,157 @@
+@using System.Globalization
+@using Kazo.Jarvis.Kernel.PhoneLink
+@using Kazo.Jarvis.Kernel.Storage
+@implements IDisposable
+@inject PhoneCallLog Log
+@inject IStringLocalizer<CallLogPage> T
+
+@* The call log (ADR 0032, section 7; US5.8): every call between Jarvis and the phones, most recent first. Each line
+   can be erased, or the whole log; lines older than 90 days go by themselves (provisional). *@
+<SettingsFrame Title="@T["Title"]" Description="@T["Description", (int)PhoneCallLog.KeptFor.TotalDays]">
+    <p class="call-log-bar">
+        <button type="button" class="call-log-button" data-call-log-refresh @onclick="LoadAsync">@T["Refresh"]</button>
+        @if (calls.Count > 0)
+        {
+            @if (confirmingClear)
+            {
+                <span class="call-log-confirm" role="alert">@T["ClearAsk"]</span>
+                <button type="button" class="call-log-button call-log-danger" data-call-log-clear-confirm @onclick="ClearAsync">@T["ClearYes"]</button>
+                <button type="button" class="call-log-button" data-call-log-clear-cancel @onclick="() => confirmingClear = false">@T["ClearNo"]</button>
+            }
+            else
+            {
+                <button type="button" class="call-log-button" data-call-log-clear @onclick="() => confirmingClear = true">@T["Clear"]</button>
+            }
+        }
+    </p>
+    @if (failed)
+    {
+        <p class="call-log-problem" role="alert">@T["LoadFailed"]</p>
+    }
+    else if (calls.Count == 0)
+    {
+        <p class="call-log-none" data-call-log-none>@T["None"]</p>
+    }
+    else
+    {
+        <ol class="call-log" data-call-log data-count="@calls.Count">
+            @foreach (var line in calls)
+            {
+                var call = line.Content;
+                <li class="call-log-entry" @key="line.Id" data-call-log-entry="@line.Id" data-call-direction="@call.Direction" data-call-outcome="@call.Outcome">
+                    <p class="call-log-head">
+                        <time datetime="@call.At.ToString("o", CultureInfo.InvariantCulture)">@call.At.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</time>
+                        <span class="call-log-direction">@T["Direction_" + call.Direction]</span>
+                        <span class="call-log-outcome" data-call-log-outcome>@T["Outcome_" + call.Outcome]</span>
+                        @if (call.Duration is { } duration)
+                        {
+                            <span class="call-log-duration" data-call-log-duration>@Length(duration)</span>
+                        }
+                        <button type="button" class="call-log-button call-log-delete" data-call-log-delete @onclick="() => DeleteAsync(line.Id)">@T["Delete"]</button>
+                    </p>
+                    <p class="call-log-what">
+                        @if (call.Phone is { } phone)
+                        {
+                            <span data-call-log-phone>@T["Phone", phone]</span>
+                        }
+                        else if (call.Rang.Count > 0)
+                        {
+                            <span data-call-log-rang>@T["Rang", string.Join(", ", call.Rang)]</span>
+                        }
+                        @if (call.Attempt > 1)
+                        {
+                            <span>@T["Attempt", call.Attempt]</span>
+                        }
+                    </p>
+                    @if (call.RequestText is { Length: > 0 } request)
+                    {
+                        <p class="call-log-request" data-call-log-request>
+                            @if (call.RequestTitle is { Length: > 0 } title)
+                            {
+                                <span class="call-log-requester">@title</span>
+                            }
+                            <span>@request</span>
+                        </p>
+                    }
+                    @if (call.Actions.Count > 0)
+                    {
+                        <ul class="call-log-actions" data-call-log-actions>
+                            @foreach (var action in call.Actions)
+                            {
+                                <li data-call-action-allowed="@(action.Allowed ? "true" : "false")">@T[action.Allowed ? "ActionAllowed" : "ActionRefused", action.Text]</li>
+                            }
+                        </ul>
+                    }
+                </li>
+            }
+        </ol>
+    }
+</SettingsFrame>
+
+@code {
+    private IReadOnlyList<StoredDocument<CallRecord>> calls = [];
+    private bool failed;
+    private bool confirmingClear;
+    private int refreshing;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        Log.Changed += OnChanged;
+        await LoadAsync();
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => Log.Changed -= OnChanged;
+
+    /// <summary>A length of call as « 4:05 », or « 1:02:03 » past an hour.</summary>
+    /// <param name="duration">The length.</param>
+    /// <returns>The text.</returns>
+    public static string Length(TimeSpan duration) =>
+        duration.TotalHours >= 1
+            ? duration.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture)
+            : duration.ToString(@"m\:ss", CultureInfo.InvariantCulture);
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            calls = await Log.ReadAsync();
+            failed = false;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            failed = true;
+        }
+    }
+
+    private async Task DeleteAsync(DocumentId id)
+    {
+        await Log.DeleteAsync(id);
+        await LoadAsync();
+    }
+
+    private async Task ClearAsync()
+    {
+        confirmingClear = false;
+        await Log.ClearAsync();
+        await LoadAsync();
+    }
+
+    // A call written while the page is open shows without « Refresh »; a burst of changes reads the log once.
+    private void OnChanged()
+    {
+        if (Interlocked.Exchange(ref refreshing, 1) == 1)
+        {
+            return;
+        }
+
+        _ = InvokeAsync(async () =>
+        {
+            await Task.Delay(200);
+            Interlocked.Exchange(ref refreshing, 0);
+            await LoadAsync();
+            StateHasChanged();
+        });
+    }
+}

@@ -5,6 +5,7 @@
 @inject IAssistantStateReader State
 @inject IStringLocalizer<ConversationWindow> T
 @inject IServiceProvider Services
+@inject IEnumerable<SettingsPage> SettingsPages
 
 @* The conversation window (US1.14): the history kept in the store, the turn in progress as the model writes it, the
    model that answered each turn, a field to type a request (a written answer only), and « Tout effacer » (ADR 0004).
@@ -141,6 +142,12 @@
     </form>
     <div class="conversation-footer">
         <p class="conversation-hint" data-conversation-hint>@(IsIdle ? T["WrittenAnswerHint"] : T["Busy"])</p>
+        @if (SettingsPages.Any(page => page.Key == Kazo.Jarvis.Kernel.PhoneLink.PhoneCallOptions.LogPageKey))
+        {
+            @* The calls with the phones (ADR 0032, section 7), on their page of the settings window. *@
+            <button type="button" class="conversation-button" data-conversation-calls
+                    @onclick="() => Bus.PublishAsync(new Kazo.Jarvis.Kernel.Messages.Desktop.SettingsWindowRequested(Kazo.Jarvis.Kernel.PhoneLink.PhoneCallOptions.LogPageKey)).AsTask()">@T["Calls"]</button>
+        }
         @if (confirmingErase)
         {
             <span class="conversation-confirm" role="alert">@T["EraseConfirm"]</span>

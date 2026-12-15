@@ -1,0 +1,97 @@
+.phone-calls {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.phone-calls-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.phone-calls-title {
+    flex: 1;
+    margin: 0;
+    font-size: 1.2rem;
+}
+
+.phone-calls-button {
+    padding: 8px 12px;
+    border: 1px solid rgba(0, 200, 255, 0.35);
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font-size: 1rem;
+}
+
+.phone-calls-button:disabled {
+    opacity: 0.4;
+}
+
+.phone-calls-problem {
+    margin: 0;
+    color: #ff6b6b;
+}
+
+.phone-calls-none {
+    margin: 0;
+    opacity: 0.7;
+}
+
+.phone-calls-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.phone-call {
+    padding: 8px 10px;
+    border-left: 3px solid #3ddc97;
+    border-radius: 6px;
+    background: rgba(0, 200, 255, 0.06);
+}
+
+.phone-call[data-call-outcome="Missed"],
+.phone-call[data-call-outcome="Unreachable"] {
+    border-left-color: #ff6b6b;
+}
+
+.phone-call[data-call-outcome="Declined"] {
+    border-left-color: rgba(0, 200, 255, 0.35);
+}
+
+.phone-call-head,
+.phone-call-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 0;
+}
+
+.phone-call-outcome {
+    font-weight: 600;
+}
+
+.phone-call-meta,
+.phone-call-actions {
+    font-size: 0.85rem;
+    opacity: 0.75;
+}
+
+.phone-call-request {
+    margin: 4px 0 0;
+    overflow-wrap: anywhere;
+}
+
+.phone-call-actions {
+    margin: 4px 0 0;
+    padding-left: 1.2rem;
+}
+
+.phone-calls-more {
+    align-self: center;
+}

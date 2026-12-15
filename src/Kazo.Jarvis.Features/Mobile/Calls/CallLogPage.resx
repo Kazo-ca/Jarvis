@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Title" xml:space="preserve">
+    <value>Calls</value>
+  </data>
+  <data name="Description" xml:space="preserve">
+    <value>The calls between Jarvis and your phones over the last {0} days: who called, which phone, how long, and what Jarvis was asking. The log stays on this computer.</value>
+  </data>
+  <data name="Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Clear" xml:space="preserve">
+    <value>Erase the log</value>
+  </data>
+  <data name="ClearAsk" xml:space="preserve">
+    <value>Erase every call of the log?</value>
+  </data>
+  <data name="ClearYes" xml:space="preserve">
+    <value>Erase</value>
+  </data>
+  <data name="ClearNo" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="LoadFailed" xml:space="preserve">
+    <value>The log could not be read.</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>No call yet.</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>Erase</value>
+  </data>
+  <data name="Direction_JarvisCalls" xml:space="preserve">
+    <value>Jarvis called</value>
+  </data>
+  <data name="Direction_UserCalls" xml:space="preserve">
+    <value>You called</value>
+  </data>
+  <data name="Outcome_Answered" xml:space="preserve">
+    <value>answered</value>
+  </data>
+  <data name="Outcome_Missed" xml:space="preserve">
+    <value>missed</value>
+  </data>
+  <data name="Outcome_Declined" xml:space="preserve">
+    <value>declined</value>
+  </data>
+  <data name="Outcome_Unreachable" xml:space="preserve">
+    <value>no phone reached</value>
+  </data>
+  <data name="Phone" xml:space="preserve">
+    <value>Phone: {0}</value>
+  </data>
+  <data name="Rang" xml:space="preserve">
+    <value>Rang: {0}</value>
+  </data>
+  <data name="Attempt" xml:space="preserve">
+    <value>call {0} of the request</value>
+  </data>
+  <data name="ActionAllowed" xml:space="preserve">
+    <value>{0}: allowed</value>
+  </data>
+  <data name="ActionRefused" xml:space="preserve">
+    <value>{0}: refused</value>
+  </data>
+</root>

@@ -74,6 +74,7 @@ public sealed class PhoneServerTests
             .AddSingleton<IPairedPhones>(provider => provider.GetRequiredService<PhoneRegistry>())
             .AddSingleton<PhonePairing>()
             .AddSingleton(provider => new PhoneRingDesk(ringClock, provider.GetRequiredService<IMessageBus>(), request, logger: provider.GetRequiredService<ILogger<PhoneRingDesk>>()))
+            .AddSingleton(provider => new PhoneCallLog(new Kazo.Jarvis.Adapters.Storage.SqliteDocumentStore(folder.Paths, TimeProvider.System), TimeProvider.System, request, provider.GetRequiredService<IPairedPhones>()))
             .BuildServiceProvider();
         port = FreePort();
         server = new PhoneServer(services, settings, vault, factory.CreateLogger<PhoneServer>(), port);
@@ -194,6 +195,33 @@ public sealed class PhoneServerTests
         await WaitUntilAsync(() => first.Cancelled.Contains(ring.Id));
         Assert.That(second.Cancelled, Is.Empty, "The phone that took the call stops by itself.");
         Assert.That(logs.Text, Does.Contain("Phone calls: " + ring.Id + " accepted by"));
+    }
+
+    [Test]
+    public async Task Only_a_paired_phone_reads_the_call_log()
+    {
+        await OpenAsync();
+        var registry = services.GetRequiredService<PhoneRegistry>();
+        var pixel = await registry.AddAsync("Pixel");
+        var pixelId = registry.Phones.Single().Id;
+        var callLog = services.GetRequiredService<PhoneCallLog>();
+        await callLog.HandleAsync(new Kazo.Jarvis.Kernel.Messages.Conversation.CallStateChanged(true, pixelId), CancellationToken.None);
+        await callLog.HandleAsync(new Kazo.Jarvis.Kernel.Messages.Conversation.CallStateChanged(false, null), CancellationToken.None);
+        await using var phone = await PhoneHubAsync(pixel);
+        await using var stranger = await PhoneHubAsync("not-a-token", expectConnected: false);
+
+        var page = await phone.Connection.InvokeAsync<PhoneCallLogPage>(PhoneLinkContract.GetCallLog, 0);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(page.Calls, Has.Count.EqualTo(1));
+            Assert.That(page.Calls[0].Direction, Is.EqualTo(CallDirection.UserCalls));
+            Assert.That(page.Calls[0].Phone, Is.EqualTo("Pixel"), "The name given at the pairing, not the identity.");
+            Assert.That(page.More, Is.False);
+        });
+        Assert.That(stranger.Connection.State, Is.EqualTo(HubConnectionState.Disconnected), "An unpaired device is closed before it can ask (US5.9).");
+        Assert.That(() => stranger.Connection.InvokeAsync<PhoneCallLogPage>(PhoneLinkContract.GetCallLog, 0), Throws.Exception);
+        Assert.That(logs.Text, Does.Contain("asked GetCallLog: page 0: 1 call(s)"));
     }
 
     [Test]

@@ -228,4 +228,7 @@
   <data name="Call_Hint" xml:space="preserve">
     <value>During a call, the agent that answers keeps the hand and Jarvis listens to what follows without "Hey Jarvis".</value>
   </data>
+  <data name="Calls" xml:space="preserve">
+    <value>Calls</value>
+  </data>
 </root>

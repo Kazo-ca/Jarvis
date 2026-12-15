@@ -196,6 +196,11 @@ public sealed partial class PhoneServer : IPhoneServer, IHostedService, IAsyncDi
             builder.Services.AddSingleton(rings);
         }
 
+        if (services.GetService<Kazo.Jarvis.Features.Mobile.Calls.PhoneCallLog>() is { } callLog)
+        {
+            builder.Services.AddSingleton(callLog);
+        }
+
         builder.Services.AddSingleton<IPhoneServer>(this);
         var voice = services.GetRequiredService<PhoneVoiceDesk>();
         builder.Services.AddSingleton(voice);
